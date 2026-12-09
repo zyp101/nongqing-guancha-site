@@ -494,8 +494,8 @@
           item.itemStyle.borderColor = "#d97706";
           item.itemStyle.borderWidth = 2.6;
         } else {
-          item.itemStyle.areaColor = "rgba(246,250,247,0.62)";
-          item.itemStyle.borderColor = "rgba(255,255,255,0.45)";
+          item.itemStyle.areaColor = "rgba(176,192,180,0.55)";
+          item.itemStyle.borderColor = "rgba(255,255,255,0.85)";
           item.itemStyle.borderWidth = 0.6;
         }
       }
