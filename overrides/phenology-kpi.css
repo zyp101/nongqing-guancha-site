@@ -72,15 +72,11 @@
 .pk-mode .pk-clear:hover { color: #6b4f1d; border-color: #c9a86a; }
 .pk-crops {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  overflow-x: auto;
   padding: 5px 0 2px;
-  scrollbar-width: thin;
-  scrollbar-color: #cfe0d3 transparent;
 }
-.pk-crops::-webkit-scrollbar { height: 4px; }
-.pk-crops::-webkit-scrollbar-thumb { background: #cfe0d3; border-radius: 4px; }
 .pk-chip {
   flex: 0 0 auto;
   display: inline-flex;
