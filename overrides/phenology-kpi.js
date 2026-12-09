@@ -563,12 +563,12 @@
     if (!foot || !state.view) return;
     var unit = state.view.level === "country" ? "省" : (state.view.level === "province" ? "市" : "县");
     if (!state.selected.size) {
-      foot.innerHTML = '点击作物卡片，地图以亮蓝色发光标出匹配区域 · 可叠加选择 · <span class="pk-note">物候推算，非遥感反演</span>';
+      foot.innerHTML = '点击作物卡片，地图以亮蓝色发光标出匹配区域 · 再次点击取消 · <span class="pk-note">物候推算，非遥感反演</span>';
       return;
     }
     var matches = computeMatches(state.view);
     foot.innerHTML = '已选 <b>' + state.selected.size + '</b> 个物候期 · 发光标记 <b>' + matches.length + '</b> 个' + unit +
-      ' · 再次点击卡片取消 · <span class="pk-note">物候推算，非遥感反演</span>';
+      ' · 点击卡片可取消 · <span class="pk-note">物候推算，非遥感反演</span>';
   }
 
   function scheduleHighlight() {
@@ -700,6 +700,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209i"
+    version: "20261209j"
   };
 })();
+
