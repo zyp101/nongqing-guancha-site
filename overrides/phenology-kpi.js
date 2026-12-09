@@ -188,6 +188,7 @@
     viewKey: "",
     view: null,
     chips: [],
+    baseData: null,
     panel: null,
     timer: null,
     highlightTimer: null,
@@ -483,37 +484,27 @@
     var matches = selected.size ? computeMatches(state.view) : [];
     var matchGb = {};
     matches.forEach(function (d) { if (d.gb) matchGb[d.gb] = 1; });
-    var series = (cd.chart.getOption().series || []).filter(function (s) { return s && s.id !== "pheno-overlay"; });
-    if (selected.size) {
-      var data = (state.view.data || []).map(function (d) {
+    var original = state.baseData || state.view.data || [];
+    var data = original.map(function (d) {
+      var item = JSON.parse(JSON.stringify(d));
+      if (selected.size) {
         var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
-        return {
-          name: d.name,
-          gb: d.gb,
-          itemStyle: on
-            ? { areaColor: "rgba(255,193,7,0.18)", borderColor: "#d97706", borderWidth: 2.4 }
-            : { areaColor: "rgba(255,255,255,0.38)", borderColor: "transparent", borderWidth: 0 }
-        };
-      });
-      var overlay = {
-        id: "pheno-overlay",
-        type: "map",
-        map: cd.base.map,
-        roam: false,
-        silent: true,
-        z: 20,
-        layoutCenter: cd.base.layoutCenter,
-        layoutSize: cd.base.layoutSize,
-        aspectScale: cd.base.aspectScale,
-        scaleLimit: cd.base.scaleLimit,
-        label: { show: false },
-        itemStyle: { areaColor: "transparent", borderColor: "transparent" },
-        emphasis: { disabled: true },
-        data: data
-      };
-      if (cd.base.boundingCoords) overlay.boundingCoords = cd.base.boundingCoords;
-      series.push(overlay);
-    }
+        item.itemStyle = item.itemStyle || {};
+        if (on) {
+          item.itemStyle.borderColor = "#d97706";
+          item.itemStyle.borderWidth = 2.6;
+        } else {
+          item.itemStyle.areaColor = "rgba(246,250,247,0.62)";
+          item.itemStyle.borderColor = "rgba(255,255,255,0.45)";
+          item.itemStyle.borderWidth = 0.6;
+        }
+      }
+      return item;
+    });
+    var opt = cd.chart.getOption() || {};
+    var series = (opt.series || []).filter(function (s) { return s && s.id !== "pheno-overlay"; });
+    if (!series.length) return;
+    series[0].data = data;
     try {
       cd.chart.setOption({ series: series }, { replaceMerge: ["series"] });
     } catch (e) {
@@ -529,6 +520,9 @@
     if (key !== state.viewKey) {
       state.viewKey = key;
       state.selected.clear();
+      state.baseData = JSON.parse(JSON.stringify(view.data || []));
+    } else if (!state.baseData) {
+      state.baseData = JSON.parse(JSON.stringify(view.data || []));
     }
     state.view = view;
     renderPanel();
