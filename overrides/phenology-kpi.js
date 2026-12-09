@@ -501,12 +501,8 @@
       }
       return item;
     });
-    var opt = cd.chart.getOption() || {};
-    var series = (opt.series || []).filter(function (s) { return s && s.id !== "pheno-overlay"; });
-    if (!series.length) return;
-    series[0].data = data;
     try {
-      cd.chart.setOption({ series: series }, { replaceMerge: ["series"] });
+      cd.chart.setOption({ series: [{ data: data }] });
     } catch (e) {
       console.warn("物候期地图高亮失败：", e);
     }
