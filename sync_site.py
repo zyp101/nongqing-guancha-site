@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Mirror the public 农情观察 site into public/ and add the pixel pilot panel.
-
 Runs on GitHub Actions. The source site is public; this avoids copying ~45 MB
 of site data through the model or depending on Trae for deployment.
 """
 from __future__ import annotations
-
 import os
 import shutil
 import sys
@@ -14,7 +12,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-
 BASE = "https://37mei2jm0rt1q37djii.traesite.cn/"
 PUBLIC = "public"
 CODES = [
@@ -24,18 +21,15 @@ CODES = [
     "50", "51", "52", "53", "54", "61", "62", "63", "64", "65",
     "71", "81", "82",
 ]
-
 TOP_FILES = [
     "index.html",
     "styles.css",
     "data.js",
     "map.js",
     "report.js",
-    "ondemand.js",
     "sw.js",
     "centroids.json",
     "vendor/echarts.min.js",
-    "vendor/geotiff.js",
     "data/centroids.json",
     "data/phenology.json",
     "data/version.json",
@@ -44,14 +38,11 @@ TOP_FILES = [
     "data/maoqing/province.json",
     "data/climate/national.json",
 ]
-
 CRITICAL = {
-    "index.html", "styles.css", "data.js", "map.js", "report.js", "ondemand.js",
-    "vendor/echarts.min.js", "vendor/geotiff.js", "geo/china_province.geojson",
+    "index.html", "styles.css", "data.js", "map.js", "report.js",
+    "vendor/echarts.min.js", "geo/china_province.geojson",
     "data/centroids.json", "data/maoqing/province.json",
 }
-
-
 def all_paths() -> list[str]:
     paths = list(TOP_FILES)
     for code in CODES:
@@ -62,8 +53,6 @@ def all_paths() -> list[str]:
             f"data/climate/{code}.json",
         ])
     return paths
-
-
 def fetch_one(path: str) -> tuple[str, str | None]:
     url = BASE + path
     last = None
@@ -85,8 +74,6 @@ def fetch_one(path: str) -> tuple[str, str | None]:
             last = str(e)
         time.sleep(1.5 * (attempt + 1))
     return path, last or "unknown error"
-
-
 def add_pixel_panel() -> None:
     data_js = os.path.join(PUBLIC, "data.js")
     with open(data_js, "r", encoding="utf-8") as f:
@@ -100,13 +87,10 @@ def add_pixel_panel() -> None:
         )
         with open(data_js, "a", encoding="utf-8") as f:
             f.write(loader)
-
     os.makedirs(os.path.join(PUBLIC, "data", "pixel"), exist_ok=True)
     shutil.copyfile("overrides/pixel-pilot.js", os.path.join(PUBLIC, "pixel-pilot.js"))
     shutil.copyfile("overrides/zhoukou.json", os.path.join(PUBLIC, "data", "pixel", "zhoukou.json"))
     open(os.path.join(PUBLIC, ".nojekyll"), "a").close()
-
-
 def main() -> None:
     os.makedirs(PUBLIC, exist_ok=True)
     paths = all_paths()
@@ -123,23 +107,17 @@ def main() -> None:
                 print(f"  [{done}/{len(paths)}] FAIL {path}: {err}")
             else:
                 print(f"  [{done}/{len(paths)}] ok   {path}")
-
     if not os.path.exists(os.path.join(PUBLIC, "index.html")):
         sys.exit("index.html 未下载成功，终止发布")
-
     add_pixel_panel()
-
     missing_critical = [p for p, _ in errors if p in CRITICAL]
     if missing_critical:
         print("关键文件缺失：" + ", ".join(missing_critical))
         sys.exit(1)
-
     if errors:
         print(f"警告：{len(errors)} 个非关键文件未下载，站点仍可发布：")
         for p, e in errors:
             print(f"  - {p}: {e}")
     print("done")
-
-
 if __name__ == "__main__":
     main()
