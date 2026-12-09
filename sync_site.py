@@ -99,8 +99,8 @@ def add_phenology_panel() -> None:
         loader = (
             "\n/* 物候期 KPI：按需加载，不改变现有地图与数据链路 */\n"
             "(function(){var l=document.createElement('link');l.rel='stylesheet';"
-            "l.href='phenology-kpi.css?v=20261209i';document.head.appendChild(l);"
-            "var s=document.createElement('script');s.src='phenology-kpi.js?v=20261209i';"
+            "l.href='phenology-kpi.css?v=20261209j';document.head.appendChild(l);"
+            "var s=document.createElement('script');s.src='phenology-kpi.js?v=20261209j';"
             "s.defer=true;document.head.appendChild(s);})();\n"
         )
         with open(data_js, "a", encoding="utf-8") as f:
@@ -138,6 +138,7 @@ def main() -> None:
     print("done")
 if __name__ == "__main__":
     main()
+
 
 
 
