@@ -1,4 +1,4 @@
-/* 物候期 KPI：全国/省/市/县主要农作物当前物候期，单选/多选联动左侧地图。
+/* 物候期：全国/省/市/县主要农作物当前物候期，单选/多选联动左侧地图。
    物候期为“省级农事历 + 行政区纬度”推算的参考值，不是遥感反演，也不代表作物分类掩膜结果。 */
 (function () {
   "use strict";
@@ -349,16 +349,31 @@
 
   function keyOf(c) { return c.crop + "|" + c.stage; }
 
-  function ensurePanel() {
-    if (state.panel) return state.panel;
-    var host = document.querySelector(".report-panel");
-    if (!host) return null;
+  function panelSlot(view) {
+    var anchor = view && view.level === "country"
+      ? document.getElementById("countryMetrics")
+      : document.getElementById("maoKpis");
+    if (!anchor || !anchor.parentNode) return null;
+    return { parent: anchor.parentNode, before: anchor.nextSibling };
+  }
+
+  function placePanel(view) {
+    if (!state.panel) return;
+    var slot = panelSlot(view);
+    if (!slot) return;
+    if (state.panel.parentNode !== slot.parent || state.panel.nextSibling !== slot.before) {
+      slot.parent.insertBefore(state.panel, slot.before);
+    }
+  }
+
+  function ensurePanel(view) {
+    if (state.panel) { placePanel(view); return state.panel; }
     var el = document.createElement("section");
     el.id = "phenoKpi";
     el.className = "pheno-kpi";
     el.innerHTML =
       '<div class="pk-head">' +
-        '<div class="pk-title">物候期 KPI <span id="pkRegion" class="pk-region">全国</span></div>' +
+        '<div class="pk-title">物候期 <span id="pkRegion" class="pk-region">全国</span></div>' +
         '<div class="pk-sub">主要农作物 · 当前物候期（推算）</div>' +
         '<div class="pk-mode" role="group" aria-label="选择模式">' +
           '<button type="button" data-mode="single">单选</button>' +
@@ -368,7 +383,7 @@
       '</div>' +
       '<div class="pk-crops" id="pkCrops"></div>' +
       '<div class="pk-foot" id="pkFoot"></div>';
-    host.insertBefore(el, host.firstChild);
+    state.panel = el;
     el.addEventListener("click", function (ev) {
       var modeBtn = ev.target.closest ? ev.target.closest("[data-mode]") : null;
       if (modeBtn) {
@@ -398,7 +413,7 @@
       }
       renderChips(); renderFoot(); scheduleHighlight();
     });
-    state.panel = el;
+    placePanel(view);
     return el;
   }
 
@@ -515,7 +530,7 @@
   function refresh() {
     var view = getView();
     if (!view) return;
-    ensurePanel();
+    ensurePanel(view);
     var key = view.level + "|" + view.name + "|" + (view.gb || "");
     if (key !== state.viewKey) {
       state.viewKey = key;
@@ -546,7 +561,12 @@
     }
     var report = document.getElementById("reportScroll");
     if (report && window.MutationObserver) {
-      new MutationObserver(function () { scheduleRefresh(180); }).observe(report, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(function (records) {
+        var onlyPanel = state.panel && records.every(function (r) {
+          return r.target === state.panel || (state.panel.contains && state.panel.contains(r.target));
+        });
+        if (!onlyPanel) scheduleRefresh(180);
+      }).observe(report, { childList: true, subtree: true, characterData: true });
     }
   }
 
@@ -586,6 +606,6 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209d"
+    version: "20261209e"
   };
 })();
