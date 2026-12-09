@@ -189,6 +189,7 @@
     view: null,
     chips: [],
     baseData: null,
+    highlightApplied: false,
     panel: null,
     timer: null,
     highlightTimer: null,
@@ -499,29 +500,42 @@
     var cd = getChartData();
     if (!cd) return;
     var selected = state.selected;
-    var matches = selected.size ? computeMatches(state.view) : [];
+    if (!selected.size) {
+      if (state.highlightApplied && state.baseData) {
+        try {
+          cd.chart.setOption({ series: [{ data: JSON.parse(JSON.stringify(state.baseData)) }] });
+        } catch (e) {
+          console.warn("物候期地图恢复失败：", e);
+        }
+      }
+      state.highlightApplied = false;
+      state.baseData = null;
+      return;
+    }
+    if (!state.baseData) {
+      state.baseData = JSON.parse(JSON.stringify(cd.data || []));
+    }
+    var matches = computeMatches(state.view);
     var matchGb = {};
     matches.forEach(function (d) { if (d.gb) matchGb[d.gb] = 1; });
-    var original = state.baseData || state.view.data || [];
-    var data = original.map(function (d) {
+    var data = state.baseData.map(function (d) {
       var item = JSON.parse(JSON.stringify(d));
-      if (selected.size) {
-        var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
-        item.itemStyle = item.itemStyle || {};
-        if (on) {
-          item.itemStyle.areaColor = "#2FA9FF";
-          item.itemStyle.borderColor = "#0066A8";
-          item.itemStyle.borderWidth = 2.4;
-        } else {
-          item.itemStyle.areaColor = "rgba(224,232,238,0.55)";
-          item.itemStyle.borderColor = "rgba(255,255,255,0.85)";
-          item.itemStyle.borderWidth = 0.6;
-        }
+      var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
+      item.itemStyle = item.itemStyle || {};
+      if (on) {
+        item.itemStyle.areaColor = "#2FA9FF";
+        item.itemStyle.borderColor = "#0066A8";
+        item.itemStyle.borderWidth = 2.4;
+      } else {
+        item.itemStyle.areaColor = "rgba(224,232,238,0.55)";
+        item.itemStyle.borderColor = "rgba(255,255,255,0.85)";
+        item.itemStyle.borderWidth = 0.6;
       }
       return item;
     });
     try {
       cd.chart.setOption({ series: [{ data: data }] });
+      state.highlightApplied = true;
     } catch (e) {
       console.warn("物候期地图高亮失败：", e);
     }
@@ -535,9 +549,8 @@
     if (key !== state.viewKey) {
       state.viewKey = key;
       state.selected.clear();
-      state.baseData = JSON.parse(JSON.stringify(view.data || []));
-    } else if (!state.baseData) {
-      state.baseData = JSON.parse(JSON.stringify(view.data || []));
+      state.baseData = null;
+      state.highlightApplied = false;
     }
     state.view = view;
     renderPanel();
@@ -606,6 +619,6 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209f"
+    version: "20261209g"
   };
 })();
