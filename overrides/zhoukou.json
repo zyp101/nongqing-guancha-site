@@ -1,0 +1,47 @@
+{
+  "id": "zhoukou_pilot_202611",
+  "name": "周口试点",
+  "bbox": [114.65, 33.55, 114.75, 33.65],
+  "crs": "EPSG:32650",
+  "resolution_m": 20.0,
+  "grid": [477, 566],
+  "period": {"cur": "2026-11-09", "prev": "2025-11-14"},
+  "scenes": {
+    "cur": "S2B_MSIL2A_20261109T025929_R032_T50SKC_20261109T064747",
+    "prev": "S2B_MSIL2A_20251114T025859_R032_T50SKC_20251114T052538"
+  },
+  "mask": "ESA WorldCover 2021 class 40（耕地，未分作物）",
+  "total_pixels": 99888,
+  "total_area_mu": 59932.8,
+  "levels3": {
+    "classes": {
+      "差": {"pixels": 9784, "area_mu": 5870.4, "proportion": 0.0979, "ndvi_cur": 0.1469, "ndvi_prev": 0.2183, "ratio": 0.6731},
+      "持平": {"pixels": 13254, "area_mu": 7952.4, "proportion": 0.1327, "ndvi_cur": 0.244, "ndvi_prev": 0.2404, "ratio": 1.0148},
+      "好": {"pixels": 76850, "area_mu": 46110.0, "proportion": 0.7694, "ndvi_cur": 0.2686, "ndvi_prev": 0.1634, "ratio": 1.6444}
+    },
+    "eval_index": 0.6714,
+    "evaluation": "Fine",
+    "ndvi_cur": 0.2243,
+    "ndvi_prev": 0.1796,
+    "rel_change": 0.2491
+  },
+  "levels5": {
+    "classes": {
+      "差": {"pixels": 6494, "area_mu": 3896.4, "proportion": 0.065, "ndvi_cur": 0.1249, "ndvi_prev": 0.2159, "ratio": 0.5785},
+      "较差": {"pixels": 3290, "area_mu": 1974.0, "proportion": 0.0329, "ndvi_cur": 0.1904, "ndvi_prev": 0.223, "ratio": 0.8539},
+      "持平": {"pixels": 13254, "area_mu": 7952.4, "proportion": 0.1327, "ndvi_cur": 0.244, "ndvi_prev": 0.2404, "ratio": 1.0148},
+      "较好": {"pixels": 9644, "area_mu": 5786.4, "proportion": 0.0965, "ndvi_cur": 0.275, "ndvi_prev": 0.2391, "ratio": 1.15},
+      "好": {"pixels": 67206, "area_mu": 40323.6, "proportion": 0.6728, "ndvi_cur": 0.2677, "ndvi_prev": 0.1525, "ratio": 1.7556}
+    },
+    "eval_index": 0.6714,
+    "evaluation": "Fine",
+    "high": 0.2,
+    "low": -0.2
+  },
+  "caveats": [
+    "试点仅约 9×11 km，不代表周口全市或河南全省。",
+    "掩膜是耕地，不是作物类型，不能据此报冬小麦面积。",
+    "单景对比，本期与上年相差 5 天，物候有影响。",
+    "无野外验证点，结果只证明引擎正确，不是业务成果。"
+  ]
+}
