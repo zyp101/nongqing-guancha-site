@@ -91,6 +91,22 @@ def add_pixel_panel() -> None:
     shutil.copyfile("overrides/pixel-pilot.js", os.path.join(PUBLIC, "pixel-pilot.js"))
     shutil.copyfile("overrides/zhoukou.json", os.path.join(PUBLIC, "data", "pixel", "zhoukou.json"))
     open(os.path.join(PUBLIC, ".nojekyll"), "a").close()
+def add_phenology_panel() -> None:
+    data_js = os.path.join(PUBLIC, "data.js")
+    with open(data_js, "r", encoding="utf-8") as f:
+        text = f.read()
+    if "phenology-kpi.js" not in text:
+        loader = (
+            "\n/* 物候期 KPI：按需加载，不改变现有地图与数据链路 */\n"
+            "(function(){var l=document.createElement('link');l.rel='stylesheet';"
+            "l.href='phenology-kpi.css?v=20261209a';document.head.appendChild(l);"
+            "var s=document.createElement('script');s.src='phenology-kpi.js?v=20261209a';"
+            "s.defer=true;document.head.appendChild(s);})();\n"
+        )
+        with open(data_js, "a", encoding="utf-8") as f:
+            f.write(loader)
+    shutil.copyfile("overrides/phenology-kpi.js", os.path.join(PUBLIC, "phenology-kpi.js"))
+    shutil.copyfile("overrides/phenology-kpi.css", os.path.join(PUBLIC, "phenology-kpi.css"))
 def main() -> None:
     os.makedirs(PUBLIC, exist_ok=True)
     paths = all_paths()
@@ -110,6 +126,7 @@ def main() -> None:
     if not os.path.exists(os.path.join(PUBLIC, "index.html")):
         sys.exit("index.html 未下载成功，终止发布")
     add_pixel_panel()
+    add_phenology_panel()
     missing_critical = [p for p, _ in errors if p in CRITICAL]
     if missing_critical:
         print("关键文件缺失：" + ", ".join(missing_critical))

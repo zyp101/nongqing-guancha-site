@@ -1,0 +1,141 @@
+/* 物候期 KPI：紧凑横条，位于长势 KPI 与地图控制之间 */
+.pheno-kpi {
+  flex: 0 0 auto;
+  margin: 0 0 6px;
+  padding: 6px 9px 5px;
+  border: 1px solid #dbe7dd;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fbfdfb 0%, #f4faf6 100%);
+}
+.pk-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.pk-title {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #174a2f;
+  white-space: nowrap;
+}
+.pk-region {
+  display: inline-block;
+  max-width: 9em;
+  margin-left: 3px;
+  padding: 1px 7px;
+  border: 1px solid #cfe0d3;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f7a4d;
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #6b7f70;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-mode {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.pk-mode button {
+  border: 1px solid #d6e4d9;
+  background: #fff;
+  color: #5c6b61;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.pk-mode button:hover { border-color: #1f7a4d; color: #174a2f; }
+.pk-mode button.active {
+  border-color: #1f7a4d;
+  background: #1f7a4d;
+  color: #fff;
+  font-weight: 600;
+}
+.pk-mode .pk-clear { color: #8a6d3b; border-color: #e6dcc8; background: #fffdf7; }
+.pk-mode .pk-clear:hover { color: #6b4f1d; border-color: #c9a86a; }
+.pk-crops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 5px 0 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #cfe0d3 transparent;
+}
+.pk-crops::-webkit-scrollbar { height: 4px; }
+.pk-crops::-webkit-scrollbar-thumb { background: #cfe0d3; border-radius: 4px; }
+.pk-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  border: 1px solid #d6e4d9;
+  background: #fff;
+  color: #2c4a38;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.pk-chip:hover { border-color: #1f7a4d; background: #f2faf4; }
+.pk-chip.active {
+  background: #1f7a4d;
+  border-color: #1f7a4d;
+  color: #fff;
+}
+.pk-chip.active .pk-meta { color: #d7f0df; }
+.pk-chip.pk-idle { opacity: .62; }
+.pk-chip.pk-idle.active { opacity: 1; }
+.pk-crop { font-weight: 700; }
+.pk-sep { opacity: .55; }
+.pk-stage { font-weight: 600; }
+.pk-meta {
+  margin-left: 1px;
+  color: #7a8f80;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.pk-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: #6b7f70;
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-foot b { color: #1f7a4d; font-weight: 700; }
+.pk-note { color: #93a099; }
+.pk-empty { color: #93a099; font-size: 10.5px; padding: 2px 0; }
+
+@media (max-width: 720px) {
+  .pk-sub { display: none; }
+  .pheno-kpi { padding: 6px 7px 5px; }
+  .pk-title { font-size: 11.5px; }
+  .pk-region { max-width: 7em; }
+  .pk-mode button { padding: 2px 6px; }
+  .pk-chip { font-size: 10.5px; padding: 3px 7px; }
+}
