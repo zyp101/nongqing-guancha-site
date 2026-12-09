@@ -351,8 +351,8 @@
 
   function ensurePanel() {
     if (state.panel) return state.panel;
-    var anchor = document.querySelector(".kpi-wrap");
-    if (!anchor || !anchor.parentNode) return null;
+    var host = document.querySelector(".report-panel");
+    if (!host) return null;
     var el = document.createElement("section");
     el.id = "phenoKpi";
     el.className = "pheno-kpi";
@@ -368,7 +368,7 @@
       '</div>' +
       '<div class="pk-crops" id="pkCrops"></div>' +
       '<div class="pk-foot" id="pkFoot"></div>';
-    anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    host.insertBefore(el, host.firstChild);
     el.addEventListener("click", function (ev) {
       var modeBtn = ev.target.closest ? ev.target.closest("[data-mode]") : null;
       if (modeBtn) {
@@ -466,11 +466,11 @@
     if (!foot || !state.view) return;
     var unit = state.view.level === "country" ? "省" : (state.view.level === "province" ? "市" : "县");
     if (!state.selected.size) {
-      foot.innerHTML = '未选择物候期 · 点击上方作物阶段，地图高亮匹配区域 · <span class="pk-note">物候推算，非遥感反演</span>';
+      foot.innerHTML = '未选择物候期 · 点击上方作物阶段，地图以亮蓝色蒙版高亮匹配区域 · <span class="pk-note">物候推算，非遥感反演</span>';
       return;
     }
     var matches = computeMatches(state.view);
-    foot.innerHTML = '已选 <b>' + state.selected.size + '</b> 个物候期 · 匹配 <b>' + matches.length + '</b> 个' + unit +
+    foot.innerHTML = '已选 <b>' + state.selected.size + '</b> 个物候期 · 蓝色蒙版高亮 <b>' + matches.length + '</b> 个' + unit +
       ' · <span class="pk-note">物候推算，非遥感反演</span>';
   }
 
@@ -494,10 +494,11 @@
         var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
         item.itemStyle = item.itemStyle || {};
         if (on) {
-          item.itemStyle.borderColor = "#d97706";
-          item.itemStyle.borderWidth = 2.6;
+          item.itemStyle.areaColor = "#2FA9FF";
+          item.itemStyle.borderColor = "#0066A8";
+          item.itemStyle.borderWidth = 2.4;
         } else {
-          item.itemStyle.areaColor = "rgba(176,192,180,0.55)";
+          item.itemStyle.areaColor = "rgba(224,232,238,0.55)";
           item.itemStyle.borderColor = "rgba(255,255,255,0.85)";
           item.itemStyle.borderWidth = 0.6;
         }
@@ -565,7 +566,7 @@
   }
 
   function init() {
-    if (!document.getElementById("map") || !document.getElementById("crumbs") || !document.querySelector(".kpi-wrap")) return false;
+    if (!document.getElementById("map") || !document.getElementById("crumbs") || !document.querySelector(".report-panel")) return false;
     var chart = window.echarts && echarts.getInstanceByDom(document.getElementById("map"));
     if (!chart) return false;
     if (state.centroids) { refresh(); return true; }
@@ -585,6 +586,6 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209a"
+    version: "20261209d"
   };
 })();
