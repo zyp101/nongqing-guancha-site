@@ -605,10 +605,10 @@
       if (on) {
         item.itemStyle = item.itemStyle || {};
         // 保留原有长势底色，只在匹配区域叠加亮蓝色描边和发光，其他区域不动。
-        item.itemStyle.borderColor = "rgba(59,191,245,0.65)";
-        item.itemStyle.borderWidth = 1.2;
+        item.itemStyle.borderColor = "rgba(47,185,245,0.85)";
+        item.itemStyle.borderWidth = 1.4;
         item.itemStyle.shadowBlur = 12;
-        item.itemStyle.shadowColor = "rgba(59,191,245,0.42)";
+        item.itemStyle.shadowColor = "rgba(47,185,245,0.48)";
         item.itemStyle.shadowOffsetX = 0;
         item.itemStyle.shadowOffsetY = 0;
       }
@@ -700,6 +700,6 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209h"
+    version: "20261209i"
   };
 })();
