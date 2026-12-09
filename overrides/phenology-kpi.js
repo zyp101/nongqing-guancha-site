@@ -295,7 +295,10 @@
     }
     if (level === "county" && cd.data.length === 1) gb = cd.data[0].gb || "";
     else if (level === "province") gb = findGbByName(current, "province");
-    else if (level === "city") gb = findGbByName(current, "city");
+    else if (level === "city") {
+      var cityProv = cd.data[0] && cd.data[0].gb ? provOf(cd.data[0].gb) : "";
+      gb = findGbByName(current, "city", cityProv);
+    }
     var prov = provOf(gb, cd.data[0] && cd.data[0].gb ? provOf(cd.data[0].gb) : "");
     var lat = gb ? latOf(gb, PROV_CENTER[prov]) : (PROV_CENTER[prov] || 35);
     return {
