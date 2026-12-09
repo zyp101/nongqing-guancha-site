@@ -308,6 +308,7 @@
     Object.keys(PROV_NAMES).forEach(function (p) {
       var lat = PROV_CENTER[p] == null ? 35 : PROV_CENTER[p];
       cropList(p).forEach(function (crop) {
+        if (crop === "花卉") return;
         var st = stageOf(crop, lat, NOW);
         if (!st.active || st.stage.indexOf("休眠") >= 0) return;
         if (!stats[crop]) stats[crop] = { total: 0, stages: {} };
@@ -428,7 +429,7 @@
       var sel = state.selected.has(key);
       var meta = state.view.level === "country"
         ? (c.count + "省")
-        : (c.active ? (c.progress + "%") : "非生长期");
+        : (c.active ? (c.progress + "%") : "");
       return '<button type="button" class="pk-chip' + (sel ? " active" : "") + (c.active ? "" : " pk-idle") +
         '" data-key="' + esc(key) + '" aria-pressed="' + (sel ? "true" : "false") +
         '" title="' + esc(c.crop + " · " + c.stage + (state.view.level === "country" ? "（" + c.count + " 个省）" : "")) + '">' +
