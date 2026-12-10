@@ -307,6 +307,7 @@
     timer: null,
     highlightTimer: null,
     highlightRetry: null,
+    highlightRaf: 0,
     initTimer: null
   };
 
@@ -579,12 +580,13 @@
       card.setAttribute("aria-pressed", !wasSelected ? "true" : "false");
       renderFoot();
       // 卡片选中态先绘制，地图重绘放到下一帧，点击反馈不再被 setOption 阻塞。
-      var run = function () { applyHighlight(true); };
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function () { requestAnimationFrame(run); });
-      } else {
-        setTimeout(run, 0);
-      }
+      cancelAnimationFrame(state.highlightRaf);
+      state.highlightRaf = requestAnimationFrame(function () {
+        state.highlightRaf = requestAnimationFrame(function () {
+          state.highlightRaf = 0;
+          applyHighlight(true);
+        });
+      });
     });
     placePanel(view);
     return el;
@@ -694,7 +696,7 @@
       if (state.highlightApplied && state.baseData) {
         try {
           cd.chart.setOption({
-            series: [{ data: JSON.parse(JSON.stringify(state.baseData)), animationDuration: 0, animationDurationUpdate: 0 }]
+            series: [{ data: JSON.parse(JSON.stringify(state.baseData)), animation: false, animationDuration: 0, animationDurationUpdate: 0 }]
           }, { lazyUpdate: true });
         } catch (e) {
           console.warn("物候期地图恢复失败：", e);
@@ -722,17 +724,18 @@
       item.itemStyle = item.itemStyle || {};
       // 保留原长势底色，叠加更明显的蓝色调柔光填充，再用亮蓝描边和发光强化联动。
       item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.76);
-      item.itemStyle.borderColor = "rgba(47,185,245,0.92)";
-      item.itemStyle.borderWidth = 1.8;
-      item.itemStyle.shadowBlur = 16;
-      item.itemStyle.shadowColor = "rgba(47,185,245,0.58)";
+      item.itemStyle.borderColor = "rgba(47,185,245,0.98)";
+      item.itemStyle.borderWidth = 2.2;
+      // 大面积阴影在低配电脑上重绘很慢；用高对比描边替代发光，保住联动辨识度。
+      item.itemStyle.shadowBlur = 0;
+      item.itemStyle.shadowColor = "transparent";
       item.itemStyle.shadowOffsetX = 0;
       item.itemStyle.shadowOffsetY = 0;
       return item;
     });
     try {
       cd.chart.setOption({
-        series: [{ data: data, animationDuration: 0, animationDurationUpdate: 0 }]
+        series: [{ data: data, animation: false, animationDuration: 0, animationDurationUpdate: 0 }]
       }, { lazyUpdate: true });
       state.highlightApplied = true;
       state.highlightSig = sig;
@@ -749,6 +752,7 @@
     ensurePanel(view);
     var key = view.level + "|" + view.name + "|" + (view.gb || "");
     if (key !== state.viewKey) {
+      if (state.highlightRaf) { cancelAnimationFrame(state.highlightRaf); state.highlightRaf = 0; }
       state.viewKey = key;
       state.selected.clear();
       state.baseData = null;
@@ -829,7 +833,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261210d"
+    version: "20261210e"
   };
 })();
 
