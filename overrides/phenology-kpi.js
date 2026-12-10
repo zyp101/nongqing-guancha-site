@@ -735,6 +735,9 @@
     });
     try {
       cd.chart.setOption({
+        animation: false,
+        animationDuration: 0,
+        animationDurationUpdate: 0,
         series: [{ data: data, animation: false, animationDuration: 0, animationDurationUpdate: 0 }]
       }, { lazyUpdate: true });
       state.highlightApplied = true;
@@ -833,7 +836,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261210e"
+    version: "20261210f"
   };
 })();
 
