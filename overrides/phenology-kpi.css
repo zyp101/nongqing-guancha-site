@@ -73,7 +73,8 @@
   text-align: left;
   font: inherit;
   cursor: pointer;
-  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  touch-action: manipulation;
+  transition: background .06s ease, border-color .06s ease, box-shadow .06s ease;
 }
 .pk-kpi .label {
   display: block;

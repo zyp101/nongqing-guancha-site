@@ -299,8 +299,10 @@
     viewKey: "",
     view: null,
     chips: [],
+    chipsSig: "",
     baseData: null,
     highlightApplied: false,
+    highlightSig: "",
     panel: null,
     timer: null,
     highlightTimer: null,
@@ -519,9 +521,15 @@
       if (!card) return;
       var key = card.getAttribute("data-key");
       if (!key) return;
-      if (state.selected.has(key)) state.selected.delete(key);
+      var wasSelected = state.selected.has(key);
+      if (wasSelected) state.selected.delete(key);
       else state.selected.add(key);
-      renderChips(); renderFoot(); scheduleHighlight();
+      // 只切换当前卡片的选中态，避免整组 KPI 重建造成点击迟滞。
+      card.classList.toggle("active", !wasSelected);
+      card.setAttribute("aria-pressed", !wasSelected ? "true" : "false");
+      renderFoot();
+      // 不再等待 120ms，点击后立即把高亮推给地图。
+      applyHighlight(true);
     });
     placePanel(view);
     return el;
@@ -543,6 +551,19 @@
     if (!box) return;
     var chips = state.view.level === "country" ? countryChips() : localChips(state.view);
     state.chips = chips;
+    var sig = state.view.level + "|" + chips.map(function (c) {
+      return keyOf(c) + ":" + (c.count || 0) + ":" + (c.progress || 0) + ":" + (c.active ? 1 : 0);
+    }).join("~");
+    if (sig === state.chipsSig && box.children.length) {
+      // 数据没变时只同步选中态，不重建整组按钮，避免点击后焦点和布局抖动。
+      Array.prototype.forEach.call(box.querySelectorAll(".pk-kpi"), function (btn) {
+        var on = state.selected.has(btn.getAttribute("data-key"));
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      return;
+    }
+    state.chipsSig = sig;
     if (!chips.length) {
       box.innerHTML = '<span class="pk-empty">当前区域暂无主要作物物候数据</span>';
       return;
@@ -592,63 +613,79 @@
       ' · 点击卡片可取消 · <span class="pk-note">物候推算，非遥感反演</span>';
   }
 
-  function scheduleHighlight() {
+  function scheduleHighlight(delay) {
     clearTimeout(state.highlightTimer);
     clearTimeout(state.highlightRetry);
-    state.highlightTimer = setTimeout(function () {
-      applyHighlight();
-      if (state.selected.size) {
-        // 地图切换/加载存在时序差，选卡后再补一次，避免“卡片已选中、地图没反应”。
-        state.highlightRetry = setTimeout(applyHighlight, 700);
-      }
-    }, 120);
+    var run = function () {
+      var ok = applyHighlight();
+      // 只有地图数据尚未就绪时才补一次，避免 700ms 后二次重绘造成“滞后”。
+      if (!ok && state.selected.size) state.highlightRetry = setTimeout(run, 100);
+    };
+    if (delay === 0) run();
+    else state.highlightTimer = setTimeout(run, delay == null ? 0 : delay);
   }
 
-  function applyHighlight() {
-    if (!state.view) return;
+  function applyHighlight(force) {
+    if (!state.view) return false;
     var cd = getChartData();
-    if (!cd) return;
+    if (!cd || !cd.data || !cd.data.length) return false;
     var selected = state.selected;
+    var selectedKey = Array.from(selected).sort().join("~");
+    var dataKey = cd.data.length + "|" + (cd.data[0] && (cd.data[0].gb || cd.data[0].name) || "") +
+      "|" + (cd.data[cd.data.length - 1] && (cd.data[cd.data.length - 1].gb || cd.data[cd.data.length - 1].name) || "");
+    var sig = state.viewKey + "|" + dataKey + "|" + selectedKey;
+    if (!force && state.highlightApplied && sig === state.highlightSig) return true;
     if (!selected.size) {
       if (state.highlightApplied && state.baseData) {
         try {
-          cd.chart.setOption({ series: [{ data: JSON.parse(JSON.stringify(state.baseData)) }] });
+          cd.chart.setOption({
+            series: [{ data: JSON.parse(JSON.stringify(state.baseData)), animationDuration: 0, animationDurationUpdate: 0 }]
+          }, { lazyUpdate: false });
         } catch (e) {
           console.warn("物候期地图恢复失败：", e);
         }
       }
       state.highlightApplied = false;
+      state.highlightSig = "";
       state.baseData = null;
-      return;
+      return true;
     }
     if (!state.baseData) {
       state.baseData = JSON.parse(JSON.stringify(cd.data || []));
     }
     var matches = computeMatches(state.view);
     var matchGb = {};
-    matches.forEach(function (d) { if (d.gb) matchGb[d.gb] = 1; });
+    var matchNoGb = [];
+    matches.forEach(function (d) {
+      if (d.gb) matchGb[d.gb] = 1;
+      else matchNoGb.push(d);
+    });
     var data = state.baseData.map(function (d) {
+      var on = d.gb ? !!matchGb[d.gb] : matchNoGb.indexOf(d) >= 0;
+      if (!on) return d;
       var item = JSON.parse(JSON.stringify(d));
-      var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
-      if (on) {
-        item.itemStyle = item.itemStyle || {};
-        // 保留原长势底色，叠加更明显的蓝色调柔光填充，再用亮蓝描边和发光强化联动。
-        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.76);
-        item.itemStyle.borderColor = "rgba(47,185,245,0.92)";
-        item.itemStyle.borderWidth = 1.8;
-        item.itemStyle.shadowBlur = 16;
-        item.itemStyle.shadowColor = "rgba(47,185,245,0.58)";
-        item.itemStyle.shadowOffsetX = 0;
-        item.itemStyle.shadowOffsetY = 0;
-      }
+      item.itemStyle = item.itemStyle || {};
+      // 保留原长势底色，叠加更明显的蓝色调柔光填充，再用亮蓝描边和发光强化联动。
+      item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.76);
+      item.itemStyle.borderColor = "rgba(47,185,245,0.92)";
+      item.itemStyle.borderWidth = 1.8;
+      item.itemStyle.shadowBlur = 16;
+      item.itemStyle.shadowColor = "rgba(47,185,245,0.58)";
+      item.itemStyle.shadowOffsetX = 0;
+      item.itemStyle.shadowOffsetY = 0;
       return item;
     });
     try {
-      cd.chart.setOption({ series: [{ data: data }] });
+      cd.chart.setOption({
+        series: [{ data: data, animationDuration: 0, animationDurationUpdate: 0 }]
+      }, { lazyUpdate: false });
       state.highlightApplied = true;
+      state.highlightSig = sig;
     } catch (e) {
       console.warn("物候期地图高亮失败：", e);
+      return false;
     }
+    return true;
   }
 
   function refresh() {
@@ -661,12 +698,14 @@
       state.selected.clear();
       state.baseData = null;
       state.highlightApplied = false;
+      state.highlightSig = "";
+      state.chipsSig = "";
     }
     state.view = view;
     renderPanel();
     renderChips();
     renderFoot();
-    scheduleHighlight();
+    scheduleHighlight(0);
   }
 
   function scheduleRefresh(delay) {
@@ -676,16 +715,17 @@
 
   function bind() {
     window.addEventListener("regionselect", function () {
-      scheduleRefresh(180);
-      // 下钻时边界和 KPI 数据是异步就绪的，补两次刷新，避免面板停在上一级。
-      setTimeout(refresh, 650);
-      setTimeout(refresh, 1400);
+      // 先立即刷新一次，再用短延迟补齐异步边界数据；不再固定等 180ms。
+      refresh();
+      setTimeout(refresh, 160);
+      setTimeout(refresh, 600);
+      setTimeout(refresh, 1200);
     });
-    window.addEventListener("mapready", function () { scheduleRefresh(320); });
-    window.addEventListener("dataupdate", function () { scheduleRefresh(320); });
+    window.addEventListener("mapready", function () { scheduleRefresh(120); });
+    window.addEventListener("dataupdate", function () { scheduleRefresh(120); });
     var crumbs = document.getElementById("crumbs");
     if (crumbs && window.MutationObserver) {
-      new MutationObserver(function () { scheduleRefresh(90); }).observe(crumbs, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(function () { scheduleRefresh(60); }).observe(crumbs, { childList: true, subtree: true, characterData: true });
     }
     var report = document.getElementById("reportScroll");
     if (report && window.MutationObserver) {
@@ -693,7 +733,7 @@
         var onlyPanel = state.panel && records.every(function (r) {
           return r.target === state.panel || (state.panel.contains && state.panel.contains(r.target));
         });
-        if (!onlyPanel) scheduleRefresh(180);
+        if (!onlyPanel) scheduleRefresh(100);
       }).observe(report, { childList: true, subtree: true, characterData: true });
     }
   }
@@ -734,7 +774,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261210b"
+    version: "20261210c"
   };
 })();
 
