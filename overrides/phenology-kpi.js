@@ -323,8 +323,8 @@
   }
   function blueTint(s, alpha) {
     var c = parseColor(s);
-    if (!c) return "rgba(47,169,255,0.18)";
-    var a = alpha == null ? 0.16 : alpha;
+    if (!c) return "rgba(47,169,255,0.70)";
+    var a = alpha == null ? 0.70 : alpha;
     var r = Math.round(c.r * (1 - a) + 47 * a);
     var g = Math.round(c.g * (1 - a) + 169 * a);
     var b = Math.round(c.b * (1 - a) + 255 * a);
@@ -632,12 +632,12 @@
       var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
       if (on) {
         item.itemStyle = item.itemStyle || {};
-        // 保留原长势底色，叠加一层柔和的蓝色填充，再用亮蓝描边和发光强化联动。
-        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.18);
-        item.itemStyle.borderColor = "rgba(47,185,245,0.85)";
-        item.itemStyle.borderWidth = 1.4;
-        item.itemStyle.shadowBlur = 12;
-        item.itemStyle.shadowColor = "rgba(47,185,245,0.48)";
+        // 保留原长势底色，叠加更明显的蓝色调柔光填充，再用亮蓝描边和发光强化联动。
+        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.70);
+        item.itemStyle.borderColor = "rgba(47,185,245,0.92)";
+        item.itemStyle.borderWidth = 1.8;
+        item.itemStyle.shadowBlur = 16;
+        item.itemStyle.shadowColor = "rgba(47,185,245,0.58)";
         item.itemStyle.shadowOffsetX = 0;
         item.itemStyle.shadowOffsetY = 0;
       }
@@ -734,7 +734,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209k"
+    version: "20261210a"
   };
 })();
 
