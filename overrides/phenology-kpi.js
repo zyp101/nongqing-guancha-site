@@ -304,11 +304,32 @@
     panel: null,
     timer: null,
     highlightTimer: null,
+    highlightRetry: null,
     initTimer: null
   };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  function parseColor(s) {
+    if (!s) return null;
+    var m = String(s).match(/^#([0-9a-f]{6})$/i);
+    if (m) return { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4, 6), 16) };
+    m = String(s).match(/^rgba?\(([^)]+)\)/i);
+    if (m) {
+      var p = m[1].split(",");
+      return { r: parseInt(p[0], 10), g: parseInt(p[1], 10), b: parseInt(p[2], 10) };
+    }
+    return null;
+  }
+  function blueTint(s, alpha) {
+    var c = parseColor(s);
+    if (!c) return "rgba(47,169,255,0.18)";
+    var a = alpha == null ? 0.16 : alpha;
+    var r = Math.round(c.r * (1 - a) + 47 * a);
+    var g = Math.round(c.g * (1 - a) + 169 * a);
+    var b = Math.round(c.b * (1 - a) + 255 * a);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function doy(month, day) {
     var d = day;
@@ -573,7 +594,14 @@
 
   function scheduleHighlight() {
     clearTimeout(state.highlightTimer);
-    state.highlightTimer = setTimeout(applyHighlight, 120);
+    clearTimeout(state.highlightRetry);
+    state.highlightTimer = setTimeout(function () {
+      applyHighlight();
+      if (state.selected.size) {
+        // 地图切换/加载存在时序差，选卡后再补一次，避免“卡片已选中、地图没反应”。
+        state.highlightRetry = setTimeout(applyHighlight, 700);
+      }
+    }, 120);
   }
 
   function applyHighlight() {
@@ -604,7 +632,8 @@
       var on = d.gb ? !!matchGb[d.gb] : matches.indexOf(d) >= 0;
       if (on) {
         item.itemStyle = item.itemStyle || {};
-        // 保留原有长势底色，只在匹配区域叠加亮蓝色描边和发光，其他区域不动。
+        // 保留原长势底色，叠加一层柔和的蓝色填充，再用亮蓝描边和发光强化联动。
+        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.18);
         item.itemStyle.borderColor = "rgba(47,185,245,0.85)";
         item.itemStyle.borderWidth = 1.4;
         item.itemStyle.shadowBlur = 12;
@@ -646,7 +675,12 @@
   }
 
   function bind() {
-    window.addEventListener("regionselect", function () { scheduleRefresh(180); });
+    window.addEventListener("regionselect", function () {
+      scheduleRefresh(180);
+      // 下钻时边界和 KPI 数据是异步就绪的，补两次刷新，避免面板停在上一级。
+      setTimeout(refresh, 650);
+      setTimeout(refresh, 1400);
+    });
     window.addEventListener("mapready", function () { scheduleRefresh(320); });
     window.addEventListener("dataupdate", function () { scheduleRefresh(320); });
     var crumbs = document.getElementById("crumbs");
@@ -700,7 +734,8 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261209j"
+    version: "20261209k"
   };
 })();
+
 
