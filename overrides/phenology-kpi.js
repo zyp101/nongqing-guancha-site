@@ -323,8 +323,8 @@
   }
   function blueTint(s, alpha) {
     var c = parseColor(s);
-    if (!c) return "rgba(47,169,255,0.70)";
-    var a = alpha == null ? 0.70 : alpha;
+    if (!c) return "rgba(47,169,255,0.76)";
+    var a = alpha == null ? 0.76 : alpha;
     var r = Math.round(c.r * (1 - a) + 47 * a);
     var g = Math.round(c.g * (1 - a) + 169 * a);
     var b = Math.round(c.b * (1 - a) + 255 * a);
@@ -633,7 +633,7 @@
       if (on) {
         item.itemStyle = item.itemStyle || {};
         // 保留原长势底色，叠加更明显的蓝色调柔光填充，再用亮蓝描边和发光强化联动。
-        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.70);
+        item.itemStyle.areaColor = blueTint(item.itemStyle.areaColor || "#eef2ec", 0.76);
         item.itemStyle.borderColor = "rgba(47,185,245,0.92)";
         item.itemStyle.borderWidth = 1.8;
         item.itemStyle.shadowBlur = 16;
@@ -734,7 +734,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261210a"
+    version: "20261210b"
   };
 })();
 
