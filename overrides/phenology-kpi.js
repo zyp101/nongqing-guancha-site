@@ -416,28 +416,78 @@
     return { chart: chart, base: base, data: base.data || [] };
   }
 
-  function getView() {
-    var cd = getChartData();
-    if (!cd || !cd.data.length) return null;
+  function crumbsInfo() {
     var crumbs = document.getElementById("crumbs");
-    var currentEl = crumbs ? crumbs.querySelector(".current") : null;
+    if (!crumbs) return null;
+    var currentEl = crumbs.querySelector(".current");
     var current = currentEl ? currentEl.textContent.trim() : "全国";
-    var buttons = crumbs ? crumbs.querySelectorAll(".crumb").length : 0;
-    var level = "country", gb = "";
+    var buttons = crumbs.querySelectorAll(".crumb");
+    var level = "country";
     if (current !== "全国") {
-      if (cd.data.length === 1 && cd.data[0] && cd.data[0].name === current) level = "county";
-      else if (buttons >= 3) level = "county";
-      else if (buttons === 2) level = "city";
+      if (buttons.length >= 3) level = "county";
+      else if (buttons.length === 2) level = "city";
       else level = "province";
     }
-    if (level === "county" && cd.data.length === 1) gb = cd.data[0].gb || "";
-    else if (level === "province") gb = findGbByName(current, "province");
-    else if (level === "city") {
-      var cityProv = cd.data[0] && cd.data[0].gb ? provOf(cd.data[0].gb) : "";
-      gb = findGbByName(current, "city", cityProv);
+    var provName = "";
+    if (level === "province") provName = current;
+    else if (level === "city" || level === "county") {
+      var b = buttons[1];
+      provName = b ? b.textContent.trim() : "";
     }
-    var prov = provOf(gb, cd.data[0] && cd.data[0].gb ? provOf(cd.data[0].gb) : "");
-    var lat = gb ? latOf(gb, PROV_CENTER[prov]) : (PROV_CENTER[prov] || 35);
+    return { level: level, name: current, buttons: buttons.length, provName: provName };
+  }
+
+  function provCodeByName(name) {
+    if (!name) return "";
+    for (var p in PROV_NAMES) {
+      if (PROV_NAMES[p] === name) return p;
+    }
+    return "";
+  }
+
+  // 地图数据还没跟上时，仅凭面包屑先给出区域视图，让 KPI 面板零延迟跟随下钻。
+  function crumbsView() {
+    var ci = crumbsInfo();
+    if (!ci) return null;
+    // 父级省份优先从面包屑解析；解析不到时沿用上一级视图的省份（市/县下钻不换省）。
+    var prov = provCodeByName(ci.provName);
+    if (!prov && ci.level !== "country" && state.view && state.view.prov) prov = state.view.prov;
+    var lat = PROV_CENTER[prov] != null ? PROV_CENTER[prov] : 35;
+    return {
+      level: ci.level, name: ci.name, gb: "", prov: prov, lat: lat,
+      data: [], chart: null, base: null, crumbsOnly: true
+    };
+  }
+
+  function getView() {
+    var cd = getChartData();
+    var ci = crumbsInfo();
+    if (!ci) return null;
+    var current = ci.name;
+    if (!cd || !cd.data.length) return crumbsView();
+    var d0 = cd.data[0];
+    var dataProv = d0 && d0.gb ? provOf(d0.gb) : "";
+    if (current === "全国") {
+      // 面包屑回全国、地图还停在某省时，先用面包屑视图，等数据跟上再切回。
+      var d0IsProv = d0 && provCodeByName(d0.name) !== "";
+      if (d0IsProv && cd.data.length > 1) {
+        return { level: "country", name: "全国", gb: "", prov: "", lat: 35, data: cd.data, chart: cd.chart, base: cd.base };
+      }
+      return crumbsView();
+    }
+    var level = ci.level;
+    var wantProv = provCodeByName(ci.provName);
+    // 当前名不是省份（市/县直达且面包屑丢了父级）时，按地图数据的省份兜底。
+    if (level === "province" && !provCodeByName(current)) level = "city";
+    if (!wantProv) wantProv = dataProv;
+    if (!wantProv || dataProv !== wantProv) return crumbsView();
+    if (level === "county" && !(cd.data.length === 1 && d0 && d0.name === current)) return crumbsView();
+    var gb = "";
+    if (level === "county") gb = d0.gb || "";
+    else if (level === "province") gb = findGbByName(current, "province");
+    else if (level === "city") gb = findGbByName(current, "city", dataProv);
+    var prov = dataProv || wantProv;
+    var lat = gb ? latOf(gb, PROV_CENTER[prov] != null ? PROV_CENTER[prov] : 35) : (PROV_CENTER[prov] != null ? PROV_CENTER[prov] : 35);
     return {
       level: level, name: current, gb: gb, prov: prov, lat: lat,
       data: cd.data, chart: cd.chart, base: cd.base
@@ -528,8 +578,13 @@
       card.classList.toggle("active", !wasSelected);
       card.setAttribute("aria-pressed", !wasSelected ? "true" : "false");
       renderFoot();
-      // 不再等待 120ms，点击后立即把高亮推给地图。
-      applyHighlight(true);
+      // 卡片选中态先绘制，地图重绘放到下一帧，点击反馈不再被 setOption 阻塞。
+      var run = function () { applyHighlight(true); };
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () { requestAnimationFrame(run); });
+      } else {
+        setTimeout(run, 0);
+      }
     });
     placePanel(view);
     return el;
@@ -640,7 +695,7 @@
         try {
           cd.chart.setOption({
             series: [{ data: JSON.parse(JSON.stringify(state.baseData)), animationDuration: 0, animationDurationUpdate: 0 }]
-          }, { lazyUpdate: false });
+          }, { lazyUpdate: true });
         } catch (e) {
           console.warn("物候期地图恢复失败：", e);
         }
@@ -678,7 +733,7 @@
     try {
       cd.chart.setOption({
         series: [{ data: data, animationDuration: 0, animationDurationUpdate: 0 }]
-      }, { lazyUpdate: false });
+      }, { lazyUpdate: true });
       state.highlightApplied = true;
       state.highlightSig = sig;
     } catch (e) {
@@ -725,7 +780,7 @@
     window.addEventListener("dataupdate", function () { scheduleRefresh(120); });
     var crumbs = document.getElementById("crumbs");
     if (crumbs && window.MutationObserver) {
-      new MutationObserver(function () { scheduleRefresh(60); }).observe(crumbs, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(function () { scheduleRefresh(0); }).observe(crumbs, { childList: true, subtree: true, characterData: true });
     }
     var report = document.getElementById("reportScroll");
     if (report && window.MutationObserver) {
@@ -774,7 +829,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261210c"
+    version: "20261210d"
   };
 })();
 
