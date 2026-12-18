@@ -1,7 +1,9 @@
-/* 灾害监测：干旱 / 高温热害 / 内涝 县级告警。
+/* 灾害监测：干旱 / 高温热害 / 内涝 县级告警（v2：0.1° 格点口径）。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
    地图样式对齐长势监测模块：主体铺满、右下角南海诸岛缩略附图、行政区名称避让标注（放不下时外置并画指引线）；
-   全国（只显示省界）→ 省（只显示市界）→ 市（只显示县界）→ 县（显示灾害位置标记）逐级下钻。 */
+   全国（只显示省界）→ 省（只显示市界）→ 市（只显示县界）→ 县（县内 0.1° 格点等级分布 + 灾害位置）逐级下钻。
+   0.1° 格点等级图叠层（#dmGridCanvas）与 alerts.json 同源：PNG 灰度 0/1/2/3（255=无数据），
+   按 ECharts 地图投影线性映射到屏幕；全国/省/市视图只画 ≥关注 的格点，县级视图画县界内全部格点（含 0 级）。 */
 (function () {
   "use strict";
   if (typeof echarts === "undefined") return;
@@ -46,6 +48,9 @@
     lastData: [],
     lastFeatures: [],
     labelRaf: 0,
+    gridCache: {},       // typeKey -> { w, h, levels: Uint8Array(0/1/2/3/255) }
+    gridLoading: {},     // typeKey -> Promise
+    gridRaf: 0,
     badgeOld: ""
   };
 
@@ -95,6 +100,7 @@
         '</div>' +
         '<div class="dm-map-stage" id="dmMapStage">' +
           '<div id="dmMap" class="dm-map"></div>' +
+          '<canvas id="dmGridCanvas" class="dm-grid-canvas" aria-hidden="true"></canvas>' +
           '<div id="dmMapInset" class="map-inset" title="南海诸岛"><div class="inset-title">南海诸岛</div></div>' +
           '<div id="dmMapLabels" class="map-labels" aria-hidden="true">' +
             '<svg id="dmMapLines" class="map-lines"></svg>' +
@@ -124,7 +130,7 @@
     if (badge) {
       if (!state.badgeOld) state.badgeOld = badge.textContent;
       badge.textContent = mode === "disaster"
-        ? "灾害：GPM IMERG（降水）· ERA5-Land（气温/土壤湿度）· 只取县级统计"
+        ? "灾害：GPM IMERG（降水）· ERA5-Land（气温/土壤湿度）· 0.1° 格点等级 + 县级统计"
         : state.badgeOld;
     }
     if (mode === "disaster") {
@@ -329,7 +335,7 @@
         enterCounty(gb, p.name, state.provCode);
       }
     });
-    state.chart.on("georoam", function () { scheduleLabels(); renderMarkers(); });
+    state.chart.on("georoam", function () { scheduleLabels(); renderMarkers(); scheduleGrid(); });
     return state.chart;
   }
   function resizeChart() {
@@ -537,6 +543,215 @@
     };
   }
 
+  // ---------- 0.1° 格点等级图叠层 ----------
+  function gridMeta() { return state.data && state.data.grid; }
+  function pct(v) { return (Math.round((v || 0) * 1000) / 10) + "%"; }
+  function gridStatOf(gb) {
+    var t = typeData();
+    var arr = t && t.county_grid && t.county_grid[gb];
+    if (!arr) return null;
+    return { tot: arr[0], n1: arr[1], n2: arr[2], n3: arr[3] };
+  }
+  function gridText(gs) {
+    if (!gs || !gs.tot) return "";
+    return "县内格点 " + gs.tot + " 个：严重 " + gs.n3 + " · 预警 " + gs.n2 + " · 关注 " + gs.n1 +
+      "（占比 " + pct(gs.n3 / gs.tot) + " / " + pct(gs.n2 / gs.tot) + " / " + pct(gs.n1 / gs.tot) + "）";
+  }
+  function ensureGrid(typeKey) {
+    var gm = gridMeta();
+    if (!gm || !gm.png || !gm.png[typeKey]) return Promise.resolve(null);
+    if (state.gridCache[typeKey]) return Promise.resolve(state.gridCache[typeKey]);
+    if (state.gridLoading[typeKey]) return state.gridLoading[typeKey];
+    var url = gm.png[typeKey] + "?v=" + encodeURIComponent(state.data.built_at || state.data.generated_at || "");
+    state.gridLoading[typeKey] = new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var cv = document.createElement("canvas");
+          cv.width = gm.width; cv.height = gm.height;
+          var c2 = cv.getContext("2d", { willReadFrequently: true });
+          c2.drawImage(img, 0, 0, gm.width, gm.height);
+          var d = c2.getImageData(0, 0, gm.width, gm.height).data;
+          var lv = new Uint8Array(gm.width * gm.height);
+          for (var i = 0, j = 0; i < lv.length; i++, j += 4) lv[i] = d[j];
+          state.gridCache[typeKey] = { w: gm.width, h: gm.height, levels: lv };
+          resolve(state.gridCache[typeKey]);
+        } catch (e) { resolve(null); }
+        if (state.level === "county") renderMarkers();
+        scheduleGrid();
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = url;
+    });
+    return state.gridLoading[typeKey];
+  }
+  function scheduleGrid() {
+    if (state.gridRaf) return;
+    state.gridRaf = requestAnimationFrame(function () {
+      state.gridRaf = requestAnimationFrame(function () {
+        state.gridRaf = 0;
+        renderGrid();
+      });
+    });
+  }
+  function traceCountyPath(ctx, f) {
+    var g = f && f.geometry;
+    if (!g || !g.coordinates) return false;
+    var polys = g.type === "Polygon" ? [g.coordinates] : (g.type === "MultiPolygon" ? g.coordinates : []);
+    if (!polys.length) return false;
+    ctx.beginPath();
+    polys.forEach(function (poly) {
+      (poly || []).forEach(function (ring) {
+        for (var i = 0; i < ring.length; i++) {
+          var p = geoToPixel(ring[i][0], ring[i][1]);
+          if (!p) continue;
+          if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.closePath();
+      });
+    });
+    return true;
+  }
+  function renderGrid() {
+    var cvs = document.getElementById("dmGridCanvas");
+    var stage = document.getElementById("dmMapStage");
+    if (!cvs || !stage) return;
+    var W = stage.clientWidth || 0, H = stage.clientHeight || 0;
+    if (!W || !H) return;
+    if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+    var ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    var gm = gridMeta(), g = state.gridCache[state.type];
+    if (state.mode !== "disaster" || !gm || !g || !state.chart || !state.lastFeatures.length) return;
+    var p0 = geoToPixel(gm.lon_min, gm.lat_max), p1 = geoToPixel(gm.lon_max, gm.lat_min);
+    if (!p0 || !p1) return;
+    var cw = (p1[0] - p0[0]) * Number(gm.scale_deg) / (gm.lon_max - gm.lon_min);
+    var ch = (p1[1] - p0[1]) * Number(gm.scale_deg) / (gm.lat_max - gm.lat_min);
+    if (!(cw > 0) || !(ch > 0)) return;
+    var w = g.w, h = g.h, levels = g.levels;
+    var c0 = Math.max(0, Math.floor((0 - p0[0]) / cw) - 1);
+    var c1 = Math.min(w - 1, Math.ceil((W - p0[0]) / cw) + 1);
+    var r0 = Math.max(0, Math.floor((0 - p0[1]) / ch) - 1);
+    var r1 = Math.min(h - 1, Math.ceil((H - p0[1]) / ch) + 1);
+    var countyView = state.level === "county";
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    if (countyView) {
+      // 县级视图：裁剪到县界，显示县内全部格点（含 0 级无告警）
+      var f = state.lastFeatures[0];
+      if (!traceCountyPath(ctx, f)) { ctx.restore(); return; }
+      ctx.clip();
+    }
+    for (var r = r0; r <= r1; r++) {
+      var y = p0[1] + r * ch;
+      var runStart = -1, runLv = -1;
+      for (var c = c0; c <= c1 + 1; c++) {
+        var lv = 255;
+        if (c <= c1) {
+          lv = levels[r * w + c];
+          if (lv > 3) lv = 255;
+          else if (lv === 0 && !countyView) lv = 255; // 全国/省/市视图只画告警格点（≥关注），避免底色发灰
+        }
+        if (lv !== runLv) {
+          if (runLv >= 0 && runLv <= 3) {
+            ctx.fillStyle = LEVEL_COLOR[runLv];
+            ctx.fillRect(p0[0] + runStart * cw - 0.3, y - 0.3, (c - runStart) * cw + 0.6, ch + 0.6);
+          }
+          runLv = lv; runStart = c;
+        }
+      }
+    }
+    if (countyView && cw >= 5 && ch >= 4) {
+      // 格线：让县内 0.1° 格点边界清晰可辨
+      ctx.strokeStyle = "rgba(15,23,42,0.24)";
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (var rr = r0; rr <= r1; rr++) {
+        for (var cc = c0; cc <= c1; cc++) {
+          if (levels[rr * w + cc] > 3) continue;
+          ctx.rect(p0[0] + cc * cw, p0[1] + rr * ch, cw, ch);
+        }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (countyView) {
+      // 县界描边（覆盖在格点之上，保持下一级导航的轮廓感）
+      ctx.save();
+      if (traceCountyPath(ctx, state.lastFeatures[0])) {
+        ctx.strokeStyle = "#020617";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  // 县内最高等级格点的中心坐标（县级视图“灾害位置”标记定位用）；无告警返回 null
+  function peakCellPoint(gb) {
+    var gm = gridMeta(), g = state.gridCache[state.type];
+    if (!gm || !g || !gb) return null;
+    var t = typeData();
+    var arr = t && t.county_grid && t.county_grid[gb];
+    if (!arr || arr[0] <= 0) return null;
+    var lvTop = arr[3] > 0 ? 3 : (arr[2] > 0 ? 2 : (arr[1] > 0 ? 1 : 0));
+    if (!lvTop) return null;
+    // 从格点图里取该县所属的候选格点：找出等级=lvTop 且落在县界内的格点中心，取平均（灾害落区中心）
+    var w = g.w, h = g.h, levels = g.levels;
+    var dx = Number(gm.scale_deg), lon0 = gm.lon_min, lat1 = gm.lat_max;
+    var feats = viewFeatures();
+    var f = feats.length ? feats[0] : null;
+    if (!f) return null;
+    // 县界 bbox → 候选行列范围
+    var bb = null;
+    (function () {
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      (function walk(a) {
+        if (!a || !a.length) return;
+        if (typeof a[0] === "number") {
+          if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0];
+          if (a[1] < y0) y0 = a[1]; if (a[1] > y1) y1 = a[1];
+          return;
+        }
+        for (var i = 0; i < a.length; i++) walk(a[i]);
+      })(f.geometry && f.geometry.coordinates);
+      if (isFinite(x0)) bb = { x0: x0, x1: x1, y0: y0, y1: y1 };
+    })();
+    if (!bb) return null;
+    var c0 = Math.max(0, Math.floor((bb.x0 - lon0) / dx) - 1), c1 = Math.min(w - 1, Math.ceil((bb.x1 - lon0) / dx) + 1);
+    var r0 = Math.max(0, Math.floor((lat1 - bb.y1) / dx) - 1), r1 = Math.min(h - 1, Math.ceil((lat1 - bb.y0) / dx) + 1);
+    function inRing(ring, lon, lat) {
+      var inside = false;
+      for (var a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+        var xi = ring[a][0], yi = ring[a][1], xj = ring[b][0], yj = ring[b][1];
+        if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    function inCounty(lon, lat) {
+      var geom = f.geometry || {};
+      var polys = geom.type === "Polygon" ? [geom.coordinates] : (geom.type === "MultiPolygon" ? geom.coordinates : []);
+      for (var i = 0; i < polys.length; i++) {
+        var rings = polys[i] || [];
+        if (!rings.length || !inRing(rings[0], lon, lat)) continue;
+        var hole = false;
+        for (var k = 1; k < rings.length; k++) { if (inRing(rings[k], lon, lat)) { hole = true; break; } }
+        if (!hole) return true;
+      }
+      return false;
+    }
+    var sx = 0, sy = 0, n = 0;
+    for (var r = r0; r <= r1; r++) {
+      for (var c = c0; c <= c1; c++) {
+        if (levels[r * w + c] !== lvTop) continue;
+        var lon = lon0 + (c + 0.5) * dx, lat = lat1 - (r + 0.5) * dx;
+        if (!inCounty(lon, lat)) continue;
+        sx += lon; sy += lat; n++;
+      }
+    }
+    if (!n) return null;
+    return { lon: sx / n, lat: sy / n };
+  }
+
   function renderMap() {
     var t = typeData();
     if (!t) return;
@@ -554,7 +769,7 @@
     var titleEl = document.getElementById("dmMapTitle");
     var subEl = document.getElementById("dmMapSub");
     var backEl = document.getElementById("dmBack");
-    subEl.textContent = t.window + " · 数据截至 " + (t.cutoff || "—");
+    subEl.textContent = t.window + " · " + (t.basis === "grid_max" ? "0.1° 格点（约 11 km）· 县级取格点最高等级 · " : "") + "数据截至 " + (t.cutoff || "—");
     backEl.hidden = state.level === "country";
     var titleText;
     if (state.level === "country") titleText = "全国 · " + t.title + "（省级取县内最高等级）";
@@ -630,13 +845,16 @@
             return s2;
           }
           if (!d.rec) {
+            var gs0 = state.level === "county" ? gridStatOf(p.gb) : null;
             return "<b>" + esc(p.name) + "</b> · 无告警" +
+              (gs0 ? "<br>县内格点 " + gs0.tot + " 个，全部为 0 级（无告警）" : "") +
               (state.level === "county" ? "" : '<br><span style="opacity:.75">' + (state.level === "province" && isDirect(state.provCode) ? "点击查看该县灾害位置" : "点击下钻查看灾害位置") + "</span>");
           }
           var rec = d.rec;
           var head = "<b>" + esc(p.name) + "</b>（" + LEVEL_NAME[rec.lv] + "）<br>" + esc(metricSummary(state.type, rec.m));
+          if (rec.g) head += '<br><span style="opacity:.92">' + esc(gridText(rec.g)) + "</span>";
           if (state.level === "city" || (state.level === "province" && isDirect(state.provCode))) {
-            head += '<br><span style="opacity:.75">点击进入县级视图查看灾害位置</span>';
+            head += '<br><span style="opacity:.75">点击进入县级视图查看县内格点分布与灾害位置</span>';
           }
           return head;
         }
@@ -648,6 +866,8 @@
     scheduleLabels();
     renderMarkers();
     renderInset();
+    ensureGrid(state.type);
+    scheduleGrid();
   }
 
   // ---------- 南海诸岛缩略附图（右下角，纯 SVG） ----------
@@ -966,9 +1186,16 @@
     var t = typeData();
     if (!t) return;
     var rec = countyMap(t.counties)[state.countyGb] || null;
-    var c = state.centroids && state.centroids[state.countyGb];
     var p = null;
-    if (c && c.lon != null && c.lat != null) p = geoToPixel(c.lon, c.lat);
+    // 有格点图且该县告警时，标记放在“县内最高等级格点”的落区中心（灾害位置）
+    if (rec) {
+      var peak = peakCellPoint(state.countyGb);
+      if (peak) p = geoToPixel(peak.lon, peak.lat);
+    }
+    if (!p) {
+      var c = state.centroids && state.centroids[state.countyGb];
+      if (c && c.lon != null && c.lat != null) p = geoToPixel(c.lon, c.lat);
+    }
     if (!p) {
       // 没有形心记录时用县界包围盒中心兜底
       var feats = viewFeatures();
@@ -980,7 +1207,7 @@
     var typeLabel = (TYPES.filter(function (x) { return x[0] === state.type; })[0] || ["", "灾害"])[1];
     var nm = state.countyName || "";
     var tag = rec
-      ? ((nm ? nm + " · " : "") + typeLabel + " · " + LEVEL_NAME[rec.lv] + "（灾害位置）")
+      ? ((nm ? nm + " · " : "") + typeLabel + " · " + LEVEL_NAME[rec.lv] + "（最高等级格点落区）")
       : ((nm ? nm + " · " : "") + "当前无" + typeLabel + "告警（县界形心）");
     var div = document.createElement("div");
     div.className = "dm-marker" + (rec ? " lv" + lv : " none") + (p[0] > (box.clientWidth || 600) * 0.56 ? " flip" : "");
@@ -1161,6 +1388,25 @@
     return list.filter(function (c) { return c.gb === state.countyGb; });
   }
 
+  function gridSection(gb) {
+    var gs = gridStatOf(gb);
+    if (!gs || !gs.tot) return "";
+    var tot = gs.tot, n0 = Math.max(0, tot - gs.n1 - gs.n2 - gs.n3);
+    var rows = [
+      ["严重（3 级）", gs.n3, 3], ["预警（2 级）", gs.n2, 2], ["关注（1 级）", gs.n1, 1], ["无告警（0 级）", n0, 0]
+    ].map(function (r) {
+      var p = tot ? r[1] / tot : 0;
+      return '<tr><td><span class="dm-dot lv' + r[2] + '"></span>' + r[0] + "</td><td>" + r[1] + " 个</td><td>" + pct(p) + "</td></tr>";
+    }).join("");
+    function seg(n, lv) { return n ? '<i class="lv' + lv + '" style="width:' + (n / tot * 100).toFixed(2) + '%"></i>' : ""; }
+    var bar = '<div class="dm-gridbar">' + seg(gs.n3, 3) + seg(gs.n2, 2) + seg(gs.n1, 1) + seg(n0, 0) + "</div>";
+    var topLv = gs.n3 > 0 ? 3 : (gs.n2 > 0 ? 2 : (gs.n1 > 0 ? 1 : 0));
+    return '<div class="dm-sec-title">县内格点等级分布（0.1° · 共 ' + tot + " 个）</div>" + bar +
+      '<table class="dm-kv dm-grid-kv">' + rows + "</table>" +
+      '<p class="dm-note">县级告警等级 = 县内格点最高等级（' + (topLv ? LEVEL_NAME[topLv] : "无告警") +
+      "）；格点按中心点所在县界唯一归属，分辨率 0.1°（约 11 km）。</p>";
+  }
+
   function renderDetail() {
     var el = document.getElementById("dmDetail");
     var t = typeData();
@@ -1175,8 +1421,10 @@
       el.innerHTML =
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
         '<div class="dm-dt-sub">' + esc(t.title) + " · 行政区代码 " + esc(rec.gb) + "</div>" +
+        '<div class="dm-sec-title">县级均值指标</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
-        '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图中的标记点为该县行政区形心，用于指示本次监测到的灾害落区；指标为县级面状均值（0.1° 网格），不是格网级精确定位。</p>' +
+        gridSection(rec.gb) +
+        '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图底图为县界内 0.1° 格点等级分布（含绿色 0 级格点），标记点位于县内最高等级格点落区中心（无落区时退回县界形心）。格点为气象/土壤产品原生 0.1°（约 11 km）网格，不是 250 m 像元。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
         '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。</p>" +
         '<div class="dm-warn">' + esc(state.data.note || "") + "</div>";
@@ -1208,6 +1456,7 @@
       '<div class="dm-dt-sub">' + esc(sub) + " · 数据截至 " + esc(t.cutoff || "—") + "</div>" +
       '<div class="dm-sec-title">告警概况</div>' +
       '<p class="dm-note">' + overview + "</p>" +
+      (state.level === "county" ? gridSection(state.countyGb) : "") +
       '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
       '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "。</p>" +
       '<div class="dm-warn">' + esc(state.data.note || "") + "</div>" +
@@ -1220,7 +1469,8 @@
       "<span><i style=\"background:" + LEVEL_COLOR[3] + "\"></i>严重</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[2] + "\"></i>预警</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[1] + "\"></i>关注</span>" +
-      "<span><i style=\"background:" + LEVEL_COLOR[0] + "\"></i>无告警</span>";
+      "<span><i style=\"background:" + LEVEL_COLOR[0] + "\"></i>无告警</span>" +
+      (state.data && state.data.basis === "grid_max" ? '<span class="dm-legend-note">格点 0.1° · 约 11 km</span>' : "");
   }
 
   function renderAll() {
