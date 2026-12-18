@@ -131,10 +131,10 @@
 })();
 
 /* 详细：地图作物下拉框后的详细计算结果（读取平台像元长势数据） */
-(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=2026121889672da0';s.defer=true;document.head.appendChild(s);})();
+(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=20261218d81f6d6a';s.defer=true;document.head.appendChild(s);})();
 
 /* 物候期 KPI：按需加载，不改变现有地图与数据链路 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=2026121889672da0';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=2026121889672da0';s.defer=true;document.head.appendChild(s);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=20261218d81f6d6a';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=20261218d81f6d6a';s.defer=true;document.head.appendChild(s);})();
 
 
 
