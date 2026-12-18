@@ -148,7 +148,7 @@
   var RANK_TABS = [
     { key: "improve", label: "偏好 Top5" },
     { key: "worsen", label: "偏差 Top5" },
-    { key: "missing", label: "无分布" }
+    { key: "missing", label: "非生长期/无值" }
   ];
 
   function gradeOf(d) {
@@ -212,6 +212,8 @@
   var ADMIN_LOADING = {};
   var curCrop = "winter_wheat";
   var curCropName = "冬小麦";
+  // 当前地图展示区域、当前旬处于生长期的作物列表；null 表示数据尚未就绪，不做过滤
+  var VIEW_ACTIVE_CROPS = null;
   var overlayCanvas = null;
   var overlayCtx = null;
   var rasterCache = {};
@@ -438,18 +440,37 @@
     return w ? String(w) : "";
   }
 
+  function emptyKind(d) {
+    if (!d) return "none";
+    if (d.reason === "off_season") return "off";
+    if (d.reason === "no_valid_s2_pixel" || d.no_data || (d.prior_px != null && d.prior_px > 0)) return "s2";
+    return "none";
+  }
+
   function renderStat(data) {
     var bar = document.getElementById("statBar");
     if (!metaReady) {
       bar.innerHTML = '<div class="stat-kpi"><span>分作物长势</span><b>加载中…</b></div>';
       return;
     }
-    var valid = 0, missing = 0;
-    var counts = { "好": 0, "持平": 0, "差": 0 };
+    if (!hasActiveCropInView()) {
+      var rankPop = document.getElementById("rankPopover");
+      if (rankPop) rankPop.hidden = true;
+      bar.innerHTML = '<div class="stat-kpi"><span>长势监测</span><b>当前地图区域本旬暂无处于生长期的作物</b></div>';
+      return;
+    }
+    var valid = 0, missing = 0, noS2 = 0, offSeason = 0;
     data.forEach(function (d) {
-      if (d.value != null && d.grade) { valid++; counts[d.grade]++; }
-      else missing++;
+      if (d.value != null && d.grade) {
+        valid++;
+      } else {
+        missing++;
+        var ek = emptyKind(d);
+        if (ek === "off") offSeason++;
+        else if (ek === "s2") noS2++;
+      }
     });
+    var noDist = Math.max(0, missing - offSeason - noS2);
     var best = null, worst = null;
     data.forEach(function (d) {
       if (d.value == null || isNaN(d.value)) return;
@@ -461,38 +482,68 @@
 
     bar.innerHTML =
       '<div class="stat-kpi"><span>行政区</span><b>' + data.length + "</b></div>" +
-      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有分布 / 无分布</span><b>' + valid +
-        " / " + missing + "</b></div>" +
-      '<div class="stat-kpi"><span>等级（好·持平·差）</span><b>' + counts["好"] +
-        "·" + counts["持平"] + "·" + counts["差"] + "</b></div>" +
+      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 云遮挡缺景 / 无分布</span><b>' + valid +
+        " / " + offSeason + " / " + noS2 + " / " + noDist + "</b></div>" +
       '<button type="button" class="stat-kpi rank-kpi" data-rank-toggle aria-expanded="' +
         (expanded ? "true" : "false") + '">' +
         "<span>异常与排行 ▾</span>" +
         '<b class="up">偏好 ' + (best ? escapeHtml(shortName(best.name)) + " " + fmtDiff(best.value) : "—") + "</b>" +
         '<b class="down">偏差 ' + (worst ? escapeHtml(shortName(worst.name)) + " " + fmtDiff(worst.value) : "—") + "</b>" +
-      "</button>" +
-      '<div class="stat-kpi caliber">' +
-        '<button type="button" class="stat-caliber" aria-label="查看统计口径">统计口径 ⓘ' +
-        "<small>县级像元均值 · 市省不加权</small></button>" +
-        '<span class="caliber-tip">县级 = 县界内该作物稳定种植区先验（250 m 占比≥1%）经均值±2σ去极值后有值像元的 250 m 长势指数 P 算术平均；' +
-        "市级、省级 = 下辖有值县级单元的算术平均，不按像元数或面积加权。P = 今年上一旬（10天）NDVI 最大值 / 上年同期−1；三级：P>+0.1好、P<-0.1差、其余持平；无该作物分布不计入。</span>" +
-      "</div>";
+      "</button>";
   }
 
-  function renderLegend(data) {
+  var __nqRL0 = renderLegend;
+renderLegend = function (data) {
+  __nqRL0(data);
+  try {
+    var box = document.getElementById("mapLegend");
+    if (!box || !data) return;
+    var c2 = 0, cq = 0, cg = 0, w2 = "", wq = "";
+    data.forEach(function (d) {
+      if (!d) return;
+      if (d.rt_s2 != null) { c2++; if (!w2 && d.s2_win) w2 = d.s2_win; }
+      if (d.rt_ndvi != null) { cq++; if (!wq && d.rt_win) wq = d.rt_win; }
+      if (d.rt_ga != null) cg++;
+    });
+    if (!c2 && !cq && !cg) return;
+    var tip = document.createElement("div");
+    tip.className = "lg-note";
+    var parts = [];
+    if (c2) parts.push("S2 10 m " + c2 + (w2 ? "（" + w2 + "）" : ""));
+    if (cq) parts.push("MOD09GQ 250 m " + cq + (wq ? "（" + wq + "）" : ""));
+    if (cg) parts.push("MOD09GA 500 m " + cg);
+    tip.textContent = "近实时轨道有值县数：" + parts.join("；") + "，共 " + data.length + " 条";
+    box.appendChild(tip);
+  } catch (e) {}
+};
+/* nqRealtime3 */
+function renderLegend(data) {
     var box = document.getElementById("mapLegend");
     if (!box) return;
     if (!metaReady) { box.innerHTML = '<div class="lg-note">图例加载中…</div>'; return; }
+    if (!hasActiveCropInView()) {
+      box.innerHTML = '<div class="lg-note">当前地图区域本旬暂无处于生长期的作物；可切换旬期或返回上级区域查看。</div>';
+      box.style.display = "";
+      var belowEmpty = document.getElementById("mapLegendBelow");
+      if (belowEmpty) { belowEmpty.hidden = true; belowEmpty.innerHTML = ""; }
+      return;
+    }
     var counts = { "好": 0, "持平": 0, "差": 0 };
-    var valid = 0, missing = 0;
+    var valid = 0, missing = 0, noS2 = 0, offSeason = 0;
     data.forEach(function (d) {
       if (d.value != null && d.grade) { valid++; counts[d.grade]++; }
-      else missing++;
+      else {
+        missing++;
+        var ek = emptyKind(d);
+        if (ek === "off") offSeason++;
+        else if (ek === "s2") noS2++;
+      }
     });
+    var noDist = Math.max(0, missing - offSeason - noS2);
     var total = data.length || 1;
     var html = "";
     html += '<div class="lg-title"><span>长势指数 P 同比 · ' + escapeHtml(curCropName) +
-      '</span><span>有分布 ' + valid + " · 无分布 " + missing + "</span></div>";
+      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 云遮挡/缺景 " + noS2 + " · 无分布 " + noDist + "</span></div>";
     html += '<div class="lg-stack">';
     PIXEL_COLORS.forEach(function (col, i) {
       html += '<span style="width:' + (100 / PIXEL_COLORS.length).toFixed(2) + "%;background:" + col +
@@ -508,7 +559,7 @@
       '<span><i style="background:' + GRADE_BY_KEY["差"].color + '"></i>差 ' + counts["差"] +
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
       "</div>";
-    html += '<div class="lg-note">P = 所选旬（10 天）NDVI 最大值 / 上年同旬 − 1；250 m 像元 · 稳定种植区先验 + 2σ 去极值 · 三级：好/持平/差 · 透明/浅灰=无该作物分布</div>';
+    html += '<div class="lg-note">P = 所选旬（10 天）NDVI 最大值 / 上年同旬 − 1；250 m 像元 · 稳定种植区先验 · 逐县 2σ 去极值 · 三级：好/持平/差 · 仅作物生长期内统计 · 透明=非生长期/无分布/云遮挡缺景</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -552,7 +603,7 @@
     var items = r[rankTab] || [];
     if (!items.length) {
       var msg = rankTab === "improve" ? "当前视图暂无偏好单元" :
-        rankTab === "worsen" ? "当前视图暂无偏差单元" : "当前视图暂无该作物分布单元";
+        rankTab === "worsen" ? "当前视图暂无偏差单元" : "当前视图暂无无效/非生长期单元";
       listEl.innerHTML = '<span class="rank-empty">' + msg + "</span>";
       return;
     }
@@ -562,7 +613,8 @@
         cls = d.value >= 0 ? "up" : "down";
         val = fmtDiff(d.value);
       } else {
-        val = "无该作物分布";
+        var ek = emptyKind(d);
+        val = ek === "off" ? "非生长期" : (ek === "s2" ? "云遮挡/缺景" : "无该作物分布");
       }
       return '<button type="button" class="rank-item' +
         (d.gb && d.gb === state.selected ? " active" : "") +
@@ -1102,8 +1154,11 @@
 
   function pixelAssetUrl(rel) {
     var base = NQData.pixelSource();
-    if (base.indexOf("http") === 0) return base + rel;
-    return base + rel + "?v=" + PIXEL_VER;
+    var gen = PIXEL_META && (PIXEL_META.crop_pixel_generated_at || PIXEL_META.generated_at);
+    if (base.indexOf("http") === 0) {
+      return base + rel + (gen ? "?v=" + encodeURIComponent(String(gen)) : "");
+    }
+    return base + rel + "?v=" + (gen ? encodeURIComponent(String(gen)) : PIXEL_VER);
   }
 
   function getRasterSpec() {
@@ -1289,6 +1344,7 @@
     overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
     overlayCtx.clearRect(0, 0, W, H);
     drawBoundaryOverlay();
+    if (!hasActiveCropInView()) return;
     var spec = getRasterSpec();
     if (!spec || !spec.bbox) return;
     loadRaster(spec.url).then(function (colored) {
@@ -1313,6 +1369,75 @@
     });
   }
 
+  // 地图当前展示区域：全国 / 省 / 市 / 县（含直辖市与兵团的特殊层级）
+  function currentViewRegion() {
+    var selectedCounty = (state.level === "city" || state.level === "county") && state.selected;
+    if (selectedCounty) return { kind: "county", gb: String(state.selected), prov: state.prov };
+    if (state.level === "country" || !state.prov) return { kind: "country" };
+    if (state.level === "province") {
+      return { kind: "province", gb: "156" + state.prov + "0000", prov: state.prov };
+    }
+    if (state.level === "city") {
+      if (state.city !== null && state.city !== undefined && state.city !== "") {
+        return { kind: "city", gb: String(state.city), prov: state.prov };
+      }
+      // 直辖市/特别行政区：level 为 city 但 city 为空，展示的是全省范围
+      return { kind: "province", gb: "156" + state.prov + "0000", prov: state.prov };
+    }
+    return { kind: "country" };
+  }
+
+  function cropRegionRecord(cropKey, region) {
+    var crops = (ADMIN_INDEX && ADMIN_INDEX.crops) || {};
+    var c = crops[cropKey];
+    if (!c) return null;
+    if (region.kind === "country") return c.provinces || {};
+    if (region.kind === "province") {
+      return (c.provinces && c.provinces[region.gb]) || null;
+    }
+    var doc = ADMIN_PROV[region.prov];
+    var cc = doc && doc.crops && doc.crops[cropKey];
+    if (!doc || !doc.crops) {
+      // 省域统计尚未加载完成时先按省级记录判断，加载完成后会再次刷新选项
+      return (c.provinces && c.provinces["156" + region.prov + "0000"]) || null;
+    }
+    if (!cc) return null;
+    if (region.kind === "city") return (cc.cities && cc.cities[region.gb]) || null;
+    if (region.kind === "county") return (cc.counties && cc.counties[region.gb]) || null;
+    return null;
+  }
+
+  function cropInSeasonInRegion(cropKey, region) {
+    var rec = cropRegionRecord(cropKey, region);
+    if (region.kind === "country") {
+      if (!rec) return false;
+      for (var gb in rec) {
+        if (Object.prototype.hasOwnProperty.call(rec, gb)) {
+          var r = rec[gb];
+          if (r && r.reason !== "off_season") return true;
+        }
+      }
+      return false;
+    }
+    return !!rec && rec.reason !== "off_season";
+  }
+
+  function activeCropsInView() {
+    var crops = (ADMIN_INDEX && ADMIN_INDEX.crops) || {};
+    var order = CROP_ORDER.map(function (p) { return p[0]; });
+    Object.keys(crops).forEach(function (k) {
+      if (order.indexOf(k) < 0) order.push(k);
+    });
+    // 基础数据未就绪时保留原下拉列表，避免首屏闪成占位文案
+    if (!Object.keys(crops).length) return order.slice();
+    var region = currentViewRegion();
+    return order.filter(function (k) { return cropInSeasonInRegion(k, region); });
+  }
+
+  function hasActiveCropInView() {
+    return !VIEW_ACTIVE_CROPS || VIEW_ACTIVE_CROPS.indexOf(curCrop) >= 0;
+  }
+
   function populateCropSelect() {
     var sel = document.getElementById("mainCrop");
     if (!sel) return;
@@ -1321,19 +1446,38 @@
     Object.keys(crops).forEach(function (k) {
       names[k] = crops[k].name || (CROP_NAMES[k] || k);
     });
-    var list = CROP_ORDER.map(function (p) { return [p[0], names[p[0]] || p[1]]; });
-    Object.keys(crops).forEach(function (k) {
-      if (!CROP_NAMES[k]) list.push([k, names[k]]);
-    });
-    sel.innerHTML = list.map(function (p) {
-      return '<option value="' + escapeHtml(p[0]) + '">' + escapeHtml(p[1]) + "</option>";
-    }).join("");
-    if (!names[curCrop] && list.length) curCrop = list[0][0];
-    curCropName = names[curCrop] || CROP_NAMES[curCrop] || curCrop;
-    sel.value = curCrop;
+    var active = activeCropsInView();
+    VIEW_ACTIVE_CROPS = active;
+    var changed = false;
+    if (active.length) {
+      if (active.indexOf(curCrop) < 0) {
+        curCrop = active[0];
+        changed = true;
+      }
+      curCropName = names[curCrop] || CROP_NAMES[curCrop] || curCrop;
+      if (changed) rebuildRecords();
+      sel.disabled = false;
+      sel.title = "仅显示当前地图区域本旬处于生长期的作物";
+      sel.innerHTML = active.map(function (k) {
+        var nm = names[k] || CROP_NAMES[k] || k;
+        return '<option value="' + escapeHtml(k) + '">' + escapeHtml(nm) + "</option>";
+      }).join("");
+      sel.value = curCrop;
+    } else {
+      curCropName = names[curCrop] || CROP_NAMES[curCrop] || curCrop;
+      sel.disabled = true;
+      sel.title = "当前地图区域本旬暂无处于生长期的作物，可切换旬期或返回上级区域";
+      sel.innerHTML = '<option value="">暂无生长期作物</option>';
+      sel.value = "";
+    }
+    if (changed) {
+      window.dispatchEvent(new CustomEvent("cropchange", { detail: { crop: curCrop, name: curCropName } }));
+    }
+    renderMeta();
     if (!sel._nqBound) {
       sel._nqBound = true;
       sel.addEventListener("change", function () {
+        if (!sel.value) return;
         curCrop = sel.value;
         var c = (ADMIN_INDEX && ADMIN_INDEX.crops && ADMIN_INDEX.crops[curCrop]) || {};
         curCropName = c.name || CROP_NAMES[curCrop] || curCrop;
@@ -1363,6 +1507,8 @@
       feats = viewFeatures();
     }
 
+    // 下拉选项随“当前地图区域 + 旬期”变化：只保留本区域处于生长期的作物
+    populateCropSelect();
     var fc = { type: "FeatureCollection", features: feats };
     echarts.registerMap(MAP_NAME, fc);
 
@@ -1379,6 +1525,9 @@
         gb: p.gb,
         level: rec ? rec.level : null,
         valid_px: rec ? rec.valid_px : null,
+        prior_px: rec ? rec.prior_px : null,
+        no_data: rec ? !!rec.no_data : false,
+        reason: rec ? (rec.reason || "") : "",
         n_counties: rec ? rec.n_counties : null,
         n_valid: rec ? rec.n_valid : null,
         missing: missing,
@@ -1445,11 +1594,20 @@
         borderWidth: 0,
         textStyle: { color: "#fff", fontSize: 12 },
         formatter: function (p) {
+          if (!hasActiveCropInView()) {
+            return "<b>" + escapeHtml(p.name || "") + "</b><br/>当前地图区域本旬暂无处于生长期的作物";
+          }
           var d = p.data || {};
           if (!d.gb) return "<b>" + p.name + "</b>";
           if (d.value == null) {
+            var ek = emptyKind(d);
+            var noDataMsg = ek === "off"
+              ? "所选旬该作物处于非生长期，不进行长势同比计算"
+              : (ek === "s2"
+                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云遮挡/缺景）"
+                : "无该作物稳定种植分布");
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
-              "<br/>作物：" + escapeHtml(curCropName) + "<br/>无该作物稳定种植分布" +
+              "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +
               '<br/><span style="opacity:.75">行政区代码：' + d.gb + "</span>";
           }
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
@@ -1472,9 +1630,10 @@
 
     chart.setOption(option, true);
     var statData = currentStatData();
-    renderStat(statData);
-    renderLegend(statData);
-    renderRank(statData);
+    var activeCrop = hasActiveCropInView();
+    renderStat(activeCrop ? statData : []);
+    renderLegend(activeCrop ? statData : []);
+    renderRank(activeCrop ? statData : []);
     renderCrumbs();
     syncLayerButtons();
     document.getElementById("btnUp").hidden = state.level === "country" && !btDrill;
@@ -1653,7 +1812,7 @@
 
   function syncLayerButtons() {
     var sel = document.getElementById("mainCrop");
-    if (sel && sel.value !== curCrop) sel.value = curCrop;
+    if (sel && !sel.disabled && sel.value !== curCrop) sel.value = curCrop;
   }
 
   // 异常与排行 KPI：点击展开完整明细
@@ -1877,7 +2036,7 @@
         var py = ADMIN_INDEX.prev_year || (PIXEL_META && PIXEL_META.prev_year) || "";
         var wc = fmtWindow(ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "");
         var wp = fmtWindow(ADMIN_INDEX.window_prev || "");
-        periodEl.textContent = curCropName + " · " + yr + " " + wc +
+        periodEl.textContent = (hasActiveCropInView() ? curCropName + " · " : "当前区域暂无生长期作物 · ") + yr + " " + wc +
           (wp ? (" vs " + py + " " + wp) : (py ? (" vs " + py + " 同期") : ""));
       }
     }
@@ -1960,11 +2119,11 @@
     var t = periodEndTime(key);
     return !!t && Date.now() >= t;
   }
-  function setPeriodStatus(text, warn) {
+  function setPeriodStatus(text, warn, title) {
     var el = document.getElementById("periodHint");
     if (!el) return;
     el.textContent = text || "";
-    el.title = text || "";
+    el.title = title || text || "";
     el.className = "period-hint" + (warn ? " warn" : "");
   }
   function setPeriodControls(key) {
@@ -2000,40 +2159,52 @@
     rasterLoading = {};
     metaReady = false;
   }
-  function applyPeriod(key, base, verKey) {
-    if (PERIOD_BUSY) return;
-    var prevPeriod = CURRENT_PERIOD;
-    var prevBase = NQData.pixelSource();
-    PERIOD_BUSY = true;
-    setPeriodStatus("加载 " + periodLabel(key) + "…", false);
-    NQData.setPixelSource(base, verKey || key);
-    resetPixelCaches();
-    loadFoundation().then(function () {
-      CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || key;
-      var lvl = state.level, prov = state.prov;
-      if (lvl !== "country" && prov) {
-        return ensureMaoqing(prov).then(function () { render(); });
-      }
-      render();
-      return null;
-    }).then(function () {
-      PERIOD_BUSY = false;
-      setPeriodControls(CURRENT_PERIOD);
-      setPeriodStatus("", false);
-    }).catch(function (e) {
-      PERIOD_BUSY = false;
-      console.warn("期次加载失败：", key, e);
-      setPeriodStatus("加载失败，已恢复上期结果", true);
-      if (prevPeriod) {
-        NQData.setPixelSource(prevBase, prevPeriod);
-        resetPixelCaches();
-        loadFoundation().then(function () {
-          CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || prevPeriod;
-          setPeriodControls(CURRENT_PERIOD);
-        }).catch(function () { setPeriodControls(prevPeriod); });
-      } else {
-        setPeriodControls(prevPeriod || latestPeriodKey());
-      }
+  function applyPeriod(key, base, verKey, forceReload) {
+    if (PERIOD_BUSY) return Promise.resolve(false);
+    return new Promise(function (resolve) {
+      var prevPeriod = CURRENT_PERIOD;
+      var prevBase = NQData.pixelSource();
+      PERIOD_BUSY = true;
+      setPeriodStatus("加载 " + periodLabel(key) + "…", false);
+      NQData.setPixelSource(base, verKey || key, !!forceReload);
+      resetPixelCaches();
+      loadFoundation().then(function () {
+        CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || key;
+        var lvl = state.level, prov = state.prov;
+        if (lvl !== "country" && prov) {
+          return ensureMaoqing(prov).then(function () { render(); });
+        }
+        render();
+        return null;
+      }).then(function () {
+        PERIOD_BUSY = false;
+        setPeriodControls(CURRENT_PERIOD);
+        setPeriodStatus("", false);
+        emitPeriodChange();
+        resolve(true);
+      }).catch(function (e) {
+        PERIOD_BUSY = false;
+        console.warn("期次加载失败：", key, e);
+        setPeriodStatus("加载失败，已恢复上期结果", true);
+        if (prevPeriod) {
+          NQData.setPixelSource(prevBase, prevPeriod);
+          resetPixelCaches();
+          loadFoundation().then(function () {
+            CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || prevPeriod;
+            setPeriodControls(CURRENT_PERIOD);
+            var lvl = state.level, prov = state.prov;
+            if (lvl !== "country" && prov) {
+              return ensureMaoqing(prov).then(function () { render(); emitPeriodChange(); resolve(false); });
+            }
+            render();
+            emitPeriodChange();
+            resolve(false);
+          }).catch(function () { setPeriodControls(prevPeriod); resolve(false); });
+        } else {
+          setPeriodControls(prevPeriod || latestPeriodKey());
+          resolve(false);
+        }
+      });
     });
   }
   function stopPeriodPoll() {
@@ -2050,7 +2221,7 @@
         if (key !== PERIOD_PENDING) { stopPeriodPoll(); return; }
         var e = m.periods && m.periods[key];
         if (!e || !e.base) {
-          if (tries >= 120) {
+          if (tries >= 180) {
             stopPeriodPoll();
             setPeriodStatus("补算等待超时，请稍后刷新", true);
           }
@@ -2070,7 +2241,7 @@
       return false;
     }
     PERIOD_PENDING = key;
-    setPeriodStatus("该旬暂无结果，已申请补算…", true);
+    setPeriodStatus("该旬暂无结果，补算中…", true, "该旬暂无结果，已申请补算，完成后自动加载");
     fetch(ep + (ep.indexOf("?") >= 0 ? "&" : "?") + "period=" + encodeURIComponent(key),
           { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -2082,12 +2253,21 @@
     }).catch(function (e) {
       console.warn("补算申请失败：", e);
       setPeriodStatus("补算申请失败，请稍后再试", true);
+      if (/^HTTP 4\d\d/.test(String(e && e.message || ""))) {
+        stopPeriodPoll();
+        PERIOD_PENDING = null;
+      }
     });
     pollPeriodReady(key);
     return true;
   }
   function goPeriod(key) {
     if (!parsePeriod(key)) return;
+    if (key < "2016-01-1") {
+      setPeriodStatus("仅支持 2016 年 1 月上旬及之后的已结束旬", true);
+      setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
+      return;
+    }
     if (!isPeriodFinished(key)) {
       setPeriodStatus("该旬尚未结束", true);
       setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
@@ -2110,18 +2290,51 @@
     var entry = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
     applyPeriod(key, base, entry && entry.generated_at);
   }
-  (function bindPeriodControls() {
+  function bindPeriodControls() {
     var monthEl = document.getElementById("periodMonth");
     var xunEl = document.getElementById("periodXun");
-    var btnLatest = document.getElementById("periodLatest");
-    function onChange() {
+    var btnGet = document.getElementById("periodLatest");
+    function onPick() {
+      // 只选择不立即请求；由“获取”按钮加载所选旬，避免中途切换月份/旬触发误补算
+      if (PERIOD_PENDING) stopPeriodPoll();
+      PERIOD_PENDING = null;
+    }
+    if (monthEl) monthEl.addEventListener("change", onPick);
+    if (xunEl) xunEl.addEventListener("change", onPick);
+    if (btnGet) btnGet.addEventListener("click", function () {
       var key = readPeriodControls();
       if (key) goPeriod(key);
-    }
-    if (monthEl) monthEl.addEventListener("change", onChange);
-    if (xunEl) xunEl.addEventListener("change", onChange);
-    if (btnLatest) btnLatest.addEventListener("click", function () { goPeriod(latestPeriodKey()); });
-  })();
+    });
+  }
+  // 右上角“刷新”按钮调用：重新读期次清单并切到最新旬，而不是停留在历史追溯期
+  function refreshLatestPeriod() {
+    stopPeriodPoll();
+    PERIOD_PENDING = null;
+    return NQData.pixelHistory().then(function (m) {
+      if (m) PERIOD_MANIFEST = m;
+      var latest = (m && m.latest) || latestPeriodKey();
+      var e = m && m.periods && m.periods[latest];
+      var base = (m && latest === m.latest && m.latest_base) || (e && e.base);
+      if (!base) {
+        resetPixelCaches();
+        return loadFoundation().then(function () {
+          CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || latest;
+          setPeriodControls(CURRENT_PERIOD);
+          setPeriodStatus("", false);
+          emitPeriodChange();
+        });
+      }
+      return applyPeriod(latest, base, (e && e.generated_at) || latest, true);
+    }).catch(function (e) {
+      console.warn("刷新最新旬失败：", e);
+      setPeriodStatus("刷新失败，请稍后重试", true);
+    });
+  }
+  bindPeriodControls();
+  window.NQMapRefreshLatest = refreshLatestPeriod;
+  function emitPeriodChange() {
+    window.dispatchEvent(new CustomEvent("periodchange", { detail: { period: CURRENT_PERIOD || "" } }));
+  }
 
   function loadFoundation() {
     return Promise.all([NQData.pixelMeta(), NQData.pixelAdminIndex()]).then(function (res) {
@@ -2141,6 +2354,7 @@
       CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || latestPeriodKey();
       setPeriodControls(CURRENT_PERIOD);
       setPeriodStatus("", false);
+      emitPeriodChange();
     }).catch(function (e) {
       console.warn("分作物像元级长势数据加载失败：", e);
       metaReady = true;
@@ -2154,7 +2368,8 @@
     PERIOD_MANIFEST = m || null;
     if (m) {
       var lb = m.latest_base || (m.periods && m.periods[m.latest] && m.periods[m.latest].base);
-      if (lb) NQData.setPixelSource(lb, m.latest || "");
+      var lp = m.periods && m.periods[m.latest];
+      if (lb) NQData.setPixelSource(lb, m.updated_at || (lp && lp.generated_at) || m.latest || "");
       if (PERIOD_PENDING && m.periods) {
         var e = m.periods[PERIOD_PENDING];
         if (e && e.base) {
@@ -2170,16 +2385,30 @@
     return bootLatest();
   });
 
-  // 定时刷新：重新读取像元 meta、省级索引与当前省份统计，保持栅格、配色与统计同步
+  // 定时刷新：重新读取期次清单、像元 meta、省级索引与当前省份统计；若原来在看最新期，自动跟进新一期
   window.addEventListener("dataupdate", function () {
-    resetPixelCaches();
-    rebuildRecords();
-    loadFoundation().then(function () {
-      CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || CURRENT_PERIOD || latestPeriodKey();
-      setPeriodControls(CURRENT_PERIOD);
-      var lvl = state.level, prov = state.prov;
-      if (lvl === "country" || !prov) { render(); return; }
-      return ensureMaoqing(prov).then(function () { render(); });
+    if (PERIOD_BUSY) return;
+    var oldLatest = PERIOD_MANIFEST && PERIOD_MANIFEST.latest;
+    var curPeriod = CURRENT_PERIOD || (PIXEL_META && PIXEL_META.period) || "";
+    var wasLatest = !curPeriod || !oldLatest || curPeriod === oldLatest;
+    NQData.pixelHistory().catch(function () { return null; }).then(function (m) {
+      if (m) {
+        PERIOD_MANIFEST = m;
+        if (wasLatest && m.latest) {
+          var e = m.periods && m.periods[m.latest];
+          var base = m.latest_base || (e && e.base);
+          if (base) NQData.setPixelSource(base, m.updated_at || (e && e.generated_at) || m.latest, true);
+        }
+      }
+      resetPixelCaches();
+      rebuildRecords();
+      return loadFoundation().then(function () {
+        CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || CURRENT_PERIOD || latestPeriodKey();
+        setPeriodControls(CURRENT_PERIOD);
+        var lvl = state.level, prov = state.prov;
+        if (lvl === "country" || !prov) { render(); emitPeriodChange(); return; }
+        return ensureMaoqing(prov).then(function () { render(); emitPeriodChange(); });
+      });
     }).catch(function (e) { console.warn("分作物长势刷新失败：", e); });
   });
 
@@ -2213,13 +2442,16 @@
         crop: curCrop,
         period: CURRENT_PERIOD,
         cropName: curCropName,
+        noActiveCrop: !hasActiveCropInView(),
+        activeCrops: VIEW_ACTIVE_CROPS ? VIEW_ACTIVE_CROPS.slice() : null,
         meta: PIXEL_META,
         adminIndex: ADMIN_INDEX,
         record: rec,
         viewData: lastData.map(function (d) {
           return {
             gb: d.gb, name: d.name, value: d.value, grade: d.grade, level: d.level,
-            valid_px: d.valid_px, n_counties: d.n_counties, n_valid: d.n_valid
+            valid_px: d.valid_px, prior_px: d.prior_px, no_data: d.no_data,
+            reason: d.reason, n_counties: d.n_counties, n_valid: d.n_valid
           };
         })
       };

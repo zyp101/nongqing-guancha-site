@@ -8,7 +8,7 @@
    - JS/CSS/字体：stale-while-revalidate；data.js 与物候期资源网络优先，保证版本立即生效
    只处理同源 GET；跨域请求（如浏览器直连 Open-Meteo）不拦截。
    修改外壳资源后请递增 CACHE_VERSION，旧缓存会在 activate 时清理。 */
-const CACHE_VERSION = "v97";
+const CACHE_VERSION = "v2026121889672da0";
 const SHELL = `nq-shell-${CACHE_VERSION}`;
 // 边界与数据缓存不随外壳版本清理：否则每次发版都会重新下载整省边界，搜索会长期很慢。
 const GEO = "nq-geo-stable";
@@ -133,8 +133,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(req, SHELL, abs("./index.html")));
     return;
   }
-  if (/\/data\/version\.json$/.test(path) || /\/data\/pixel-growth-history\.json$/.test(path)) {
+  if (/\/data\/version\.json$/.test(path)) {
     event.respondWith(networkFirst(req, SHELL, abs("./data/version.json")));
+    return;
+  }
+  if (/\/data\/pixel-growth-history\.json$/.test(path)) {
+    event.respondWith(networkFirst(req, SHELL));
     return;
   }
   // 物候期/分作物入口与样式脚本网络优先：避免旧 SW 缓存继续返回旧版本 JS。

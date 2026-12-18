@@ -120,10 +120,6 @@
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     var items = [
-      { label: "实况气温", value: fmt(cur && cur.temperature_2m, 1), unit: "℃", sub: "实况" + (time ? " · " + time : "") },
-      { label: "相对湿度", value: cur && cur.relative_humidity_2m != null ? String(Math.round(cur.relative_humidity_2m)) : "—", unit: "%", sub: "实况" },
-      { label: "风速", value: fmt(cur && cur.wind_speed_10m, 1), unit: "km/h", sub: "实况" },
-      { label: "降水", value: fmt(cur && cur.precipitation, 1), unit: "mm", sub: "实况" },
       { label: "省级平均降水", value: fmt(thisMonth && thisMonth.precip, 1), unit: "mm", delta: deltaPrecip(dP) },
       { label: "省级平均气温", value: fmt(thisMonth && thisMonth.temp, 1), unit: "℃", delta: deltaTemp(dT) },
       { label: "上年同期降水", value: fmt(lyMonth && lyMonth.precip, 1), unit: "mm" },
@@ -190,7 +186,6 @@
       box.appendChild(kpi("均值 P", "—"));
       box.appendChild(kpi("有效像元", "0"));
       box.appendChild(kpi("县级单元", "0"));
-      box.appendChild(kpi("统计口径", "—"));
       return;
     }
     var gradeCls = rec.grade === "好" ? "good" : (rec.grade === "差" ? "bad" : "mid");
@@ -200,7 +195,6 @@
     box.appendChild(kpi("有效像元", rec.valid_px != null ? String(rec.valid_px) : "—"));
     box.appendChild(kpi("县级单元", rec.level === "county" ? "1" :
       ((rec.n_valid != null ? rec.n_valid : "—") + " / " + (rec.n_counties != null ? rec.n_counties : "—"))));
-    box.appendChild(kpi("统计口径", rec.level === "county" ? "县级像元均值" : "县级算术平均（不加权）"));
   }
 
   function loadRegion(gb) {
@@ -365,7 +359,6 @@
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     $("wxStats").innerHTML =
-      "实况 " + fmt(cur.temperature_2m, 1) + " ℃ · 降水 " + fmt(cur.precipitation, 1) + " mm · " +
       "本月均温 <b>" + fmt(thisMonth && thisMonth.temp, 1) + " ℃</b>" +
       (dT != null && Math.abs(dT) >= 0.05
         ? ' <span class="' + (dT > 0 ? "up" : "down") + '">较上年' + (dT > 0 ? "偏高 " : "偏低 ") + Math.abs(dT).toFixed(1) + " ℃</span>" : "") +
@@ -725,10 +718,11 @@
       if (r.n_valid != null) countyUnits += r.n_valid;
     });
     var mean = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
+    var meanTip = "每省先取省内县级算术平均，再对省等权平均；不按面积或像元数加权，不代表全国像元面积均值";
     box.innerHTML =
       '<div class="cm-item"><span>作物</span><b>' + GROWTH_CROP_NAME + "</b></div>" +
-      '<div class="cm-item"><span>均值 P（省级算术平均）</span><b>' + (mean == null ? "—" : fmtDiff(mean)) + "</b></div>" +
-      '<div class="cm-item"><span>等级（好·持平·差）</span><b>' + good + "·" + flat + "·" + bad + "</b></div>" +
+      '<div class="cm-item"><span title="' + meanTip + '">省级等权均值 P（' + vals.length + ' 个有值省）</span><b title="' + meanTip + '">' + (mean == null ? "—" : fmtDiff(mean)) + "</b></div>" +
+      '<div class="cm-item"><span title="按有值省的省级等级计数，不是县级或像元占比">省级等级（好·持平·差）</span><b>' + good + "·" + flat + "·" + bad + "</b></div>" +
       '<div class="cm-item"><span>省级单元 / 县级单元</span><b>' + observed + " / " + total + " 省 · " + countyUnits + " 县</b></div>";
   }
 
@@ -867,6 +861,15 @@
     loadRegion(d.gb);
   });
 
+  // 切换追溯旬期后清掉本模块的作物统计缓存，重载当前区域/全国概览
+  window.addEventListener("periodchange", function () {
+    GROWTH_REGIONS = {};
+    growthProvMerged = {};
+    ADMIN_INDEX = null;
+    if (!currentGb || currentLevel === "country") { renderCountry(); return; }
+    loadRegion(currentGb);
+  });
+
   // 定时刷新：数据版本变化后重载当前区域或全国概览
   window.addEventListener("dataupdate", function () {
     CLIMATE_REGIONS = {};
@@ -892,7 +895,12 @@
       }
       btn.disabled = true;
       btn.classList.add("is-loading");
-      Promise.resolve(NQData.refresh(true)).catch(function (e) {
+      var p = (typeof window.NQMapRefreshLatest === "function")
+        ? Promise.resolve(window.NQMapRefreshLatest())
+        : Promise.resolve();
+      p.then(function () {
+        return Promise.resolve(NQData.refresh(true));
+      }).catch(function (e) {
         console.warn("手动刷新失败：", e);
       }).then(function () {
         btn.disabled = false;

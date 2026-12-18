@@ -109,13 +109,54 @@
     return null;
   }
 
-  function sourceText() {
-    return "数据来源：本平台 250 m 分作物长势指数 P 栅格（Sentinel-2 L2A，所选旬 10 天 NDVI 最大值合成；默认当前日期上一旬，对比上年同旬），叠加作物稳定种植区先验（CN_Wheat10、NESDC 10 m 水稻、清华 CCOM，250 m 占比≥1%）。" +
-      "口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，稳定区内均值±2σ 去极值；县=县界内有值像元 P 均值；市/省/全国=下辖有值单元算术平均（不加权）；三级：P>+0.1 好、P<-0.1 差、其余持平；缺年度作物图，新增/减少掩膜不可计算；约合面积按 250 m 像元估算。";
+  function countryProvRecords(ctx) {
+    var crop = ctx.adminIndex && ctx.adminIndex.crops && ctx.adminIndex.crops[ctx.crop];
+    return (crop && crop.provinces) || {};
   }
 
-  function classesTable(counts, total) {
-    if (!counts || !total) return "<div class='px-empty'>当前区域无该作物稳定种植分布</div>";
+  function isOffSeason(ctx) {
+    if (ctx && ctx.record && ctx.record.reason === "off_season") return true;
+    if (ctx && ctx.level === "country") {
+      var provs = countryProvRecords(ctx);
+      var keys = Object.keys(provs);
+      return keys.length > 0 && keys.every(function (gb) {
+        return provs[gb] && provs[gb].reason === "off_season";
+      });
+    }
+    return false;
+  }
+
+  function emptyMessage(ctx) {
+    if (isOffSeason(ctx)) return "所选旬该作物处于非生长期，不进行长势同比计算";
+    var rec = ctx && ctx.record;
+    if (rec && (rec.reason === "no_valid_s2_pixel" || rec.no_data || rec.prior_px > 0)) {
+      return "当前旬该区域有稳定种植区先验，但无有效 Sentinel-2 像元（云遮挡/缺景），暂不能计算长势";
+    }
+    if (ctx && ctx.level === "country") {
+      var provs = countryProvRecords(ctx);
+      var keys = Object.keys(provs);
+      var hasOff = false, hasS2 = false, hasPrior = false;
+      keys.forEach(function (gb) {
+        var p = provs[gb] || {};
+        if (p.reason === "off_season") hasOff = true;
+        else if (p.reason === "no_valid_s2_pixel" || p.no_data || p.prior_px > 0) hasS2 = true;
+        if (p.prior_px > 0 || p.n_counties > 0) hasPrior = true;
+      });
+      if (hasOff && hasS2) return "所选旬部分地区处于非生长期，其余有先验区域无有效 Sentinel-2 像元（云遮挡/缺景），暂无长势结果";
+      if (hasS2 && (hasPrior || keys.length)) return "当前旬有稳定种植区先验的区域无有效 Sentinel-2 像元（云遮挡/缺景），暂不能计算长势";
+    }
+    return "当前区域无该作物稳定种植分布";
+  }
+
+  function sourceText() {
+    return "数据来源：本平台 250 m 分作物长势指数 P 栅格（Sentinel-2 L2A，所选旬 10 天 NDVI 最大值合成；默认当前日期上一旬，对比上年同旬），叠加作物稳定种植区先验（CN_Wheat10、NESDC 10 m 水稻、清华 CCOM、XJ_COTTON10 新疆棉花、甘蔗多源一致性，250 m 占比≥1%）。" +
+      "口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，仅作物生长期内计算（按县级物候表，缺月回退农事历；非生长期含越冬期，不计算且不计入均值；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），逐县稳定区内均值±2σ 去极值；县=县界内有值像元 P 均值；市/省/全国=下辖有值单元算术平均（不加权）；三级：P>+0.1 好、P<-0.1 差、其余持平；约合面积按 250 m 像元估算。";
+  }
+
+  function classesTable(counts, total, ctx) {
+    if (!counts || !total) {
+      return "<div class='px-empty'>" + emptyMessage(ctx) + "</div>";
+    }
     var rows = "";
     for (var i = 0; i < LABELS.length; i++) {
       var n = counts[i] || 0;
@@ -146,12 +187,16 @@
         ? ((d.n_valid == null ? "—" : d.n_valid) + " / " + (d.n_counties == null ? "—" : d.n_counties))
         : "—";
       return "<tr><td>" + esc(d.name || d.gb || "—") + "</td>" +
-        "<td>" + (grade ? "<span class='px-badge " + gradeCls(grade) + "'>" + esc(grade) + "</span>" : "<span class='px-badge none'>无分布</span>") + "</td>" +
+        "<td>" + (grade ? "<span class='px-badge " + gradeCls(grade) + "'>" + esc(grade) + "</span>"
+          : (d.reason === "off_season" ? "<span class='px-badge none'>非生长期</span>"
+          : (d.no_data || d.reason === "no_valid_s2_pixel" || (d.prior_px != null && d.prior_px > 0)
+            ? "<span class='px-badge none'>本旬无有效像元</span>"
+            : "<span class='px-badge none'>无分布</span>"))) + "</td>" +
         "<td>" + (has ? fmtDiff(d.value) : "—") + "</td>" +
         "<td>" + (has ? fmtInt(d.valid_px || 0) : "0") + "</td>" +
         "<td>" + unit + "</td></tr>";
     }).join("");
-    return "<div class='px-sub' style='margin:0 0 5px'>共 " + list.length + " 个行政单元，其中 " + withData + " 个有该作物分布（按均值从高到低排列）</div>" +
+    return "<div class='px-sub' style='margin:0 0 5px'>共 " + list.length + " 个行政单元，其中 " + withData + " 个本旬有效（按均值从高到低排列）</div>" +
       "<div class='px-scroll'><table class='px-table'><thead><tr><th>行政单元</th><th>等级</th><th>均值 P</th><th>有效像元</th><th>有值县 / 总县</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
@@ -188,6 +233,12 @@
       panel.querySelector(".px-close").addEventListener("click", closeModal);
       return;
     }
+    if (ctx.noActiveCrop) {
+      panel.innerHTML = "<div class='px-head'><div><h3>" + esc(ctx.regionName) + " · 详细计算结果</h3></div><button type='button' class='px-close' aria-label='关闭'>×</button></div>" +
+        "<div class='px-empty'>当前地图区域在本旬暂无处于生长期的作物，不进行长势同比计算。可切换旬期或返回上级区域后再查看。</div>";
+      panel.querySelector(".px-close").addEventListener("click", closeModal);
+      return;
+    }
 
     var counts = classCounts(ctx);
     var total = counts ? counts.reduce(function (a, b) { return a + b; }, 0) : (ctx.record ? (ctx.record.valid_px || 0) : 0);
@@ -202,10 +253,11 @@
       (idx.window_prev || idx.prev_year ? " 对比 " + fmtWin(idx.window_prev, idx.prev_year) : "") +
       " · 250 m 像元 · 当前范围：" + ctx.regionName + " · " + ctx.cropName;
 
+    var off = isOffSeason(ctx);
     var kpis = "<div class='px-kpis'>" +
       "<div class='px-kpi'><span>有效像元</span><b>" + fmtInt(total) + "</b></div>" +
       "<div class='px-kpi'><span>约合面积（万亩）</span><b>" + fmtArea(total) + "</b></div>" +
-      "<div class='px-kpi'><span>均值 P / 等级</span><b class='" + gradeCls(grade) + "'>" + (mean ? fmtDiff(mean.value) : "—") +
+      "<div class='px-kpi'><span>均值 P / 等级</span><b class='" + gradeCls(grade) + "'>" + (mean ? fmtDiff(mean.value) : (off ? "非生长期" : "—")) +
         (grade ? " · " + esc(grade) : "") + "</b></div>" +
       "<div class='px-kpi'><span>好·持平·差（像元占比）</span><b>" +
         (total ? fmtPct(goodPx / total) + "·" + fmtPct(flatPx / total) + "·" + fmtPct(badPx / total) : "—") + "</b></div>" +
@@ -215,7 +267,7 @@
       "' data-tab='classes'>分级统计（三级）</button><button type='button' class='px-tab " + (activeTab === "units" ? "on" : "") +
       "' data-tab='units'>行政单元明细</button></div>";
 
-    var body = activeTab === "units" ? unitsTable(ctx) : classesTable(counts, total);
+    var body = activeTab === "units" ? unitsTable(ctx) : classesTable(counts, total, ctx);
 
     panel.innerHTML =
       "<div class='px-head'><div><h3>" + esc(ctx.regionName) + " · " + esc(ctx.cropName) + " · 详细计算</h3>" +
@@ -251,6 +303,7 @@
   setTimeout(mount, 300);
   window.addEventListener("regionselect", function () { if (modal) renderModal(); });
   window.addEventListener("cropchange", function () { if (modal) renderModal(); });
+  window.addEventListener("periodchange", function () { if (modal) renderModal(); });
   window.addEventListener("dataupdate", function () { if (modal) renderModal(); });
   window.NQPixelPilot = { open: openModal };
 })();

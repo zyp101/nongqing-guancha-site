@@ -27,7 +27,7 @@
     });
   }
 
-  // 像元长势当前数据源（最新期在 GitHub Pages，历史期在 R2）；切换期次时清掉 pg: 缓存
+  // 像元长势当前数据源（最新期与历史期均从 GitHub raw 的 pixel_growth_history/<period>/ 加载）；切换期次时清掉 pg: 缓存
   var pixelBase = "data/pixel-growth/";
   var pixelVer = "";
   function pixelGet(key, rel) {
@@ -84,13 +84,13 @@
     maoqingProv: function (prov) { return get("m:" + prov, "data/maoqing/" + prov + ".json"); },
     // 分作物像元级长势（主展示口径）：全国 meta / 省级索引 / 各省市县统计
     // 默认读取 data/pixel-growth/；启动时会读期次清单并切换到 latest_base（GitHub raw 或 R2）
-    setPixelSource: function (base, verKey) {
+    setPixelSource: function (base, verKey, force) {
       base = base || "data/pixel-growth/";
       if (base.slice(-1) !== "/") base += "/";
       var changed = pixelBase !== base || (verKey && pixelVer !== String(verKey));
       pixelBase = base;
       pixelVer = verKey ? String(verKey) : "";
-      if (changed) {
+      if (changed || force) {
         Object.keys(cache).forEach(function (k) { if (k.indexOf("pg:") === 0) delete cache[k]; });
       }
       return changed;
@@ -131,10 +131,10 @@
 })();
 
 /* 详细：地图作物下拉框后的详细计算结果（读取平台像元长势数据） */
-(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=20261217h';s.defer=true;document.head.appendChild(s);})();
+(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=2026121889672da0';s.defer=true;document.head.appendChild(s);})();
 
 /* 物候期 KPI：按需加载，不改变现有地图与数据链路 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=20261213x';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=20261213x';s.defer=true;document.head.appendChild(s);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=2026121889672da0';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=2026121889672da0';s.defer=true;document.head.appendChild(s);})();
 
 
 

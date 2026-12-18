@@ -84,7 +84,7 @@
     "水稻": [30, 1.0, [
       ["播种期", 4, 1, 4, 30], ["育秧期", 5, 1, 5, 31], ["移栽期", 6, 1, 6, 20],
       ["分蘖期", 6, 21, 7, 31], ["拔节期", 8, 1, 8, 20], ["抽穗期", 8, 21, 9, 10],
-      ["灌浆期", 9, 11, 10, 10], ["成熟期", 10, 11, 11, 10], ["非生长期", 11, 11, 3, 31]
+      ["灌浆期", 9, 11, 10, 10], ["成熟期", 10, 11, 11, 10], ["非生长期", 11, 11, 4, 9]
     ]],
     "晚稻": [23, 1.0, [
       ["播种期", 6, 1, 6, 20], ["育秧期", 6, 21, 7, 10], ["移栽期", 7, 11, 7, 31],
@@ -113,8 +113,8 @@
     ]],
     "棉花": [33, 2.0, [
       ["播种期", 4, 10, 4, 30], ["出苗期", 5, 1, 5, 20], ["现蕾期", 5, 21, 6, 20],
-      ["开花期", 6, 21, 7, 31], ["结铃期", 8, 1, 8, 31], ["吐絮期", 9, 1, 10, 31],
-      ["采收期", 11, 1, 12, 10], ["非生长期", 12, 11, 4, 9]
+      ["开花期", 6, 21, 7, 31], ["结铃期", 8, 1, 8, 31], ["吐絮期", 9, 1, 9, 20],
+      ["采收期", 9, 21, 10, 15], ["非生长期", 10, 16, 4, 9]
     ]],
     "花生": [35, 1.5, [
       ["播种期", 4, 20, 5, 10], ["出苗期", 5, 11, 5, 31], ["开花期", 6, 1, 6, 30],
@@ -367,8 +367,25 @@
       : (dateDoy >= startDoy || dateDoy <= endDoy);
   }
 
+  function calKeyOf(crop) {
+    // 县级物候表使用“中稻和一季晚稻”，参考农事历对应“水稻”
+    return crop === "中稻和一季晚稻" ? "水稻" : crop;
+  }
+
+  function isLateStage(stage, crop, lat) {
+    // 农事历已过生长期时，仅允许低纬晚熟区的晚稻/玉米/大豆后期成熟类物候作为例外；
+    // 剔除冬季仍记“幼苗期/三叶期/分蘖期”等明显错位数据，以及北方错位的成熟/采收记录。
+    var s = String(stage || "");
+    var lateCrops = { "晚稻": 1, "双季晚稻": 1, "春玉米": 1, "夏玉米": 1, "玉米": 1, "大豆": 1 };
+    if (!lateCrops[crop]) return false;
+    if (lat == null || Number(lat) > 26.5) return false;
+    var keys = ["灌浆", "乳熟", "蜡熟", "完熟", "成熟", "采收", "收获", "采烤", "角果发育成熟"];
+    for (var i = 0; i < keys.length; i++) if (s.indexOf(keys[i]) >= 0) return true;
+    return false;
+  }
+
   function stageOf(crop, lat, date) {
-    var c = CAL[crop];
+    var c = CAL[calKeyOf(crop)];
     if (!c) return { stage: "—", progress: 0, active: false };
     var baseLat = c[0], dpd = c[1], stages = c[2];
     var shift = Math.round(((lat == null ? baseLat : lat) - baseLat) * dpd);
@@ -515,7 +532,7 @@
     };
   }
 
-  var INACTIVE_RE = /非生长期|休耕|休棚|休闲|闲置|休眠|枯萎|落叶|上茬收割|上茬收获|清理农田|下茬作物播前准备|播前准备|育苗准备|晒棚|修剪施肥|整地|待栽/;
+  var INACTIVE_RE = /非生长期|休耕|休棚|休闲|闲置|休眠|越冬期|枯萎|落叶|上茬收割|上茬收获|清理农田|下茬作物播前准备|播前准备|育苗准备|晒棚|修剪施肥|整地|待栽/;
 
   function isActiveStage(stage) {
     return !!stage && !INACTIVE_RE.test(stage);
@@ -580,6 +597,23 @@
         idx.cropProvinces[crop][p] = 1;
       }
     }
+    /* nqZoneMerge */
+    // 园区/市区/重名单元：地图上没有独立边界，只并入所属市的作物清单，
+    // 不进入县级列表，避免“市里能看到、点开县却没有”的错挂。
+    var zones = data.zone || {};
+    for (var zk in zones) {
+      if (!Object.prototype.hasOwnProperty.call(zones, zk)) continue;
+      var zr = zones[zk] || {};
+      var zc = zr.city || String(zk).slice(0, 4);
+      var zp = zr.prov || String(zk).slice(0, 2);
+      for (var zcrop in (zr.c || {})) {
+        if (!Object.prototype.hasOwnProperty.call(zr.c, zcrop)) continue;
+        if (!idx.cityCrops[zc]) idx.cityCrops[zc] = {};
+        idx.cityCrops[zc][zcrop] = (idx.cityCrops[zc][zcrop] || 0) + 1;
+        if (!idx.cropProvinces[zcrop]) idx.cropProvinces[zcrop] = {};
+        idx.cropProvinces[zcrop][zp] = 1;
+      }
+    }
     return idx;
   }
 
@@ -591,7 +625,7 @@
     return gb.slice(3, 9);
   }
 
-  function localStageAt(rec, crop, date) {
+  function localStageAt(rec, crop, date, lat) {
     var item = rec && rec.c && rec.c[crop];
     if (!item) return null;
     var d = date || NOW;
@@ -610,16 +644,34 @@
       }
     }
     var out;
+    var hasAny = false;
+    for (var z = 0; z < vals.length; z++) { if (vals[z]) { hasAny = true; break; } }
+    var fb = stageOf(crop, lat == null ? 35 : lat, d);
+    var hasCal = !!CAL[calKeyOf(crop)];
+    var calActive = hasCal && fb.active && fb.stage && fb.stage !== "—" && fb.stage !== "非生长期";
     if (!idx) {
-      // 整条作物记录 36 旬全空 = 源表没有该作物记录；与“有记录但当前非生长期”分开。
-      var hasAny = false;
-      for (var z = 0; z < vals.length; z++) { if (vals[z]) { hasAny = true; break; } }
-      out = hasAny
-        ? { stage: "非生长期", active: false, present: true }
-        : { stage: "无记录", active: false, present: false };
+      // 县级源表缺月（如有冬春物候但缺冬季月份）不等于非生长期：
+      // 当月无阶段且农事历为生长期时，回退到随纬度平移的参考农事历。
+      if (hasCal && calActive) {
+        out = { stage: fb.stage, active: true, present: true, fallback: true };
+      } else if (hasAny || hasCal) {
+        // 有作物记录但当前旬/当月无有效阶段，且农事历也为非生长期 → 非生长期。
+        out = { stage: "非生长期", active: false, present: true };
+      } else {
+        // 整条作物记录 36 旬全空且无农事历 = 源表没有该作物记录。
+        out = { stage: "无记录", active: false, present: false };
+      }
     } else {
       var stage = state.local.stages[idx] || "非生长期";
-      out = { stage: stage, active: isActiveStage(stage), present: true };
+      var locActive = isActiveStage(stage);
+      if (hasCal && !calActive) {
+        // 农事历已判非生长期：只保留后期成熟/收获例外，避免源表 12 月错位阶段被当成生长期。
+        out = (locActive && isLateStage(stage, crop, lat))
+          ? { stage: stage, active: true, present: true, late: true }
+          : { stage: "非生长期", active: false, present: true };
+      } else {
+        out = { stage: stage, active: locActive, present: true };
+      }
     }
     rec.__pkCache = { k: ck, v: out };
     return out;
@@ -638,7 +690,7 @@
       var code = codes[i];
       var rec = state.local.county[code];
       if (!rec || !rec.c || !rec.c[crop]) continue;
-      var st = localStageAt(rec, crop, date);
+      var st = localStageAt(rec, crop, date, latOf("156" + code));
       if (!st) continue;
       if (rec.c[crop].ref) out.ref = rec.c[crop].ref;
       if (!st.present) { out.noRecord = (out.noRecord || 0) + 1; continue; }
@@ -1178,31 +1230,34 @@
     }
     var calUnit = state.view.level === "county" ? "县" : "县级单元";
     var periods = ["上旬", "中旬", "下旬"];
-    var months = "";
-    for (var m = 0; m < 12; m++) months += "<span>" + (m + 1) + "月</span>";
-    var cells = "";
-    for (var r = 0; r < 3; r++) {
-      for (var mm = 0; mm < 12; mm++) {
-        var slot = mm * 3 + r;
-        var c = cal.cells[slot] || { stage: "", count: 0 };
-        var cleanStage = prettyStage(c.stage);
-        var color = c.stage ? stageColor(c.stage) : "";
-        var cls = !c.stage ? " empty" : (!isActiveStage(c.stage) ? " idle" : "");
-        var tip = (mm + 1) + "月" + periods[r] + "：" + (cleanStage || "无记录") +
-          (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : "");
-        cells += '<span class="pk-cal-cell' + cls + '"' +
-          (color ? ' style="background:' + color + '"' : "") +
-          ' title="' + esc(tip) + '">' + esc(shortStage(c.stage)) + "</span>";
+    // 字号放大后 12 列过窄，改为「1—6 月 / 7—12 月」两块，每块 6 列，单元格宽度足够显示完整阶段名
+    function halfBlock(from) {
+      var months = "", cells = "";
+      for (var m = from; m < from + 6; m++) months += "<span>" + (m + 1) + "月</span>";
+      for (var r = 0; r < 3; r++) {
+        for (var mm = from; mm < from + 6; mm++) {
+          var slot = mm * 3 + r;
+          var c = cal.cells[slot] || { stage: "", count: 0 };
+          var cleanStage = prettyStage(c.stage);
+          var color = c.stage ? stageColor(c.stage) : "";
+          var cls = !c.stage ? " empty" : (!isActiveStage(c.stage) ? " idle" : "");
+          var tip = (mm + 1) + "月" + periods[r] + "：" + (cleanStage || "无记录") +
+            (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : "");
+          cells += '<span class="pk-cal-cell' + cls + '"' +
+            (color ? ' style="background:' + color + '"' : "") +
+            ' title="' + esc(tip) + '">' + esc(shortStage(c.stage)) + "</span>";
+        }
       }
+      return '<div class="pk-cal-months' + (from > 0 ? " half-b" : "") + '">' + months + '</div>' +
+        '<div class="pk-cal-grid">' + cells + '</div>';
     }
     box.innerHTML =
       '<div class="pk-cal-head"><span class="pk-cal-title">物候日历 · ' + esc(crop) + '</span>' +
         '<span class="pk-cal-meta">' + esc(state.view.name) + " · " + cal.units + " 个" + calUnit + "有记录 · 上/中/下旬</span></div>" +
-      '<div class="pk-cal-months">' + months + '</div>' +
-      '<div class="pk-cal-grid">' + cells + '</div>' +
+      halfBlock(0) + halfBlock(6) +
       '<div class="pk-cal-legend"><span class="pk-cal-key active"></span>生长阶段 ' +
         '<span class="pk-cal-key idle"></span>非生长期 ' +
-        '<span class="pk-cal-key empty"></span>无记录</div>';
+        '<span class="pk-cal-key empty"></span>无记录</div>';;
     box.hidden = false;
     if (scroll) scroll.classList.add("has-calendar");
     if (window.requestAnimationFrame) requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
@@ -1664,7 +1719,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=20261213x", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=2026121889672da0", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1707,7 +1762,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261213x",
+    version: "2026121889672da0",
     local: function () { return state.local; }
   };
 })();
