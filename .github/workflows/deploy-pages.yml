@@ -1,0 +1,43 @@
+name: 发布站点构建产物
+
+# 公开仓库仅保留构建产物 public/ 与展示数据；源码、算法与刷新工作流在私有仓库
+# zyp101/nongqing-guancha-site-src 中构建，完成后推送到本仓库并触发本工作流上线。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出公开构建产物
+        uses: actions/checkout@v4
+
+      - name: 启用 Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 上传 public/ 构建产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: 发布到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

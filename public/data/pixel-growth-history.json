@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "updated_at": "2026-12-18T00:07:41+00:00",
+ "latest": "2026-12-1",
+ "latest_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/2026-12-1/",
+ "history_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/",
+ "worker_endpoint": "https://nongqing-pixel-backfill.zyp101nongqing.workers.dev/ensure",
+ "crops": {
+  "winter_wheat": "冬小麦",
+  "spring_wheat": "春小麦",
+  "middle_rice": "中稻和一季晚稻",
+  "late_rice": "双季晚稻",
+  "maize": "玉米",
+  "soybean": "大豆",
+  "rapeseed": "油菜",
+  "sugarcane": "甘蔗",
+  "cotton": "棉花"
+ },
+ "periods": {
+  "2026-12-1": {
+   "period": "2026-12-1",
+   "label": "2026年12月上旬",
+   "year": 2026,
+   "month": 12,
+   "xun": 1,
+   "window": "12-01~12-10",
+   "window_cur": [
+    "2026-12-01",
+    "2026-12-11"
+   ],
+   "window_prev": [
+    "2025-12-01",
+    "2025-12-11"
+   ],
+   "generated_at": "2026-12-17T23:37:57+00:00",
+   "base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/2026-12-1/",
+   "bytes": 39611361
+  }
+ }
+}

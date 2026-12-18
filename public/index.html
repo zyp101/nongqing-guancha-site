@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>农情观察 · 分作物像元级长势监测</title>
+  <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 今年上一旬（10天）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 2σ 去极值，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权），右侧同步展示农业气象分析。" />
+  <link rel="stylesheet" href="styles.css?v=20261217g" />
+  <link rel="preload" as="fetch" href="geo/china_province.geojson" crossorigin="anonymous" />
+  <link rel="preload" as="script" href="vendor/echarts.min.js" />
+</head>
+<body class="dashboard-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div>
+          <h1>农情观察</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="src-badge">长势：Sentinel-2 L2A 分作物像元 P · 气象：Open-Meteo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- 左：苗情空间分布 -->
+    <section class="map-panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>分作物像元级长势空间分布</h2>
+          <span class="panel-sub">250 m 像元 P 同比（所选旬 10 天 NDVI 最大值 / 上年同旬−1，默认上一旬，可追溯） · 三级分级（好/持平/差，±10%） · 最小到县（县级像元均值，市/省县级算术平均不加权） · <span id="maoPeriod">数据加载中…</span></span>
+        </div>
+        <div class="head-nav">
+          <span id="dataFresh" class="data-fresh"></span>
+          <div class="crumbs" id="crumbs"></div>
+          <button id="btnUp" class="btn-up" type="button" hidden>↑ 返回上级</button>
+        </div>
+      </div>
+      <!-- KPI 条：地图上方同一行；异常与排行作为其中一项 -->
+      <div class="kpi-wrap">
+        <div id="statBar" class="stat-bar"></div>
+        <div class="rank-popover" id="rankPopover" hidden>
+          <div class="rank-head" id="rankTabs"></div>
+          <div class="rank-list" id="rankList"></div>
+        </div>
+      </div>
+      <!-- 地图控制：图层切换 + 搜索 -->
+      <div class="map-controls">
+        <div class="map-layer" id="mapLayer" role="group" aria-label="作物选择">
+          <label class="map-crop-pick" for="mainCrop">作物</label>
+          <select id="mainCrop" class="map-crop-select" aria-label="选择作物"></select>
+        </div>
+        <div class="map-period" id="mapPeriod" role="group" aria-label="选择监测旬">
+          <label class="map-crop-pick" for="periodMonth">时段</label>
+          <input id="periodMonth" class="period-month" type="month" aria-label="选择年份月份" />
+          <select id="periodXun" class="map-crop-select period-xun" aria-label="选择上中下旬">
+            <option value="1">上旬</option>
+            <option value="2">中旬</option>
+            <option value="3">下旬</option>
+          </select>
+          <button id="periodLatest" class="period-latest" type="button" title="回到当前日期上一旬">最新</button>
+          <span id="periodHint" class="period-hint"></span>
+        </div>
+        <div class="map-search" id="mapSearchWrap">
+          <input id="mapSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县" aria-label="搜索行政区" />
+          <button id="btnResetView" class="btn-reset" type="button" title="回到全国视图">重置</button>
+          <div class="search-drop" id="searchDrop" hidden></div>
+        </div>
+      </div>
+      <div class="map-stage" id="mapStage" title="点击区域逐级下钻并联动右侧分析">
+        <div id="map" class="map">
+          <div id="mapSouthInset" class="map-inset" title="南海诸岛">
+            <div class="inset-title">南海诸岛</div>
+          </div>
+        </div>
+        <div id="mapLabels" class="map-labels" aria-hidden="true">
+          <svg id="mapLines" class="map-lines"></svg>
+          <div id="mapLabelText" class="map-label-text"></div>
+          <div id="btPoints" class="bt-points"></div>
+        </div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
+      <!-- 长势等级图例：地图下侧居中，一行（好 >+10% · 持平 -10%~+10% · 差 <-10%） -->
+      <div class="map-legend-below" id="mapLegendBelow" hidden></div>
+    </section>
+
+    <!-- 右：气象分析日报 -->
+    <section class="report-panel">
+      <div class="report-scroll" id="reportScroll">
+        <div class="report-head">
+          <div>
+            <h2 id="rpTitle">全国分作物长势概览</h2>
+            <p id="rpRegion" class="rp-region">—</p>
+          </div>
+          <div class="rp-time">
+            <span id="rpUpdated" class="rp-updated">—</span>
+            <button id="btnRefresh" class="rp-refresh" type="button" title="重新获取数据">↻ 刷新</button>
+          </div>
+        </div>
+
+        <div id="countryView" hidden>
+          <div class="country-metrics" id="countryMetrics"></div>
+
+          <h3 class="block-title">全国气象 · 省级均值</h3>
+          <div class="wx-kpi-strip" id="countryWxKpis"></div>
+          <div class="card chart-card">
+            <div class="wx-range">
+              <h4 id="countryWeatherTitle">逐日气温（折线，℃）与降水（柱状，mm）</h4>
+              <div class="range-tabs" id="countryWxRangeTabs" role="tablist">
+                <button class="range-tab" data-range="cm" type="button">当月</button>
+                <button class="range-tab active" data-range="1m" type="button">近1月</button>
+                <button class="range-tab" data-range="2m" type="button">近2月</button>
+                <button class="range-tab" data-range="3m" type="button">近3月</button>
+              </div>
+            </div>
+            <div id="chartCountryWeather" class="chart"></div>
+            <div class="wx-legend" id="chartCountryWeatherLegend"></div>
+          </div>
+          <p class="country-wx-note" id="countryWxNote">全国气象为 34 省面积加权，非算术平均。</p>
+
+          <p class="cc-hint">当前为全国视图。点击地图中的省份，下钻查看苗情与农业气象分析。</p>
+        </div>
+
+        <div id="regionView" hidden>
+        <h3 class="block-title mao-title">
+          <span>区域分作物长势</span>
+          <button class="info-btn" id="maoInfoBtn" type="button" aria-label="口径说明">!</button>
+        </h3>
+        <div class="info-pop" id="maoInfoPop" hidden>分作物像元级长势：P = 今年当前日期所属旬的上一旬（10 天）NDVI 最大值 / 上年同期 NDVI 最大值 − 1（Sentinel-2 L2A，250 m 像元），叠加该作物稳定种植区先验（250 m 占比≥1%），并在省×作物稳定区内做均值±2σ 去极值。县级数值 = 县界内经去极值后有值像元 P 算术平均（像元均值，valid_px 为参与像元数）；市、省级数值 = 下辖有值县级单元算术平均，不按像元数或面积加权。三级分级：P > +0.1 好、P < -0.1 差、其余持平；缺 2025/2026 年度作物分布图，新增/减少掩膜不可计算；同一像元可能属于多种作物。气象来源：Open-Meteo（forecast + ERA5）</div>
+        <div class="kpis kpi-strip mao-kpis" id="maoKpis"></div>
+
+        <h3 class="block-title">气温与降水</h3>
+        <div class="card chart-card">
+          <div class="wx-range">
+            <h4 id="weatherTitle">逐日气温（折线，℃）与降水（柱状，mm）</h4>
+            <div class="range-tabs" id="wxRangeTabs" role="tablist">
+              <button class="range-tab" data-range="cm" type="button">当月</button>
+              <button class="range-tab active" data-range="1m" type="button">近1月</button>
+              <button class="range-tab" data-range="2m" type="button">近2月</button>
+              <button class="range-tab" data-range="3m" type="button">近3月</button>
+            </div>
+          </div>
+          <p class="wx-stats" id="wxStats">实况与本月气候加载中…</p>
+          <div id="chartWeather" class="chart"></div>
+          <div class="wx-legend" id="chartWeatherLegend"></div>
+        </div>
+
+        <div class="analysis" id="analysis">选择区域后生成分析。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="data-source-note" style="max-width:1600px;margin:8px auto 12px;padding:7px 18px 0;font-size:11px;line-height:1.5;color:#7a857e;border-top:1px solid #e5e7eb;">
+    <b>数据来源与口径</b>：分作物像元长势指数 P —— Sentinel-2 L2A（Planetary Computer，250 m 像元，所选旬 10 天最大值合成；默认当前日期上一旬，可追溯历史旬）；作物稳定种植区先验 —— CN_Wheat10（冬/春小麦）+ NESDC 10 m 水稻（单季稻→中稻和一季晚稻、双季稻→双季晚稻）+ 清华 CCOM（玉米/大豆/油菜/甘蔗/棉花），250 m 占比≥1%；行政区界 —— 天地图；气象 —— Open-Meteo。口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，稳定区内均值±2σ 去极值；县=县界内有值像元均值；市/省=下辖有值县算术平均（不加权）；三级分级 P>+0.1 好、P<-0.1 差、其余持平；缺年度作物图，新增/减少掩膜不可计算；近实时 250 m 与 10 m 窗口独立、不混用。物候表标注「同市参考」等为参考口径。
+  </footer>
+
+  <script>
+  /* 一次性清理旧 Service Worker / Cache，避免部署后仍显示旧物候数据。 */
+  (function(){try{var k='nq-sw-reset-v91';if(localStorage.getItem(k))return;localStorage.setItem(k,'1');
+    var jobs=[];
+    if(navigator.serviceWorker){jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));}
+    if(window.caches){jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x);}));}));}
+    Promise.all(jobs).then(function(){setTimeout(function(){location.reload();},400);});
+  }catch(e){}})();
+  </script>
+  <script src="vendor/echarts.min.js"></script>
+  <script src="data.js?v=20261217g"></script>
+  <script src="map.js?v=20261217g"></script>
+  <script src="report.js?v=20261217g"></script>
+</body>
+</html>
+
+
+
+
+
+
