@@ -1,15 +1,27 @@
-/* 灾害监测（第一版）：干旱 / 高温热害 / 内涝 县级告警。
+/* 灾害监测：干旱 / 高温热害 / 内涝 县级告警。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
-   地图：ECharts + geo/china_province.geojson（全国）/ geo/county/<省>.geojson（省内下钻）。 */
+   地图样式对齐长势监测模块：主体铺满、右下角南海诸岛缩略附图、行政区名称避让标注（放不下时外置并画指引线）；
+   全国（只显示省界）→ 省（只显示市界）→ 市（只显示县界）→ 县（显示灾害位置标记）逐级下钻。 */
 (function () {
   "use strict";
   if (typeof echarts === "undefined") return;
   if (document.getElementById("disasterView")) return;
 
-  var LEVEL_COLOR = { 3: "#b42318", 2: "#f08c00", 1: "#f5c518", 0: "#e6ece7" };
+  var LEVEL_COLOR = { 3: "#b42318", 2: "#f08c00", 1: "#f5c518", 0: "#eef2ec" };
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
+  var TYPE_CHAR = { drought: "旱", heat: "热", flood: "涝" };
   var TYPES = [["drought", "干旱", "农业干旱"], ["heat", "高温", "高温热害"], ["flood", "内涝", "内涝"]];
   var ALERTS_URL = "data/disaster/alerts.json";
+  var GEO_FILES = {
+    province: "geo/china_province.geojson",
+    city: "geo/city/",
+    county: "geo/county/",
+    southSea: "geo/china_south_sea.geojson"
+  };
+  // 无独立市级层级的省级单位：省份下钻直接显示县级边界（区/县），再点进入县级详情
+  var DIRECT_COUNTY_PROV = { "11": 1, "12": 1, "31": 1, "50": 1, "71": 1, "81": 1, "82": 1 };
+  var MAP_NAME = "nq_disaster_active";
+  var INSET_BBOX = { lonMin: 104, lonMax: 123.5, latMin: 2, latMax: 23 };
 
   var state = {
     mode: "growth",
@@ -17,12 +29,22 @@
     loadErr: "",
     type: "drought",
     filter: 0,
-    provCode: "",
-    provName: "",
+    level: "country",          // country / province / city / county
+    provCode: "", provName: "",
+    cityGb: "", cityName: "",
+    countyGb: "", countyName: "",
     selectedGb: "",
     chart: null,
     provGeo: null,
-    countyGeoCache: {},
+    cityGeo: {},
+    countyGeo: {},
+    geoLoading: {},
+    centroids: null,
+    centroidsP: null,
+    insetGeo: null,
+    lastData: [],
+    lastFeatures: [],
+    labelRaf: 0,
     badgeOld: ""
   };
 
@@ -64,11 +86,22 @@
       '</div>' +
       '<div class="dm-card dm-center">' +
         '<div class="dm-map-head">' +
-          '<div><h3 id="dmMapTitle">全国</h3><p id="dmMapSub"></p></div>' +
-          '<button type="button" id="dmBack" class="dm-btn" hidden>↑ 返回全国</button>' +
+          '<div class="dm-mh-left"><h3 id="dmMapTitle">全国</h3><p id="dmMapSub"></p></div>' +
+          '<div class="dm-mh-right">' +
+            '<div class="crumbs" id="dmCrumbs"></div>' +
+            '<button type="button" id="dmBack" class="dm-btn" hidden>↑ 返回上级</button>' +
+          '</div>' +
         '</div>' +
-        '<div id="dmMap" class="dm-map"></div>' +
-        '<div class="dm-legend" id="dmLegend"></div>' +
+        '<div class="dm-map-stage" id="dmMapStage">' +
+          '<div id="dmMap" class="dm-map"></div>' +
+          '<div id="dmMapInset" class="map-inset" title="南海诸岛"><div class="inset-title">南海诸岛</div></div>' +
+          '<div id="dmMapLabels" class="map-labels" aria-hidden="true">' +
+            '<svg id="dmMapLines" class="map-lines"></svg>' +
+            '<div id="dmMapLabelText" class="map-label-text"></div>' +
+          '</div>' +
+          '<div id="dmMapMarkers" class="dm-markers"></div>' +
+          '<div class="dm-legend" id="dmLegend"></div>' +
+        '</div>' +
       '</div>' +
       '<div class="dm-card dm-right"><div class="dm-detail" id="dmDetail"></div></div>';
     main.parentNode.insertBefore(sec, main.nextSibling);
@@ -98,7 +131,7 @@
       sec.hidden = false;
       if (state.data) renderAll();
       else loadData();
-      setTimeout(resizeChart, 40);
+      setTimeout(relayoutMap, 60);
     } else {
       main.style.display = "";
       sec.hidden = true;
@@ -110,7 +143,12 @@
   function loadData() {
     fetch(ALERTS_URL + "?v=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (d) { state.data = d; state.loadErr = ""; renderAll(); })
+      .then(function (d) {
+        state.data = d;
+        state.loadErr = "";
+        // 先确保全国省界与行政中心已就绪，否则首帧地图要素为空
+        withLoading([ensureProvGeo(), ensureCentroids()], renderAll);
+      })
       .catch(function (e) {
         state.loadErr = String(e && e.message || e);
         var el = document.getElementById("dmList");
@@ -124,11 +162,20 @@
     });
   }
   function shortProv(name) {
-    return String(name || "").replace(/(省|市|自治区|特别行政区|壮族|回族|维吾尔)/g, "");
+    return String(name || "")
+      .replace(/(壮族|维吾尔|回族|藏族)?自治区$/, "")
+      .replace(/特别行政区$/, "")
+      .replace(/[省市]$/, "");
   }
   function fmt(v, digits) {
     if (v == null || !isFinite(v)) return "—";
     return Number(v).toFixed(digits == null ? 1 : digits);
+  }
+  function isDirect(code) { return !!DIRECT_COUNTY_PROV[code]; }
+  function gbOf(f) { return (f && f.properties && f.properties.gb) || ""; }
+  function isPoly(f) {
+    var t = (f.geometry || {}).type;
+    return t === "Polygon" || t === "MultiPolygon";
   }
 
   function typeData() { return state.data && state.data.types && state.data.types[state.type]; }
@@ -136,6 +183,39 @@
     var m = {};
     (list || []).forEach(function (c) { m[c.gb] = c; });
     return m;
+  }
+  function provFeature(code) {
+    var feats = (state.provGeo && state.provGeo.features) || [];
+    for (var i = 0; i < feats.length; i++) {
+      if (gbOf(feats[i]).slice(3, 5) === code) return feats[i];
+    }
+    return null;
+  }
+  function provNameOf(code) {
+    var f = provFeature(code);
+    return (f && f.properties && f.properties.name) || code;
+  }
+  // 县级 gb 归到所属市级要素 gb：普通地级市取前 7 位+00；省直辖县级市/县直接取自身 9 位码
+  function cityGbFor(prov, cgb) {
+    var feats = (state.cityGeo[prov] && state.cityGeo[prov].features) || [];
+    var i, g;
+    for (i = 0; i < feats.length; i++) {
+      g = gbOf(feats[i]);
+      if (g === cgb) return g;
+    }
+    var pref4 = cgb.slice(0, 4);
+    for (i = 0; i < feats.length; i++) {
+      g = gbOf(feats[i]);
+      if (g.slice(3, 7) === pref4 && g.slice(7) === "00") return g;
+    }
+    return cgb.slice(0, 7) + "00";
+  }
+  function cityNameOf(prov, cityGb) {
+    var feats = (state.cityGeo[prov] && state.cityGeo[prov].features) || [];
+    for (var i = 0; i < feats.length; i++) {
+      if (gbOf(feats[i]) === cityGb) return (feats[i].properties && feats[i].properties.name) || "";
+    }
+    return "";
   }
 
   // ---------- 左侧 ----------
@@ -154,9 +234,7 @@
       if (!b) return;
       state.type = b.getAttribute("data-type");
       state.filter = 0;
-      state.selectedGb = "";
-      if (state.provCode) drillProvince(state.provCode, state.provName);
-      else renderAll();
+      renderAll();
     };
 
     var t = typeData();
@@ -204,13 +282,19 @@
     var headEl = document.getElementById("dmListHead");
     if (!t) return;
     var rows = (t.counties || []).filter(function (c) { return !state.filter || c.lv === state.filter; });
+    var scopeLabel = "";
     if (state.provCode) {
       rows = rows.filter(function (c) { return c.prov === state.provCode; });
+      scopeLabel = shortProv(state.provName);
+      if (state.cityGb && state.level !== "province" && !isDirect(state.provCode)) {
+        rows = rows.filter(function (c) { return cityGbFor(state.provCode, c.gb) === state.cityGb; });
+        scopeLabel = shortProv(state.cityName) || scopeLabel;
+      }
     }
-    headEl.innerHTML = "<span>" + (state.provCode ? esc(shortProv(state.provName)) + " · " : "") +
+    headEl.innerHTML = "<span>" + (scopeLabel ? esc(scopeLabel) + " · " : "") +
       esc(t.label) + "告警县</span><span>" + rows.length + " 个</span>";
     if (!rows.length) {
-      listEl.innerHTML = '<div class="dm-empty">' + (t.n_counties ? "当前筛选条件下无告警县" : "当前无" + esc(t.title) + "告警") + "</div>";
+      listEl.innerHTML = '<div class="dm-empty">' + (t.n_counties ? "当前范围内无告警县" : "当前无" + esc(t.title) + "告警") + "</div>";
       return;
     }
     listEl.innerHTML = rows.slice(0, 300).map(function (c) {
@@ -222,41 +306,227 @@
     listEl.onclick = function (e) {
       var b = e.target.closest ? e.target.closest("button[data-gb]") : null;
       if (!b) return;
-      var gb = b.getAttribute("data-gb");
-      var rec = countyMap(t.counties)[gb];
-      if (!rec) return;
-      if (!state.provCode) drillProvince(rec.prov, "", function () { selectCounty(gb); });
-      else selectCounty(gb);
+      selectCounty(b.getAttribute("data-gb"));
     };
   }
 
-  // ---------- 地图 ----------
+  // ---------- 地图基础设施 ----------
   function ensureChart() {
     if (state.chart) return state.chart;
     var el = document.getElementById("dmMap");
     if (!el) return null;
     state.chart = echarts.init(el, null, { renderer: "canvas" });
     state.chart.on("click", function (p) {
-      if (!p || !p.data) return;
-      if (!state.provCode) {
-        var code = p.data.code;
-        if (code) drillProvince(code, p.data.fullName || p.name);
-      } else if (p.data.gb) {
-        selectCounty(p.data.gb);
+      var gb = p && p.data && p.data.gb;
+      if (!gb) return;
+      if (state.level === "country") {
+        enterProvince(gb.slice(3, 5), p.name);
+      } else if (state.level === "province") {
+        if (isDirect(state.provCode)) enterCounty(gb, p.name, state.provCode);
+        else enterCity(gb, p.name);
+      } else if (state.level === "city") {
+        enterCounty(gb, p.name, state.provCode);
       }
     });
+    state.chart.on("georoam", function () { scheduleLabels(); renderMarkers(); });
     return state.chart;
   }
   function resizeChart() {
     if (state.chart) { try { state.chart.resize(); } catch (e) {} }
   }
+  var relayoutTimer = 0;
+  function relayoutMap() {
+    if (state.mode !== "disaster" || !state.data) return;
+    resizeChart();
+    scheduleLabels();
+    clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(function () {
+      if (state.mode === "disaster" && state.data) renderMap();
+    }, 140);
+  }
+  window.addEventListener("resize", function () {
+    if (state.mode === "disaster") relayoutMap();
+  });
+  if (window.ResizeObserver) {
+    var stageWatch = setInterval(function () {
+      var el = document.getElementById("dmMapStage");
+      if (!el) return;
+      clearInterval(stageWatch);
+      try { new ResizeObserver(function () { if (state.mode === "disaster") relayoutMap(); }).observe(el); } catch (e) {}
+    }, 300);
+  }
 
-  function loadProvGeo() {
-    if (state.provGeo) return Promise.resolve(state.provGeo);
-    return fetch("geo/china_province.geojson").then(function (r) { return r.json(); }).then(function (g) {
-      state.provGeo = g;
-      return g;
+  function loadGeo(url, attempt) {
+    attempt = attempt || 0;
+    return fetch(url, attempt ? { cache: "reload" } : undefined).then(function (r) {
+      if (!r.ok) throw new Error(url + " HTTP " + r.status);
+      return r.json();
+    }).then(function (gj) {
+      gj.features = (gj.features || []).filter(isPoly);
+      return gj;
+    }).catch(function (e) {
+      if (attempt < 2) {
+        return new Promise(function (res) { setTimeout(res, 500 * (attempt + 1)); })
+          .then(function () { return loadGeo(url, attempt + 1); });
+      }
+      throw e;
     });
+  }
+  function cachedGeo(key, url) {
+    if (state.geoLoading[key]) return state.geoLoading[key];
+    state.geoLoading[key] = loadGeo(url).catch(function (e) { state.geoLoading[key] = null; throw e; });
+    return state.geoLoading[key];
+  }
+  function ensureProvGeo() {
+    if (state.provGeo) return Promise.resolve(state.provGeo);
+    return cachedGeo("province", GEO_FILES.province).then(function (g) { state.provGeo = g; return g; });
+  }
+  function ensureCityGeo(prov) {
+    if (state.cityGeo[prov]) return Promise.resolve(state.cityGeo[prov]);
+    return cachedGeo("city:" + prov, GEO_FILES.city + prov + ".geojson").then(function (g) { state.cityGeo[prov] = g; return g; });
+  }
+  function ensureCountyGeo(prov) {
+    if (state.countyGeo[prov]) return Promise.resolve(state.countyGeo[prov]);
+    return cachedGeo("county:" + prov, GEO_FILES.county + prov + ".geojson").then(function (g) { state.countyGeo[prov] = g; return g; });
+  }
+  function ensureInsetGeo() {
+    if (state.insetGeo) return Promise.resolve(state.insetGeo);
+    return cachedGeo("inset", GEO_FILES.southSea).then(function (g) { state.insetGeo = g; return g; }).catch(function () { return null; });
+  }
+  function ensureCentroids() {
+    if (state.centroids) return Promise.resolve(state.centroids);
+    if (!state.centroidsP) {
+      state.centroidsP = fetch("data/centroids.json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+        state.centroids = j || {};
+        return state.centroids;
+      }).catch(function () { state.centroids = {}; return {}; });
+    }
+    return state.centroidsP;
+  }
+  function withLoading(tasks, fn) {
+    var chart = ensureChart();
+    if (chart) chart.showLoading({
+      text: "加载行政边界与灾害数据…", color: "#1f7a4d", textColor: "#5c6b61", maskColor: "rgba(255,255,255,0.72)"
+    });
+    clearLabels();
+    Promise.all(tasks).then(function () {
+      if (chart) chart.hideLoading();
+      fn();
+    }).catch(function (e) {
+      if (chart) chart.hideLoading();
+      console.error(e);
+    });
+  }
+
+  // ---------- 视图范围与聚合 ----------
+  function viewFeatures() {
+    if (state.level === "country") return (state.provGeo && state.provGeo.features) || [];
+    var prov = state.provCode;
+    if (state.level === "province") {
+      var gj = isDirect(prov) ? state.countyGeo[prov] : state.cityGeo[prov];
+      return (gj && gj.features) || [];
+    }
+    if (state.level === "city") {
+      var gj2 = state.countyGeo[prov];
+      if (!gj2) return [];
+      return gj2.features.filter(function (f) {
+        var g = gbOf(f);
+        if (state.cityGb.slice(7) === "00") return g.slice(0, 7) === state.cityGb.slice(0, 7) || g === state.cityGb;
+        return g === state.cityGb;
+      });
+    }
+    var gj3 = state.countyGeo[prov];
+    if (!gj3) return [];
+    return gj3.features.filter(function (f) { return gbOf(f) === state.countyGb; });
+  }
+
+  function lonLatBounds(feats) {
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
+    function walk(a) {
+      if (!a || !a.length) return;
+      if (typeof a[0] === "number") {
+        if (a[0] < x0) x0 = a[0];
+        if (a[0] > x1) x1 = a[0];
+        if (a[1] < y0) y0 = a[1];
+        if (a[1] > y1) y1 = a[1];
+        n++;
+        return;
+      }
+      for (var i = 0; i < a.length; i++) walk(a[i]);
+    }
+    for (var i = 0; i < feats.length; i++) {
+      var g = feats[i].geometry;
+      if (g && g.coordinates) walk(g.coordinates);
+    }
+    return n ? { lonMin: x0, lonMax: x1, latMin: y0, latMax: y1 } : null;
+  }
+
+  // 把当前层级的要素转成 ECharts 数据项：带 lv、gb、rec、fill 等
+  function buildData(t, feats) {
+    var list = t.counties || [];
+    var byGb = countyMap(list);
+    if (state.level === "country") {
+      var aggP = {};
+      list.forEach(function (c) {
+        var a = aggP[c.prov] || (aggP[c.prov] = { lv: 0, n3: 0, n2: 0, n1: 0, n: 0 });
+        if (c.lv > a.lv) a.lv = c.lv;
+        a["n" + c.lv]++; a.n++;
+      });
+      return feats.map(function (f) {
+        var p = f.properties || {};
+        var code = String(p.gb || "").slice(3, 5);
+        var a = aggP[code] || { lv: 0, n3: 0, n2: 0, n1: 0, n: 0 };
+        return {
+          name: p.name, gb: p.gb, code: code, lv: a.lv, value: a.lv,
+          agg: a, rec: null, kind: "province",
+          itemStyle: styleFor(a.lv, false, "country")
+        };
+      });
+    }
+    if (state.level === "province" && !isDirect(state.provCode)) {
+      var aggC = {};
+      var featsCity = (state.cityGeo[state.provCode] && state.cityGeo[state.provCode].features) || [];
+      list.forEach(function (c) {
+        if (c.prov !== state.provCode) return;
+        var cg = cityGbFor(state.provCode, c.gb);
+        var matched = false;
+        for (var i = 0; i < featsCity.length; i++) {
+          if (gbOf(featsCity[i]) === cg) { matched = true; break; }
+        }
+        if (!matched) return;
+        var a = aggC[cg] || (aggC[cg] = { lv: 0, n3: 0, n2: 0, n1: 0, n: 0 });
+        if (c.lv > a.lv) a.lv = c.lv;
+        a["n" + c.lv]++; a.n++;
+      });
+      return feats.map(function (f) {
+        var p = f.properties || {};
+        var a = aggC[p.gb] || { lv: 0, n3: 0, n2: 0, n1: 0, n: 0 };
+        return {
+          name: p.name, gb: p.gb, lv: a.lv, value: a.lv,
+          agg: a, rec: null, kind: "city",
+          itemStyle: styleFor(a.lv, false, "province")
+        };
+      });
+    }
+    // 市图 / 直辖市的省图：县界
+    return feats.map(function (f) {
+      var p = f.properties || {};
+      var rec = byGb[p.gb] || null;
+      var lv = rec ? rec.lv : 0;
+      return {
+        name: p.name, gb: p.gb, lv: lv, value: lv, rec: rec,
+        kind: "county",
+        itemStyle: styleFor(lv, p.gb === state.selectedGb || p.gb === state.countyGb, state.level === "county" ? "county" : "city")
+      };
+    });
+  }
+
+  function styleFor(lv, sel, level) {
+    return {
+      areaColor: LEVEL_COLOR[lv] || LEVEL_COLOR[0],
+      borderColor: sel ? "#020617" : "#0f172a",
+      borderWidth: sel ? 1.6 : (level === "country" ? 0.7 : (level === "province" ? 1.0 : 0.6))
+    };
   }
 
   function renderMap() {
@@ -264,147 +534,589 @@
     if (!t) return;
     var chart = ensureChart();
     if (!chart) return;
+    var stageEl = document.getElementById("dmMapStage");
+    var feats = viewFeatures();
+    if (!feats.length) {
+      // 极端情况：边界文件缺该区域，退回上一级
+      if (state.level === "county") { state.level = isDirect(state.provCode) ? "province" : "city"; state.countyGb = ""; state.selectedGb = ""; feats = viewFeatures(); }
+      if (!feats.length && state.level === "city") { state.level = "province"; state.cityGb = ""; feats = viewFeatures(); }
+      if (!feats.length && state.level === "province") { state.level = "country"; state.provCode = ""; state.provName = ""; feats = viewFeatures(); }
+    if (!feats.length && state.level === "country") return;
+    }
     var titleEl = document.getElementById("dmMapTitle");
     var subEl = document.getElementById("dmMapSub");
     var backEl = document.getElementById("dmBack");
     subEl.textContent = t.window + " · 数据截至 " + (t.cutoff || "—");
-    backEl.hidden = !state.provCode;
+    backEl.hidden = state.level === "country";
+    var titleText;
+    if (state.level === "country") titleText = "全国 · " + t.title + "（省级取县内最高等级）";
+    else if (state.level === "province") titleText = shortProv(state.provName) + " · " + t.title + (isDirect(state.provCode) ? "（区县）" : "（市级取县内最高等级）");
+    else if (state.level === "city") titleText = shortProv(state.cityName) + " · " + t.title + "（县级）";
+    else titleText = (state.countyName || "县") + " · " + t.title + " · 灾害位置";
+    titleEl.textContent = titleText;
 
-    if (!state.provCode) {
-      titleEl.textContent = "全国 · " + t.title + "（省级取县内最高等级）";
-      loadProvGeo().then(function (geo) {
-        if (state.provCode) return;
-        var agg = {};
-        (t.counties || []).forEach(function (c) {
-          var a = agg[c.prov] || (agg[c.prov] = { lv: 0, n3: 0, n2: 0, n1: 0 });
-          if (c.lv > a.lv) a.lv = c.lv;
-          a["n" + c.lv]++;
-        });
-        echarts.registerMap("nq_disaster_country", geo);
-        var data = geo.features.map(function (f) {
-          var p = f.properties || {};
-          var code = String(p.gb || "").substr(3, 2);
-          var a = agg[code] || { lv: 0, n3: 0, n2: 0, n1: 0 };
-          return {
-            name: p.name, code: code, fullName: p.name, lv: a.lv, value: a.lv,
-            n3: a.n3, n2: a.n2, n1: a.n1,
-            itemStyle: { areaColor: LEVEL_COLOR[a.lv] || LEVEL_COLOR[0], borderColor: "#8fa096", borderWidth: 0.7 }
-          };
-        });
-        chart.setOption({
-          tooltip: {
-            trigger: "item",
-            formatter: function (p) {
-              if (!p.data) return p.name;
-              var d = p.data;
-              var lines = [p.name + (d.lv ? " · 最高 <b>" + LEVEL_NAME[d.lv] + "</b>" : " · 无告警")];
-              if (d.n3 + d.n2 + d.n1 > 0) lines.push("严重 " + d.n3 + " · 预警 " + d.n2 + " · 关注 " + d.n1 + " 县");
-              lines.push('<span style="color:#7a857e">点击下钻到县级</span>');
-              return lines.join("<br>");
-            }
-          },
-          series: [{
-            type: "map", map: "nq_disaster_country", roam: false, selectedMode: false,
-            nameProperty: "name", data: data,
-            label: {
-              show: true, fontSize: 9, color: "#3a4a41",
-              formatter: function (p) { return p.data && p.data.lv ? shortProv(p.name) : ""; }
-            },
-            emphasis: { label: { show: true, fontSize: 10 }, itemStyle: { borderColor: "#15241c", borderWidth: 1.2 } },
-            itemStyle: { borderColor: "#8fa096", borderWidth: 0.7, areaColor: LEVEL_COLOR[0] }
-          }]
-        }, true);
-      });
+    var fc = { type: "FeatureCollection", features: feats };
+    echarts.registerMap(MAP_NAME, fc);
+    var data = buildData(t, feats);
+    state.lastData = data;
+    state.lastFeatures = feats;
+
+    var W = stageEl.clientWidth || 640;
+    var H = stageEl.clientHeight || 420;
+    var geoAspect;
+    if (state.level === "country") {
+      geoAspect = (135.5 - 73) / (54 - 15);
     } else {
-      titleEl.textContent = shortProv(state.provName) + " · " + t.title + "（县级）";
-      renderProvinceMap(chart);
+      var bb = lonLatBounds(feats);
+      geoAspect = (bb && bb.latMax > bb.latMin) ? (bb.lonMax - bb.lonMin) / (bb.latMax - bb.latMin) : 1.5;
     }
-  }
+    if (!isFinite(geoAspect) || geoAspect <= 0) geoAspect = 1.5;
+    var mapAspect = geoAspect * 0.75;
+    var mapSize = mapAspect >= 1 ? Math.min(W, H * mapAspect) : Math.min(H, W / mapAspect);
 
-  function renderProvinceMap(chart) {
-    var t = typeData();
-    var code = state.provCode;
-    var geo = state.countyGeoCache[code];
-    if (!geo) return;
-    var byGb = countyMap(t.counties);
-    echarts.registerMap("nq_disaster_prov", geo);
-    var data = geo.features.map(function (f) {
-      var p = f.properties || {};
-      var rec = byGb[p.gb];
-      var lv = rec ? rec.lv : 0;
-      return {
-        name: p.name, gb: p.gb, lv: lv, value: lv, rec: rec || null,
-        itemStyle: { areaColor: LEVEL_COLOR[lv] || LEVEL_COLOR[0], borderColor: "#7f9287", borderWidth: 0.6 }
-      };
-    });
+    var mapSeries = {
+      name: "灾害监测",
+      type: "map",
+      map: MAP_NAME,
+      roam: true,
+      zoom: 1,
+      layoutCenter: ["50%", "50%"],
+      layoutSize: Math.round(mapSize),
+      aspectScale: 0.75,
+      scaleLimit: { min: 0.8, max: 20 },
+      selectedMode: false,
+      nameProperty: "name",
+      label: { show: false },
+      itemStyle: { areaColor: LEVEL_COLOR[0], borderColor: "#0f172a", borderWidth: state.level === "country" ? 0.7 : (state.level === "province" ? 1.0 : 0.6) },
+      emphasis: {
+        itemStyle: { areaColor: "rgba(37,99,235,0.16)", borderColor: "#020617", borderWidth: 1.4 },
+        label: { show: false }
+      },
+      data: data
+    };
+    // 全国视图只框定大陆 + 海南岛 + 台湾，主体尽量大；南海诸岛放右下角缩略附图
+    if (state.level === "country") mapSeries.boundingCoords = [[73, 15], [135.5, 54]];
+
     chart.setOption({
+      backgroundColor: "transparent",
       tooltip: {
         trigger: "item",
+        backgroundColor: "rgba(21,36,28,0.92)",
+        borderWidth: 0,
+        textStyle: { color: "#fff", fontSize: 12 },
         formatter: function (p) {
-          if (!p.data) return p.name;
+          if (!p.data) return p.name || "";
           var d = p.data;
-          if (!d.rec) return esc(p.name) + " · 无告警";
-          return "<b>" + esc(p.name) + "</b>（" + LEVEL_NAME[d.rec.lv] + "）<br>" + esc(metricSummary(state.type, d.rec.m));
+          if (d.kind === "province") {
+            var a = d.agg || {};
+            var s1 = "<b>" + esc(p.name) + "</b>" + (d.lv ? " · 最高 <span style='color:" + LEVEL_COLOR[d.lv] + "'>" + LEVEL_NAME[d.lv] + "</span>" : " · 无告警");
+            if (a.n > 0) s1 += "<br>告警县 " + a.n + " 个：严重 " + (a.n3 || 0) + " · 预警 " + (a.n2 || 0) + " · 关注 " + (a.n1 || 0);
+            s1 += '<br><span style="opacity:.75">点击下钻到市（市级边界）</span>';
+            return s1;
+          }
+          if (d.kind === "city") {
+            var b = d.agg || {};
+            var s2 = "<b>" + esc(p.name) + "</b>" + (d.lv ? " · 最高 " + LEVEL_NAME[d.lv] : " · 无告警");
+            if (b.n > 0) s2 += "<br>告警县 " + b.n + " 个：严重 " + (b.n3 || 0) + " · 预警 " + (b.n2 || 0) + " · 关注 " + (b.n1 || 0);
+            s2 += '<br><span style="opacity:.75">点击下钻到县级（县级边界）</span>';
+            return s2;
+          }
+          if (!d.rec) {
+            return "<b>" + esc(p.name) + "</b> · 无告警" +
+              (state.level === "county" ? "" : '<br><span style="opacity:.75">' + (state.level === "province" && isDirect(state.provCode) ? "点击查看该县灾害位置" : "点击下钻查看灾害位置") + "</span>");
+          }
+          var rec = d.rec;
+          var head = "<b>" + esc(p.name) + "</b>（" + LEVEL_NAME[rec.lv] + "）<br>" + esc(metricSummary(state.type, rec.m));
+          if (state.level === "city" || (state.level === "province" && isDirect(state.provCode))) {
+            head += '<br><span style="opacity:.75">点击进入县级视图查看灾害位置</span>';
+          }
+          return head;
         }
       },
-      series: [{
-        type: "map", map: "nq_disaster_prov", roam: false, selectedMode: false,
-        nameProperty: "name", data: data,
-        label: { show: false },
-        emphasis: { label: { show: true, fontSize: 9 }, itemStyle: { borderColor: "#15241c", borderWidth: 1.2 } },
-        itemStyle: { borderColor: "#7f9287", borderWidth: 0.6, areaColor: LEVEL_COLOR[0] }
-      }]
+      series: [mapSeries]
     }, true);
+
+    renderCrumbs();
+    scheduleLabels();
+    renderMarkers();
+    renderInset();
   }
 
-  function drillProvince(code, name, cb) {
-    var chart = ensureChart();
-    if (!chart || !state.data) return;
-    var cache = state.countyGeoCache[code];
-    if (cache) {
-      state.provCode = code; state.provName = name || state.provName || "";
-      renderLeft(); renderDetail(); renderMap();
-      if (cb) cb();
+  // ---------- 南海诸岛缩略附图（右下角，纯 SVG） ----------
+  function renderInset() {
+    var el = document.getElementById("dmMapInset");
+    if (!el) return;
+    if (state.level !== "country") { el.style.display = "none"; return; }
+    if (!state.insetGeo) {
+      ensureInsetGeo().then(function () { if (state.level === "country") renderInset(); });
+      el.style.display = "none";
       return;
     }
-    fetch("geo/county/" + code + ".geojson").then(function (r) { return r.json(); }).then(function (g) {
-      state.countyGeoCache[code] = g;
-      var featName = "";
-      if (!name && state.provGeo) {
-        for (var i = 0; i < state.provGeo.features.length; i++) {
-          var p = state.provGeo.features[i].properties || {};
-          if (String(p.gb || "").substr(3, 2) === code) { featName = p.name; break; }
+    el.style.display = "";
+    var old = el.querySelector("svg");
+    if (old) old.remove();
+    var svgNS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    function px(lon) { return (lon - INSET_BBOX.lonMin) / (INSET_BBOX.lonMax - INSET_BBOX.lonMin) * 100; }
+    function py(lat) { return (1 - (lat - INSET_BBOX.latMin) / (INSET_BBOX.latMax - INSET_BBOX.latMin)) * 100; }
+    function toPath(ring) {
+      return ring.map(function (p) { return px(p[0]).toFixed(2) + "," + py(p[1]).toFixed(2); }).join(" L") + " Z";
+    }
+    (state.insetGeo.features || []).forEach(function (f) {
+      var g = f.geometry || {};
+      if (g.type === "Polygon" || g.type === "MultiPolygon") {
+        var rings = [];
+        if (g.type === "Polygon") rings = g.coordinates;
+        else g.coordinates.forEach(function (poly) { rings = rings.concat(poly); });
+        rings.forEach(function (ring) {
+          var p = document.createElementNS(svgNS, "path");
+          p.setAttribute("d", "M" + toPath(ring));
+          p.setAttribute("fill", "#c9d6cc");
+          p.setAttribute("stroke", "#ffffff");
+          p.setAttribute("stroke-width", "0.3");
+          svg.appendChild(p);
+        });
+      }
+      if (g.type === "MultiLineString" || g.type === "LineString") {
+        var lines = g.type === "LineString" ? [g.coordinates] : g.coordinates;
+        lines.forEach(function (seg) {
+          var p = document.createElementNS(svgNS, "path");
+          p.setAttribute("d", "M" + seg.map(function (pt) {
+            return px(pt[0]).toFixed(2) + "," + py(pt[1]).toFixed(2);
+          }).join(" L"));
+          p.setAttribute("fill", "none");
+          p.setAttribute("stroke", "#4a7c59");
+          p.setAttribute("stroke-width", "0.5");
+          p.setAttribute("stroke-dasharray", "1.6 1.6");
+          p.setAttribute("stroke-linecap", "round");
+          svg.appendChild(p);
+        });
+      }
+    });
+    el.appendChild(svg);
+  }
+
+  // ---------- 行政区名称浮层：全部名称参与避让，外置时画指引线（对齐长势模块） ----------
+  var measureCtx = null;
+  function measureLabel(text, fontSize) {
+    if (!measureCtx) {
+      var cv = document.createElement("canvas");
+      measureCtx = cv.getContext("2d");
+    }
+    measureCtx.font = fontSize + "px -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif";
+    return measureCtx.measureText(text).width;
+  }
+  function geoToPixel(lon, lat) {
+    if (lon == null || lat == null) return null;
+    var chart = state.chart;
+    var p = null;
+    try { p = chart.convertToPixel({ seriesIndex: 0 }, [lon, lat]); } catch (e) { p = null; }
+    if (p && isFinite(p[0]) && isFinite(p[1])) return p;
+    try {
+      var model = chart.getModel().getSeriesByIndex(0);
+      var cs = model && model.coordinateSystem;
+      if (cs && cs.dataToPoint) {
+        var q = cs.dataToPoint([lon, lat]);
+        if (q && isFinite(q[0]) && isFinite(q[1])) return q;
+      }
+    } catch (e2) {}
+    return null;
+  }
+  function featurePixelBox(f) {
+    var coords = f && f.geometry && f.geometry.coordinates;
+    if (!coords) return null;
+    var pts = [];
+    (function walk(a) {
+      if (!a || !a.length) return;
+      if (typeof a[0] === "number") { pts.push(a); return; }
+      for (var i = 0; i < a.length; i++) walk(a[i]);
+    })(coords);
+    if (!pts.length) return null;
+    var step = Math.max(1, Math.ceil(pts.length / 90));
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+    for (var i = 0; i < pts.length; i += step) {
+      var p = geoToPixel(pts[i][0], pts[i][1]);
+      if (!p) continue;
+      if (p[0] < x0) x0 = p[0];
+      if (p[1] < y0) y0 = p[1];
+      if (p[0] > x1) x1 = p[0];
+      if (p[1] > y1) y1 = p[1];
+      n++;
+    }
+    if (!n) return null;
+    return { x0: x0, y0: y0, x1: x1, y1: y1 };
+  }
+  function rectOf(cx, cy, w, h) { return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 }; }
+  function overlaps(a, b) { return !(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0); }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function clearLabels() {
+    var wrap = document.getElementById("dmMapLabels");
+    var text = document.getElementById("dmMapLabelText");
+    var lines = document.getElementById("dmMapLines");
+    if (wrap) wrap.style.display = "none";
+    if (text) text.innerHTML = "";
+    if (lines) lines.innerHTML = "";
+    var marks = document.getElementById("dmMapMarkers");
+    if (marks) marks.innerHTML = "";
+  }
+  function scheduleLabels() {
+    if (state.mode !== "disaster" || !state.lastData.length) { clearLabels(); return; }
+    if (state.labelRaf) cancelAnimationFrame(state.labelRaf);
+    state.labelRaf = requestAnimationFrame(function () {
+      state.labelRaf = requestAnimationFrame(function () {
+        state.labelRaf = 0;
+        renderLabels();
+        renderMarkers();
+      });
+    });
+  }
+  function labelTextFor(name) {
+    if (state.level === "country") return shortProv(name);
+    if (state.level === "county") return name;
+    return name;
+  }
+  function centroidAnchor(gb, box) {
+    var c = state.centroids && state.centroids[gb];
+    if (c && c.lon != null && c.lat != null) {
+      var p = geoToPixel(c.lon, c.lat);
+      if (p) return { p: p, cen: c };
+    }
+    if (box) return { p: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2], cen: null };
+    return { p: null, cen: null };
+  }
+  function overlayObstacles(W, H) {
+    var stageEl = document.getElementById("dmMapStage");
+    var out = [];
+    if (!stageEl) return out;
+    var stage = stageEl.getBoundingClientRect();
+    [".dm-legend"].forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (!el) return;
+      var cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return;
+      var r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      out.push({
+        x0: Math.max(0, r.left - stage.left - 2),
+        y0: Math.max(0, r.top - stage.top - 2),
+        x1: Math.min(W, r.right - stage.left + 2),
+        y1: Math.min(H, r.bottom - stage.top + 2)
+      });
+    });
+    // 右下角南海诸岛缩略附图也让名称避让
+    var inset = document.getElementById("dmMapInset");
+    if (inset && inset.style.display !== "none") {
+      var ri = inset.getBoundingClientRect();
+      if (ri.width > 1 && ri.height > 1) {
+        out.push({
+          x0: Math.max(0, ri.left - stage.left - 4),
+          y0: Math.max(0, ri.top - stage.top - 4),
+          x1: Math.min(W, ri.right - stage.left + 4),
+          y1: Math.min(H, ri.bottom - stage.top + 16)
+        });
+      }
+    }
+    return out;
+  }
+
+  function renderLabels() {
+    var wrap = document.getElementById("dmMapLabels");
+    var svg = document.getElementById("dmMapLines");
+    var textBox = document.getElementById("dmMapLabelText");
+    var stageEl = document.getElementById("dmMapStage");
+    if (!wrap || !svg || !textBox || !stageEl) return;
+    if (state.mode !== "disaster" || !state.lastData.length) { clearLabels(); return; }
+
+    var W = stageEl.clientWidth, H = stageEl.clientHeight;
+    if (!W || !H) { clearLabels(); return; }
+    // 县级视图：名称由灾害位置标记的标签承载（县名 · 灾种 · 等级），不再叠加面状名称
+    if (state.level === "county") {
+      wrap.style.display = "none";
+      textBox.innerHTML = "";
+      svg.innerHTML = "";
+      return;
+    }
+    var fs = state.level === "country" ? 10 : (state.level === "province" || state.level === "city" ? 10 : 11);
+
+    var entries = [];
+    for (var i = 0; i < state.lastData.length; i++) {
+      var d = state.lastData[i], f = state.lastFeatures[i];
+      if (!d || !f) continue;
+      var box = featurePixelBox(f);
+      if (!box) continue;
+      var an = centroidAnchor(d.gb, box);
+      if (!an.p) continue;
+      var txt = labelTextFor(d.name);
+      if (!txt) continue;
+      var isAlert = d.lv > 0;
+      if (state.level === "county") {
+        txt = d.name + (d.rec ? " · " + LEVEL_NAME[d.rec.lv] : " · 无告警");
+      }
+      var w = Math.max(12, measureLabel(txt, fs) + 8);
+      var h = fs + 5;
+      entries.push({
+        text: txt, gb: d.gb, anchor: an.p, box: box, w: w, h: h,
+        area: Math.max(1, (box.x1 - box.x0) * (box.y1 - box.y0)),
+        lv: d.lv || 0, alert: isAlert
+      });
+    }
+    if (!entries.length) { clearLabels(); return; }
+    entries.sort(function (a, b) { return b.area - a.area; });
+
+    var placed = overlayObstacles(W, H);
+    var labels = [], lines = [];
+    entries.forEach(function (en) {
+      var b = en.box, w = en.w, h = en.h;
+      var best = null, outside = false;
+      if (b.x1 - b.x0 >= w + 4 && b.y1 - b.y0 >= h + 4) {
+        var cx = clamp(en.anchor[0], b.x0 + w / 2 + 1, b.x1 - w / 2 - 1);
+        var cy = clamp(en.anchor[1], b.y0 + h / 2 + 1, b.y1 - h / 2 - 1);
+        var cands = [[cx, cy], [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]];
+        for (var ci = 0; ci < cands.length; ci++) {
+          var rc = rectOf(cands[ci][0], cands[ci][1], w, h);
+          if (rc.x0 < b.x0 + 1 || rc.x1 > b.x1 - 1 || rc.y0 < b.y0 + 1 || rc.y1 > b.y1 - 1) continue;
+          var hit = false;
+          for (var pi = 0; pi < placed.length; pi++) { if (overlaps(rc, placed[pi])) { hit = true; break; } }
+          if (!hit) { best = { x: cands[ci][0], y: cands[ci][1], rect: rc }; break; }
         }
       }
-      state.provCode = code;
-      state.provName = name || featName || code;
+      if (!best) {
+        outside = true;
+        var mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
+        var rings = [3, 9, 16, 25, 36, 50, 66, 86, 110, 140];
+        var angles = [0, -20, 20, -42, 42, -66, 66, -92, 92, -120, 120, -150, 150, 180];
+        for (var ri = 0; ri < rings.length && !best; ri++) {
+          for (var ai = 0; ai < angles.length; ai++) {
+            var rad = angles[ai] * Math.PI / 180;
+            var lx = mx + Math.cos(rad) * (rings[ri] + w / 2);
+            var ly = my + Math.sin(rad) * (rings[ri] + h / 2);
+            if (lx - w / 2 < 2 || lx + w / 2 > W - 2 || ly - h / 2 < 2 || ly + h / 2 > H - 2) continue;
+            var lr = rectOf(lx, ly, w, h);
+            if (overlaps(lr, b)) continue;
+            var bad = false;
+            for (var pj = 0; pj < placed.length; pj++) { if (overlaps(lr, placed[pj])) { bad = true; break; } }
+            if (!bad) { best = { x: lx, y: ly, rect: lr }; break; }
+          }
+        }
+        if (!best) {
+          for (var r2 = 0; r2 < rings.length && !best; r2++) {
+            var lx2 = clamp(b.x1 + rings[r2] + w / 2, w / 2 + 2, W - w / 2 - 2);
+            var ly2 = clamp(my, h / 2 + 2, H - h / 2 - 2);
+            var lr2 = rectOf(lx2, ly2, w, h);
+            var bad2 = false;
+            for (var pk = 0; pk < placed.length; pk++) { if (overlaps(lr2, placed[pk])) { bad2 = true; break; } }
+            if (!bad2) best = { x: lx2, y: ly2, rect: lr2 };
+          }
+        }
+        if (!best) {
+          var fx = clamp(b.x1 + 8 + w / 2, w / 2 + 2, W - w / 2 - 2);
+          var fy = clamp(my, h / 2 + 2, H - h / 2 - 2);
+          best = { x: fx, y: fy, rect: rectOf(fx, fy, w, h) };
+        }
+      }
+      placed.push(best.rect);
+      labels.push({
+        text: en.text, x: best.x, y: best.y, outside: outside,
+        selected: !!en.gb && (en.gb === state.selectedGb || en.gb === state.countyGb),
+        lv: en.lv, alert: en.alert
+      });
+      if (outside) {
+        var a = en.anchor, r = best.rect;
+        var ex = clamp(a[0], r.x0, r.x1);
+        var ey = clamp(a[1], r.y0, r.y1);
+        if (ex !== a[0] || ey !== a[1]) lines.push({ x1: a[0], y1: a[1], x2: ex, y2: ey });
+      }
+    });
+
+    wrap.style.display = "";
+    textBox.innerHTML = labels.map(function (l) {
+      return '<span class="map-label dm-label' + (l.outside ? " outside" : "") +
+        (l.selected ? " selected" : "") + (l.alert ? " lv" + l.lv : "") +
+        '" style="left:' + l.x.toFixed(1) + "px;top:" + l.y.toFixed(1) + "px;font-size:" + fs + 'px">' +
+        escapeHtml(l.text) + "</span>";
+    }).join("");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.innerHTML = lines.map(function (l) {
+      return '<path d="M' + l.x1.toFixed(1) + " " + l.y1.toFixed(1) + "L" + l.x2.toFixed(1) + " " + l.y2.toFixed(1) + '"></path>';
+    }).join("");
+  }
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ---------- 县级视图：灾害位置标记 ----------
+  function renderMarkers() {
+    var box = document.getElementById("dmMapMarkers");
+    if (!box) return;
+    box.innerHTML = "";
+    if (state.level !== "county" || !state.countyGb) return;
+    var t = typeData();
+    if (!t) return;
+    var rec = countyMap(t.counties)[state.countyGb] || null;
+    var c = state.centroids && state.centroids[state.countyGb];
+    var p = null;
+    if (c && c.lon != null && c.lat != null) p = geoToPixel(c.lon, c.lat);
+    if (!p) {
+      // 没有形心记录时用县界包围盒中心兜底
+      var feats = viewFeatures();
+      var b = feats.length ? featurePixelBox(feats[0]) : null;
+      if (b) p = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+    }
+    if (!p || !isFinite(p[0]) || !isFinite(p[1])) return;
+    var lv = rec ? rec.lv : 0;
+    var typeLabel = (TYPES.filter(function (x) { return x[0] === state.type; })[0] || ["", "灾害"])[1];
+    var nm = state.countyName || "";
+    var tag = rec
+      ? ((nm ? nm + " · " : "") + typeLabel + " · " + LEVEL_NAME[rec.lv] + "（灾害位置）")
+      : ((nm ? nm + " · " : "") + "当前无" + typeLabel + "告警（县界形心）");
+    var div = document.createElement("div");
+    div.className = "dm-marker" + (rec ? " lv" + lv : " none") + (p[0] > (box.clientWidth || 600) * 0.56 ? " flip" : "");
+    div.style.left = p[0].toFixed(1) + "px";
+    div.style.top = p[1].toFixed(1) + "px";
+    div.innerHTML =
+      '<span class="dm-marker-ring"></span>' +
+      '<span class="dm-marker-dot">' + esc(TYPE_CHAR[state.type] || "灾") + "</span>" +
+      '<span class="dm-marker-tag">' + esc(tag) + "</span>";
+    box.appendChild(div);
+  }
+
+  // ---------- 面包屑 / 上钻下钻 ----------
+  function renderCrumbs() {
+    var box = document.getElementById("dmCrumbs");
+    if (!box) return;
+    var parts = [];
+    parts.push({ label: "全国", cur: state.level === "country", fn: backToCountry });
+    if (state.provCode) {
+      parts.push({
+        label: shortProv(state.provName) || state.provCode,
+        cur: state.level === "province",
+        fn: function () { enterProvince(state.provCode, state.provName); }
+      });
+    }
+    if (state.cityGb && !isDirect(state.provCode) && state.level !== "province") {
+      parts.push({
+        label: shortProv(state.cityName) || state.cityGb,
+        cur: state.level === "city",
+        fn: function () { enterCity(state.cityGb, state.cityName); }
+      });
+    }
+    if (state.level === "county" && state.countyGb) {
+      parts.push({ label: state.countyName || state.countyGb, cur: true, fn: null });
+    }
+    box.innerHTML = parts.map(function (p, i) {
+      var sep = i ? '<span class="sep">/</span>' : "";
+      if (p.cur || !p.fn) return sep + '<span class="current">' + esc(p.label) + "</span>";
+      return sep + '<button type="button" class="crumb" data-i="' + i + '">' + esc(p.label) + "</button>";
+    }).join("");
+    box.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest("button.crumb") : null;
+      if (!b) return;
+      var idx = Number(b.getAttribute("data-i"));
+      var it = parts[idx];
+      if (it && it.fn) it.fn();
+    };
+  }
+
+  function enterProvince(code, name) {
+    state.level = "province";
+    state.provCode = code;
+    state.provName = name || provNameOf(code);
+    state.cityGb = ""; state.cityName = "";
+    state.countyGb = ""; state.countyName = ""; state.selectedGb = "";
+    var tasks = [ensureProvGeo(), ensureCentroids()];
+    tasks.push(isDirect(code) ? ensureCountyGeo(code) : ensureCityGeo(code));
+    withLoading(tasks, function () { renderLeft(); renderDetail(); renderMap(); });
+  }
+
+  function enterCity(cityGb, name) {
+    state.level = "city";
+    state.cityGb = cityGb;
+    state.cityName = name || cityNameOf(state.provCode, cityGb);
+    state.countyGb = ""; state.countyName = ""; state.selectedGb = "";
+    withLoading([ensureProvGeo(), ensureCityGeo(state.provCode), ensureCountyGeo(state.provCode), ensureCentroids()], function () {
       renderLeft(); renderDetail(); renderMap();
-      if (cb) cb();
-    }).catch(function () {});
+    });
+  }
+
+  function enterCounty(gb, name, prov) {
+    var code = prov || gb.slice(3, 5);
+    state.provCode = code;
+    state.provName = state.provName && state.provCode === code ? state.provName : "";
+    state.level = "county";
+    state.countyGb = gb;
+    state.countyName = name || "";
+    state.selectedGb = gb;
+    var tasks = [ensureProvGeo(), ensureCountyGeo(code), ensureCentroids()];
+    if (!isDirect(code)) tasks.push(ensureCityGeo(code));
+    withLoading(tasks, function () {
+      if (!state.provName) state.provName = provNameOf(code);
+      if (!isDirect(code)) {
+        var cg = cityGbFor(code, gb);
+        state.cityGb = cg;
+        state.cityName = cityNameOf(code, cg);
+      } else {
+        state.cityGb = ""; state.cityName = "";
+      }
+      renderLeft(); renderDetail(); renderMap();
+    });
   }
 
   function backToCountry() {
-    state.provCode = ""; state.provName = ""; state.selectedGb = "";
-    renderAll();
+    state.level = "country";
+    state.provCode = ""; state.provName = "";
+    state.cityGb = ""; state.cityName = "";
+    state.countyGb = ""; state.countyName = "";
+    state.selectedGb = "";
+    withLoading([ensureProvGeo(), ensureCentroids()], function () { renderLeft(); renderDetail(); renderMap(); });
   }
 
-  function selectCounty(gb) {
-    state.selectedGb = gb;
-    renderDetail();
-    renderList();
-    var chart = state.chart;
-    if (chart && state.provCode) {
-      // 高亮选中县：用 ECharts highlight 逐条查
-      try {
-        var idx = -1;
-        var opt = chart.getOption();
-        var data = (opt.series && opt.series[0] && opt.series[0].data) || [];
-        for (var i = 0; i < data.length; i++) {
-          if (data[i] && data[i].gb === gb) { idx = i; break; }
-        }
-        if (idx >= 0) chart.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex: idx });
-      } catch (e) {}
+  function goUp() {
+    if (state.level === "county") {
+      state.countyGb = ""; state.countyName = ""; state.selectedGb = "";
+      if (isDirect(state.provCode)) {
+        state.level = "province";
+        renderLeft(); renderDetail(); renderMap();
+      } else {
+        state.level = "city";
+        renderLeft(); renderDetail(); renderMap();
+      }
+    } else if (state.level === "city") {
+      state.level = "province";
+      state.cityGb = ""; state.cityName = "";
+      state.selectedGb = "";
+      renderLeft(); renderDetail(); renderMap();
+    } else if (state.level === "province") {
+      backToCountry();
     }
+  }
+
+  // 侧栏列表点击某县 -> 直达县级视图；若当前处于同一市的县级视图，仅切换选中
+  function selectCounty(gb) {
+    var t = typeData();
+    if (!t) return;
+    var rec = countyMap(t.counties)[gb];
+    if (!rec) return;
+    if (state.level === "county" && state.countyGb === gb) {
+      state.selectedGb = gb;
+      renderDetail(); renderList(); renderMarkers();
+      return;
+    }
+    // 若已在同省同市（或直辖市/当前省）则保留当前边界直接切换，避免重复拉取
+    if (state.provCode === rec.prov && (state.level === "city" || state.level === "county" || (state.level === "province" && isDirect(state.provCode)))) {
+      var directCur = isDirect(state.provCode);
+      if (directCur || (state.level !== "province" && cityGbFor(rec.prov, rec.gb) === state.cityGb)) {
+        state.level = "county";
+        state.countyGb = gb; state.countyName = rec.name; state.selectedGb = gb;
+        renderDetail(); renderList(); renderMap();
+        return;
+      }
+    }
+    enterCounty(rec.gb, rec.name, rec.prov);
   }
 
   // ---------- 右侧详情 ----------
@@ -429,6 +1141,18 @@
     ]
   };
 
+  function scopeCounties(t) {
+    var list = t.counties || [];
+    if (state.level === "country") return list;
+    if (state.level === "province") return list.filter(function (c) { return c.prov === state.provCode; });
+    if (state.level === "city") {
+      return list.filter(function (c) {
+        return c.prov === state.provCode && cityGbFor(state.provCode, c.gb) === state.cityGb;
+      });
+    }
+    return list.filter(function (c) { return c.gb === state.countyGb; });
+  }
+
   function renderDetail() {
     var el = document.getElementById("dmDetail");
     var t = typeData();
@@ -444,25 +1168,42 @@
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
         '<div class="dm-dt-sub">' + esc(t.title) + " · 行政区代码 " + esc(rec.gb) + "</div>" +
         '<table class="dm-kv">' + rows + "</table>" +
+        '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图中的标记点为该县行政区形心，用于指示本次监测到的灾害落区；指标为县级面状均值（0.1° 网格），不是格网级精确定位。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
         '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。</p>" +
         '<div class="dm-warn">' + esc(state.data.note || "") + "</div>";
       return;
     }
 
-    var top = (t.counties || []).slice(0, 3).map(function (c) {
+    // 未选中具体告警县：显示当前视图范围的告警概况
+    var scoped = scopeCounties(t);
+    var c3 = 0, c2 = 0, c1 = 0;
+    scoped.forEach(function (c) { if (c.lv === 3) c3++; else if (c.lv === 2) c2++; else if (c.lv === 1) c1++; });
+    var scopeName = state.level === "country" ? "全国"
+      : (state.level === "province" ? shortProv(state.provName)
+        : (state.level === "city" ? shortProv(state.cityName) : (state.countyName || "")));
+    var sub = state.level === "country" ? "全国县级告警" : scopeName + " · 告警县按县级汇总";
+    var top = scoped.slice().sort(function (a, b) { return b.lv - a.lv; }).slice(0, 3).map(function (c) {
       return esc(c.name) + "（" + LEVEL_NAME[c.lv] + "）";
     }).join("、");
+    var overview;
+    if (state.level === "county") {
+      overview = "该县当前未达到" + esc(t.title) + "告警阈值（关注 / 预警 / 严重均未命中），地图标记点为县界形心。";
+    } else if (!scoped.length) {
+      overview = "本范围（" + esc(scopeName) + "）当前无" + esc(t.label) + "告警县。";
+    } else {
+      overview = "本范围告警县 " + scoped.length + " 个：严重 " + c3 + " 县 · 预警 " + c2 + " 县 · 关注 " + c1 + " 县。" +
+        (top ? "<br>最严重：" + top : "");
+    }
     el.innerHTML =
-      '<div class="dm-dt-name">' + esc(t.title) + "</div>" +
-      '<div class="dm-dt-sub">全国县级告警 · 数据截至 ' + esc(t.cutoff || "—") + "</div>" +
+      '<div class="dm-dt-name">' + esc(scopeName) + " · " + esc(t.title) + "</div>" +
+      '<div class="dm-dt-sub">' + esc(sub) + " · 数据截至 " + esc(t.cutoff || "—") + "</div>" +
       '<div class="dm-sec-title">告警概况</div>' +
-      '<p class="dm-note">严重 ' + t.counts["3"] + " 县 · 预警 " + t.counts["2"] + " 县 · 关注 " + t.counts["1"] + " 县。" +
-      (top ? "<br>最严重：" + top : "") + "</p>" +
+      '<p class="dm-note">' + overview + "</p>" +
       '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
       '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "。</p>" +
       '<div class="dm-warn">' + esc(state.data.note || "") + "</div>" +
-      '<p class="dm-note">点击地图省份下钻到县，或在左侧列表点选告警县查看指标明细。</p>';
+      '<p class="dm-note">地图逐级下钻：全国（省界）→ 省（市界）→ 市（县界）→ 县（灾害位置）；也可在左侧列表点选告警县查看指标明细。</p>';
   }
 
   function renderLegend() {
@@ -471,8 +1212,7 @@
       "<span><i style=\"background:" + LEVEL_COLOR[3] + "\"></i>严重</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[2] + "\"></i>预警</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[1] + "\"></i>关注</span>" +
-      "<span><i style=\"background:" + LEVEL_COLOR[0] + "\"></i>无告警</span>" +
-      '<span style="color:#7a857e">（与长势三级分级「好/持平/差」口径独立）</span>';
+      "<span><i style=\"background:" + LEVEL_COLOR[0] + "\"></i>无告警</span>";
   }
 
   function renderAll() {
@@ -488,10 +1228,7 @@
     buildTabs();
     buildView();
     var back = document.getElementById("dmBack");
-    if (back) back.addEventListener("click", backToCountry);
-    window.addEventListener("resize", function () {
-      if (state.mode === "disaster") resizeChart();
-    });
+    if (back) back.addEventListener("click", goUp);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
