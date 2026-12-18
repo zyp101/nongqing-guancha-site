@@ -42,6 +42,7 @@
     centroids: null,
     centroidsP: null,
     insetGeo: null,
+    insetP: null,
     lastData: [],
     lastFeatures: [],
     labelRaf: 0,
@@ -390,8 +391,15 @@
     return cachedGeo("county:" + prov, GEO_FILES.county + prov + ".geojson").then(function (g) { state.countyGeo[prov] = g; return g; });
   }
   function ensureInsetGeo() {
+    // 附图包含“十段线”（MultiLineString），不能走只保留面要素的 loadGeo 过滤
     if (state.insetGeo) return Promise.resolve(state.insetGeo);
-    return cachedGeo("inset", GEO_FILES.southSea).then(function (g) { state.insetGeo = g; return g; }).catch(function () { return null; });
+    if (!state.insetP) {
+      state.insetP = fetch(GEO_FILES.southSea).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then(function (g) { state.insetGeo = g; return g; }).catch(function () { state.insetP = null; return null; });
+    }
+    return state.insetP;
   }
   function ensureCentroids() {
     if (state.centroids) return Promise.resolve(state.centroids);
@@ -687,9 +695,9 @@
             return px(pt[0]).toFixed(2) + "," + py(pt[1]).toFixed(2);
           }).join(" L"));
           p.setAttribute("fill", "none");
-          p.setAttribute("stroke", "#4a7c59");
-          p.setAttribute("stroke-width", "0.5");
-          p.setAttribute("stroke-dasharray", "1.6 1.6");
+          p.setAttribute("stroke", "#3f6b50");
+          p.setAttribute("stroke-width", "0.75");
+          p.setAttribute("stroke-dasharray", "1.8 1.2");
           p.setAttribute("stroke-linecap", "round");
           svg.appendChild(p);
         });
