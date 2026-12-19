@@ -555,6 +555,12 @@
   }
   function scaleLabel(m) { return (m && m >= 1000) ? (Math.round(m / 100) / 10) + " km" : "250 m"; }
   function pixUrlOf(asset) { return asset && asset.file ? asset.file + "?v=" + encodeURIComponent((state.data.pixel && state.data.pixel.generated_at) || state.data.built_at || "") : ""; }
+  // 等级 → RGB（与 LEVEL_COLOR 一致），用于一次性上色成小画布
+  var PIX_RGB = { 1: [245, 197, 24], 2: [240, 140, 0], 3: [180, 35, 24] };
+  // 降采样上限：整省 250 m 原图可达 1.3 万×7000（约 9200 万像素），直接解码成 RGBA 会占 360 MB 并逐格重绘导致卡死；
+  // 这里先按最近邻缩到 ≤4096 px 再上色成一张小画布，之后每帧只做一次 drawImage（O(1)）。
+  var PIX_MAX_EDGE = 4096;
+  var PIX_CACHE_MAX = 3;
   function ensurePixel(asset) {
     var url = pixUrlOf(asset);
     if (!url) return Promise.resolve(null);
@@ -562,18 +568,41 @@
     if (state.pixLoading[url]) return state.pixLoading[url];
     state.pixLoading[url] = new Promise(function (resolve) {
       var img = new Image();
+      img.decoding = "async";
       img.onload = function () {
+        var entry = null;
         try {
-          var w = asset.width, h = asset.height;
+          var sw = img.naturalWidth || asset.width, sh = img.naturalHeight || asset.height;
+          var k = Math.min(1, PIX_MAX_EDGE / Math.max(sw, sh));
+          var w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
           var cv = document.createElement("canvas");
           cv.width = w; cv.height = h;
           var c2 = cv.getContext("2d", { willReadFrequently: true });
+          c2.imageSmoothingEnabled = false;   // 最近邻：保留 0/1/2/3/255 原始等级值，不产生插值灰度
           c2.drawImage(img, 0, 0, w, h);
           var d = c2.getImageData(0, 0, w, h).data;
-          var lv = new Uint8Array(w * h);
-          for (var i = 0, j = 0; i < lv.length; i++, j += 4) lv[i] = d[j];
-          state.pixCache[url] = { w: w, h: h, levels: lv };
-          resolve(state.pixCache[url]);
+          var d2 = c2.createImageData(w, h);
+          var o = d2.data;
+          for (var i = 0, j = 0; i < w * h; i++, j += 4) {
+            var lv = d[j];
+            var col = PIX_RGB[lv];
+            if (col) { o[j] = col[0]; o[j + 1] = col[1]; o[j + 2] = col[2]; o[j + 3] = 235; }
+          }
+          c2.putImageData(d2, 0, 0); // 占位，实际输出用独立常规画布（GPU 加速）
+          var outCv = document.createElement("canvas");
+          outCv.width = w; outCv.height = h;
+          outCv.getContext("2d").putImageData(d2, 0, 0);
+          cv.width = 1; cv.height = 1; // 释放离屏解码画布内存
+          entry = { w: w, h: h, canvas: outCv };
+          state.pixCache[url] = entry;
+          // 简单 LRU：只保留最近用到的几张彩色画布，避免大省累积占用内存
+          state.pixLru = (state.pixLru || []).filter(function (u) { return u !== url; });
+          state.pixLru.push(url);
+          while (state.pixLru.length > PIX_CACHE_MAX) {
+            var drop = state.pixLru.shift();
+            if (drop && drop !== url) delete state.pixCache[drop];
+          }
+          resolve(entry);
         } catch (e) { resolve(null); }
         scheduleGrid();
       };
@@ -620,43 +649,19 @@
     if (!pm || !asset) return;
     var url = pixUrlOf(asset);
     var g = state.pixCache[url];
-    if (!g) { ensurePixel(asset); return; }
+    if (!g || !g.canvas) { ensurePixel(asset); return; }
     var bb = asset.bbox || [];
     if (bb.length !== 4) return;
     var pnw = geoToPixel(bb[0], bb[3]);   // 西、北
     var pse = geoToPixel(bb[2], bb[1]);   // 东、南
     if (!pnw || !pse) return;
-    var w = g.w, h = g.h, levels = g.levels;
-    var cw = (pse[0] - pnw[0]) / w, ch = (pse[1] - pnw[1]) / h;
-    if (!(cw > 0) || !(ch > 0)) return;
-    var x0 = pnw[0], y0 = pnw[1];
-    var c0 = Math.max(0, Math.floor((0 - x0) / cw) - 1);
-    var c1 = Math.min(w - 1, Math.ceil((W - x0) / cw) + 1);
-    var r0 = Math.max(0, Math.floor((0 - y0) / ch) - 1);
-    var r1 = Math.min(h - 1, Math.ceil((H - y0) / ch) + 1);
+    var dw = pse[0] - pnw[0], dh = pse[1] - pnw[1];
+    if (!(dw > 0) || !(dh > 0)) return;
     ctx.save();
     if (!traceFeaturesPath(ctx, state.lastFeatures)) { ctx.restore(); return; }
     ctx.clip();
-    var alpha = state.level === "county" ? 0.95 : 0.88;
-    ctx.globalAlpha = alpha;
-    for (var r = r0; r <= r1; r++) {
-      var yy = y0 + r * ch;
-      var runStart = -1, runLv = -1;
-      for (var c = c0; c <= c1 + 1; c++) {
-        var lv = 255;
-        if (c <= c1) {
-          lv = levels[r * w + c];
-          if (lv === 0 || lv > 3) lv = 255;   // 0 级/无数据：不覆盖底图（底图为中性底色）
-        }
-        if (lv !== runLv) {
-          if (runLv >= 1 && runLv <= 3) {
-            ctx.fillStyle = LEVEL_COLOR[runLv];
-            ctx.fillRect(x0 + runStart * cw - 0.3, yy - 0.3, (c - runStart) * cw + 0.6, ch + 0.6);
-          }
-          runLv = lv; runStart = c;
-        }
-      }
-    }
+    ctx.imageSmoothingEnabled = (state.level === "country");
+    ctx.drawImage(g.canvas, pnw[0], pnw[1], dw, dh);
     ctx.restore();
   }
   function renderLayerBar() {
