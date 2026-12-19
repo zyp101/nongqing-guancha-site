@@ -195,6 +195,19 @@
   function confColor(c) { return CONF_COLORS[c] || "#e6ebe6"; }
 
   function provCode(gb) { return gb.slice(3, 5); }
+  // 行政区划代码展示口径：省 2 位、地级市 4 位、县 6 位（内部 gb 仍为 156+6 位国标码，仅展示时归一化）
+  function adminCodeInfo(gb, level) {
+    var s = String(gb || "").replace(/^156/, "");
+    if (s.length !== 6) return { label: "行政区代码", code: s };
+    if (level === "province" || s.slice(2) === "0000") return { label: "省级代码", code: s.slice(0, 2) };
+    if (level === "county" || /^(4190|4290|4690|6590)\d{2}$/.test(s) || s === "460400") return { label: "县级代码", code: s };
+    if (s.slice(4) === "00") return { label: "市级代码", code: s.slice(0, 4) };
+    return { label: "县级代码", code: s };
+  }
+  function adminCodeLine(gb, level) {
+    var ci = adminCodeInfo(gb, level);
+    return ci.label + "：" + ci.code;
+  }
   // 无独立市级层级的省级单位：点击后直接加载县级边界
   var DIRECT_COUNTY_PROV = { "11": 1, "12": 1, "31": 1, "50": 1, "71": 1, "81": 1, "82": 1 };
 
@@ -1608,7 +1621,7 @@ function renderLegend(data) {
                 : "无该作物稳定种植分布");
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
               "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +
-              '<br/><span style="opacity:.75">行政区代码：' + d.gb + "</span>";
+              '<br/><span style="opacity:.75">' + adminCodeLine(d.gb, d.level) + "</span>";
           }
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
           var extra = d.level === "county"
@@ -1622,7 +1635,7 @@ function renderLegend(data) {
             "<br/>长势等级：<span style='color:" + g.color + "'>" + g.key + "</span>" +
             "<br/>均值 P：<b>" + fmtDiff(d.value) + "</b> " + extra +
             "<br/>口径：" + caliber +
-            "<br/>行政区代码：" + d.gb;
+            "<br/>" + adminCodeLine(d.gb, d.level);
         }
       },
       series: [mapSeries]

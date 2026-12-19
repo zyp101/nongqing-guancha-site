@@ -184,6 +184,11 @@
     return Number(v).toFixed(digits == null ? 1 : digits);
   }
   function isDirect(code) { return !!DIRECT_COUNTY_PROV[code]; }
+  // 县级详情展示 6 位县代码（内部 gb 为 156+6 位国标码，不直接展示 9 位）
+  function countyCode(gb) {
+    var s = String(gb || "").replace(/^156/, "");
+    return s.length === 6 ? s : String(gb || "");
+  }
   function gbOf(f) { return (f && f.properties && f.properties.gb) || ""; }
   function isPoly(f) {
     var t = (f.geometry || {}).type;
@@ -1622,7 +1627,7 @@
       }).join("");
       el.innerHTML =
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
-        '<div class="dm-dt-sub">' + esc(t.title) + " · 行政区代码 " + esc(rec.gb) + "</div>" +
+        '<div class="dm-dt-sub">' + esc(t.title) + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
         '<div class="dm-sec-title">县级均值指标</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
         gridSection(rec.gb) +
