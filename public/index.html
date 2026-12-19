@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>农情观察 · 分作物像元级长势监测</title>
   <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 今年上一旬（10天）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 2σ 去极值，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权），右侧同步展示农业气象分析。" />
-  <link rel="stylesheet" href="styles.css?v=2026121859e9e78d" />
+  <link rel="stylesheet" href="styles.css?v=20261218bf09083c" />
   <link rel="preload" as="fetch" href="geo/china_province.geojson" crossorigin="anonymous" />
   <link rel="preload" as="script" href="vendor/echarts.min.js" />
 </head>
@@ -153,7 +153,7 @@
   </main>
 
   <footer class="data-source-note" style="max-width:1600px;margin:8px auto 12px;padding:7px 18px 0;font-size:11px;line-height:1.5;color:#7a857e;border-top:1px solid #e5e7eb;">
-    <b>数据来源与口径</b>：分作物像元长势指数 P —— Sentinel-2 L2A（Planetary Computer，250 m 像元，所选旬 10 天最大值合成；默认当前日期上一旬，可追溯历史旬）；作物稳定种植区先验 —— CN_Wheat10（冬/春小麦）+ NESDC 10 m 水稻（单季稻→中稻和一季晚稻、双季稻→双季晚稻）+ 清华 CCOM（玉米/大豆/油菜/甘蔗/棉花；新疆棉花叠加 XJ_COTTON10，甘蔗多源一致性），250 m 占比≥1%；行政区界 —— 天地图；气象 —— Open-Meteo。口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，仅作物生长期内计算（按县级物候表，缺月回退农事历；越冬期属于生长周期、正常参与计算；仅休耕/非生长期等全周期外阶段不计算且不计入统计；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），稳定区内均值±2σ 去极值；县=县界内有值像元均值；市/省=下辖有值县算术平均（不加权）；三级分级 P>+0.1 好、P<-0.1 差、其余持平；无有效S2像元（云/雪遮挡或缺景）区域明确标注、不纳入统计；缺年度作物图，新增/减少掩膜不可计算；近实时 250 m 与 10 m 窗口独立、不混用。物候表标注「同市参考」等为参考口径。
+    <b>数据来源与口径</b>：分作物像元长势指数 P —— Sentinel-2 L2A（Planetary Computer，250 m 像元，所选旬 10 天最大值合成；默认当前日期上一旬，可追溯历史旬）；作物稳定种植区先验 —— CN_Wheat10（冬小麦为 2024 年 10 m 原始 WW_H 图按 250 m 块内小麦像元占比重聚合；春小麦沿用原有季节先验）+ NESDC 10 m 水稻（单季稻→中稻和一季晚稻、双季稻→双季晚稻）+ 清华 CCOM（玉米/大豆/油菜/甘蔗/棉花；新疆棉花叠加 XJ_COTTON10，甘蔗多源一致性），250 m 占比≥1%；行政区界 —— 天地图；气象 —— Open-Meteo。口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，仅作物生长期内计算（按县级物候表，缺月回退农事历；越冬期属于生长周期、正常参与计算；仅休耕/非生长期等全周期外阶段不计算且不计入统计；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），稳定区内均值±2σ 去极值；县=县界内有值像元均值；市/省=下辖有值县算术平均（不加权）；三级分级 P>+0.1 好、P<-0.1 差、其余持平；无有效S2像元（云/雪遮挡或缺景）区域明确标注、不纳入统计；缺年度作物图，新增/减少掩膜不可计算；近实时 250 m 与 10 m 窗口独立、不混用。物候表标注「同市参考」等为参考口径。
   </footer>
 
   <script>
@@ -166,9 +166,9 @@
   }catch(e){}})();
   </script>
   <script src="vendor/echarts.min.js"></script>
-  <script src="data.js?v=2026121859e9e78d"></script>
-  <script src="map.js?v=2026121859e9e78d"></script>
-  <script src="report.js?v=2026121859e9e78d"></script>
+  <script src="data.js?v=20261218bf09083c"></script>
+  <script src="map.js?v=20261218bf09083c"></script>
+  <script src="report.js?v=20261218bf09083c"></script>
 </body>
 </html>
 

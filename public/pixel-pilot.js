@@ -42,7 +42,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function fmtDiff(v) { return v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "") + (Number(v) * 100).toFixed(1) + "%"; }
   function fmtInt(n) { return n == null || isNaN(n) ? "—" : Number(n).toLocaleString("zh-CN"); }
-  function fmtArea(px) { return px == null || isNaN(px) ? "—" : (px * 0.009375).toLocaleString("zh-CN", { maximumFractionDigits: 2 }); }
+  function fmtArea(v) { return v == null || isNaN(v) ? "—" : Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 2, minimumFractionDigits: 2 }); }
   function fmtPct(n) { return n == null || isNaN(n) ? "—" : (n * 100).toFixed(2) + "%"; }
   function gradeOf(v) { return v == null || isNaN(v) ? null : (v > 0.1 ? "好" : (v < -0.1 ? "差" : "持平")); }
   function gradeCls(g) { return g === "好" ? "good" : g === "差" ? "bad" : g === "持平" ? "mid" : "none"; }
@@ -148,12 +148,27 @@
     return "当前区域无该作物稳定种植分布";
   }
 
-  function sourceText() {
-    return "数据来源：本平台 250 m 分作物长势指数 P 栅格（Sentinel-2 L2A，所选旬 10 天 NDVI 最大值合成；默认当前日期上一旬，对比上年同旬），叠加作物稳定种植区先验（CN_Wheat10、NESDC 10 m 水稻、清华 CCOM、XJ_COTTON10 新疆棉花、甘蔗多源一致性，250 m 占比≥1%）。" +
-      "口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，仅作物生长周期内阶段参与计算（按县级物候表，缺月回退农事历；越冬期属于生长周期、正常参与计算；仅休耕/非生长期等全周期外阶段不计算且不计入均值；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），逐县稳定区内均值±2σ 去极值；县=县界内有值像元 P 均值；市/省/全国=下辖有值单元算术平均（不加权）；三级：P>+0.1 好、P<-0.1 差、其余持平；约合面积按 250 m 像元估算；无有效S2像元（云/雪遮挡或缺景）的县明确标注且不纳入统计。";
+  function regionArea(ctx) {
+    if (ctx.level === "country") {
+      var crop = ctx.adminIndex && ctx.adminIndex.crops && ctx.adminIndex.crops[ctx.crop];
+      var provs = (crop && crop.provinces) || {};
+      var sum = 0, any = false;
+      Object.keys(provs).forEach(function (gb) {
+        var a = provs[gb] && provs[gb].area_wanmu;
+        if (a != null && !isNaN(a)) { sum += Number(a); any = true; }
+      });
+      return any ? sum : null;
+    }
+    var rec = ctx.record;
+    return rec && rec.area_wanmu != null && !isNaN(rec.area_wanmu) ? Number(rec.area_wanmu) : null;
   }
 
-  function classesTable(counts, total, ctx) {
+  function sourceText() {
+    return "数据来源：本平台 250 m 分作物长势指数 P 栅格（Sentinel-2 L2A，所选旬 10 天 NDVI 最大值合成；默认当前日期上一旬，对比上年同旬），叠加作物稳定种植区先验（CN_Wheat10 10 m 冬小麦按 250 m 块内像元占比重聚合、NESDC 10 m 水稻、清华 CCOM、XJ_COTTON10 新疆棉花、甘蔗多源一致性，250 m 占比≥1%）。" +
+      "口径：P = 所选旬 NDVI 最大值 / 上年同旬 NDVI 最大值 − 1，仅作物生长周期内阶段参与计算（按县级物候表，缺月回退农事历；越冬期属于生长周期、正常参与计算；仅休耕/非生长期等全周期外阶段不计算且不计入均值；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），逐县稳定区内均值±2σ 去极值；县=县界内有值像元 P 均值；市/省/全国=下辖有值单元算术平均（不加权）；三级：P>+0.1 好、P<-0.1 差、其余持平；监测覆盖面积为估算值：Σ(有效像元 × 作物先验占比 × 纬度校正像元面积)，不是统计播种面积；无有效S2像元（云/雪遮挡或缺景）的县明确标注且不纳入统计。";
+  }
+
+  function classesTable(counts, total, ctx, areaTotal) {
     if (!counts || !total) {
       return "<div class='px-empty'>" + emptyMessage(ctx) + "</div>";
     }
@@ -164,11 +179,11 @@
         "<td><span class='px-badge " + gradeCls(clsOf3(i)) + "'>" + clsOf3(i) + "</span></td>" +
         "<td>" + fmtInt(n) + "</td>" +
         "<td>" + fmtPct(total ? n / total : null) + "</td>" +
-        "<td>" + fmtArea(n) + "</td></tr>";
+        "<td>" + fmtArea(areaTotal == null ? null : areaTotal * n / total) + "</td></tr>";
     }
     rows += "<tr style='background:#f7faf8;font-weight:600'><td>合计</td><td>—</td><td>" + fmtInt(total) +
-      "</td><td>100.00%</td><td>" + fmtArea(total) + "</td></tr>";
-    return "<div class='px-scroll'><table class='px-table'><thead><tr><th>长势指数 P 分级</th><th>等级</th><th>像元数</th><th>占比</th><th>约合面积（万亩）</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+      "</td><td>100.00%</td><td>" + fmtArea(areaTotal) + "</td></tr>";
+    return "<div class='px-scroll'><table class='px-table'><thead><tr><th>长势指数 P 分级</th><th>等级</th><th>像元数</th><th>占比</th><th>监测覆盖面积（估算，万亩）</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
   function unitsTable(ctx) {
@@ -254,10 +269,11 @@
       (idx.window_prev || idx.prev_year ? " 对比 " + fmtWin(idx.window_prev, idx.prev_year) : "") +
       " · 250 m 像元 · 当前范围：" + ctx.regionName + " · " + ctx.cropName;
 
+    var areaTotal = regionArea(ctx);
     var off = isOffSeason(ctx);
     var kpis = "<div class='px-kpis'>" +
       "<div class='px-kpi'><span>有效像元</span><b>" + fmtInt(total) + "</b></div>" +
-      "<div class='px-kpi'><span>约合面积（万亩）</span><b>" + fmtArea(total) + "</b></div>" +
+      "<div class='px-kpi'><span>监测覆盖面积（估算，万亩）</span><b>" + fmtArea(areaTotal) + "</b></div>" +
       "<div class='px-kpi'><span>均值 P / 等级</span><b class='" + gradeCls(grade) + "'>" + (mean ? fmtDiff(mean.value) : (off ? "非生长期" : "—")) +
         (grade ? " · " + esc(grade) : "") + "</b></div>" +
       "<div class='px-kpi'><span>好·持平·差（像元占比）</span><b>" +
@@ -268,7 +284,7 @@
       "' data-tab='classes'>分级统计（三级）</button><button type='button' class='px-tab " + (activeTab === "units" ? "on" : "") +
       "' data-tab='units'>行政单元明细</button></div>";
 
-    var body = activeTab === "units" ? unitsTable(ctx) : classesTable(counts, total, ctx);
+    var body = activeTab === "units" ? unitsTable(ctx) : classesTable(counts, total, ctx, areaTotal);
 
     panel.innerHTML =
       "<div class='px-head'><div><h3>" + esc(ctx.regionName) + " · " + esc(ctx.cropName) + " · 详细计算</h3>" +

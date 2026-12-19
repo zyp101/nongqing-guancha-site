@@ -1542,6 +1542,8 @@ function renderLegend(data) {
         level: rec ? rec.level : null,
         valid_px: rec ? rec.valid_px : null,
         prior_px: rec ? rec.prior_px : null,
+        area_wanmu: rec ? rec.area_wanmu : null,
+        prior_area_wanmu: rec ? rec.prior_area_wanmu : null,
         no_data: rec ? !!rec.no_data : false,
         reason: reason,
         n_counties: rec ? rec.n_counties : null,
@@ -2469,7 +2471,8 @@ function renderLegend(data) {
         viewData: lastData.map(function (d) {
           return {
             gb: d.gb, name: d.name, value: d.value, grade: d.grade, level: d.level,
-            valid_px: d.valid_px, prior_px: d.prior_px, no_data: d.no_data,
+            valid_px: d.valid_px, prior_px: d.prior_px, area_wanmu: d.area_wanmu,
+            prior_area_wanmu: d.prior_area_wanmu, no_data: d.no_data,
             reason: d.reason, n_counties: d.n_counties, n_valid: d.n_valid
           };
         })
