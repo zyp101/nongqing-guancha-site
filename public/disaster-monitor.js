@@ -603,10 +603,10 @@
             if (drop && drop !== url) delete state.pixCache[drop];
           }
           resolve(entry);
-        } catch (e) { resolve(null); }
+        } catch (e) { delete state.pixLoading[url]; resolve(null); }
         scheduleGrid();
       };
-      img.onerror = function () { resolve(null); };
+      img.onerror = function () { delete state.pixLoading[url]; resolve(null); };
       img.src = url;
     });
     return state.pixLoading[url];
@@ -719,23 +719,28 @@
           for (var i = 0, j = 0; i < lv.length; i++, j += 4) lv[i] = d[j];
           state.gridCache[typeKey] = { w: gm.width, h: gm.height, levels: lv };
           resolve(state.gridCache[typeKey]);
-        } catch (e) { resolve(null); }
+        } catch (e) { delete state.gridLoading[typeKey]; resolve(null); }
         if (state.level === "county") renderMarkers();
         scheduleGrid();
       };
-      img.onerror = function () { resolve(null); };
+      img.onerror = function () { delete state.gridLoading[typeKey]; resolve(null); };
       img.src = url;
     });
     return state.gridLoading[typeKey];
   }
   function scheduleGrid() {
     if (state.gridRaf) return;
-    state.gridRaf = requestAnimationFrame(function () {
-      state.gridRaf = requestAnimationFrame(function () {
-        state.gridRaf = 0;
-        renderGrid();
-      });
-    });
+    // 单帧 rAF + 140ms 超时兜底：后台标签页/省电模式 rAF 被暂停时也能及时重绘，且减少一帧延迟
+    var done = false;
+    var run = function () {
+      if (done) return;
+      done = true;
+      state.gridRaf = 0;
+      renderGrid();
+    };
+    state.gridRaf = requestAnimationFrame(run) || 1;
+    clearTimeout(state.gridTimer);
+    state.gridTimer = setTimeout(run, 140);
   }
   function traceCountyPath(ctx, f) {
     var g = f && f.geometry;
@@ -1149,14 +1154,17 @@
   }
   function scheduleLabels() {
     if (state.mode !== "disaster" || !state.lastData.length) { clearLabels(); return; }
-    if (state.labelRaf) cancelAnimationFrame(state.labelRaf);
-    state.labelRaf = requestAnimationFrame(function () {
-      state.labelRaf = requestAnimationFrame(function () {
-        state.labelRaf = 0;
-        renderLabels();
-        renderMarkers();
-      });
-    });
+    // 拖动/缩放期间防抖，停下 70ms 后只排一次标注（避免每帧做避让计算拖慢漫游）；用 setTimeout 不依赖 rAF
+    clearTimeout(state.labelTimer);
+    var token = {};
+    state.labelToken = token;
+    state.labelTimer = setTimeout(function () {
+      if (state.labelToken !== token) return;
+      state.labelToken = null;
+      state.labelRaf = 0;
+      renderLabels();
+      renderMarkers();
+    }, 70);
   }
   function labelTextFor(name) {
     if (state.level === "country") return shortProv(name);
