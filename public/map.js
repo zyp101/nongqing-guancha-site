@@ -1,12 +1,12 @@
 /* 分作物像元级长势空间分布（主展示口径）· 全国→省→市→县逐级下钻
    底图：天地图 省/市/县 行政边界（GeoJSON，位于 geo/）
-   长势：pixel_growth/crops/<作物>/<省>.png（250 m 像元长势指数 P，作物稳定种植区先验，2σ 去极值）
+   长势：pixel_growth/crops/<作物>/<省>.png（250 m 像元长势指数 P，作物稳定种植区先验，逐县均值±2σ 缩尾）
          + pixel_growth/admin_index.json（省级索引）
          + pixel_growth/admin/<省>.json（市级、县级统计）
-   统计口径：P = 今年上一旬（10天）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；
+   统计口径：P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；
              县 = 县界内有值像元 P 算术平均（像元均值）；
              市 / 省 = 下辖有值县级单元算术平均，不按像元数或面积加权。
-   等级：三级分级，P > +0.1 好、P < -0.1 差、其余持平。
+   等级：三级分级，P > +0.1 好、P < -0.1 差、其余持平；好/差仅表示长势相对变化，不直接等同增产/减产。
    层级关联依据 gb 行政区代码：gb = "156" + 6 位行政区划代码
    点击区域：下钻并在右侧联动该区域的分作物长势与气象分析（派发 regionselect / cropchange 事件） */
 (function () {
@@ -573,7 +573,7 @@ function renderLegend(data) {
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
       '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2像元 ' + noS2 + "</span>" +
       "</div>";
-    html += '<div class="lg-note">P = 所选旬（10 天）NDVI 最大值 / 上年同旬 − 1；250 m 像元 · 稳定种植区先验 · 逐县 2σ 去极值 · 三级：好/持平/差 · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
+    html += '<div class="lg-note">P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -1633,7 +1633,7 @@ function renderLegend(data) {
             ? "（县界内有值像元 " + d.valid_px + " 个）"
             : "（下辖 " + d.n_valid + " 个有值县级单元，算术平均）";
           var caliber = d.level === "county"
-            ? "县界内稳定种植区像元 P 算术平均（2σ 去极值）"
+            ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
             : "下辖有值县级单元算术平均，不按像元数/面积加权";
           return "<b>" + p.name + "</b>（" + regionLevelName(d.level) + "）" +
             "<br/>作物：" + escapeHtml(curCropName) +
@@ -2053,12 +2053,16 @@ function renderLegend(data) {
         var yr = ADMIN_INDEX.year || (PIXEL_META && PIXEL_META.year) || "";
         var py = ADMIN_INDEX.prev_year || (PIXEL_META && PIXEL_META.prev_year) || "";
         var wc = fmtWindow(ADMIN_INDEX.window_primary || ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "");
-        if (ADMIN_INDEX.window_primary && Number(ADMIN_INDEX.window_pad_days || 0) > 0) {
-          wc += "（±" + Number(ADMIN_INDEX.window_pad_days) + "天邻窗补测）";
-        }
         var wp = fmtWindow(ADMIN_INDEX.window_prev || "");
+        var mixedWin = false;
+        if (PIXEL_META) {
+          if ((Number(PIXEL_META.window_pad_days) || 0) > 0) mixedWin = true;
+          var pm = PIXEL_META.provinces || {};
+          for (var pk in pm) { if (pm[pk] && (Number(pm[pk].window_pad_days) || 0) > 0) { mixedWin = true; break; } }
+        }
         periodEl.textContent = (hasActiveCropInView() ? curCropName + " · " : "当前区域暂无生长期作物 · ") + yr + " " + wc +
-          (wp ? (" vs " + py + " " + wp) : (py ? (" vs " + py + " 同期") : ""));
+          (wp ? (" vs " + py + " " + wp) : (py ? (" vs " + py + " 同期") : "")) +
+          (mixedWin ? " · 严格时段重算进行中（当前暂为旧版邻窗结果）" : "");
       }
     }
 
@@ -2112,16 +2116,26 @@ function renderLegend(data) {
 
   populateCropSelect();
 
-  // ---------- 旬期追溯（默认当前日期上一旬；历史期从 R2 按期加载） ----------
+  // ---------- 期次追溯（严格时段：上/中/下旬 + 上半月/下半月；默认上一旬） ----------
   function pad2(n) { return n < 10 ? "0" + n : String(n); }
   function parsePeriod(key) {
-    var m = /^(\d{4})-(\d{2})-([123])$/.exec(String(key || ""));
-    return m ? { y: Number(m[1]), m: Number(m[2]), x: Number(m[3]) } : null;
+    var m = /^(\d{4})-(\d{2})-(1|2|3|H1|H2)$/.exec(String(key || ""));
+    return m ? { y: Number(m[1]), m: Number(m[2]), x: m[3] } : null;
   }
   function periodKeyOf(y, m, x) { return String(y) + "-" + pad2(m) + "-" + x; }
   function periodLabel(key) {
     var p = parsePeriod(key);
-    return p ? (p.y + "年" + p.m + "月" + ({ 1: "上旬", 2: "中旬", 3: "下旬" }[p.x])) : (key || "");
+    if (!p) return key || "";
+    var names = { "1": "上旬", "2": "中旬", "3": "下旬", "H1": "上半月", "H2": "下半月" };
+    return p.y + "年" + p.m + "月" + (names[p.x] || "");
+  }
+  function periodStartTime(key) {
+    var p = parsePeriod(key);
+    if (!p) return 0;
+    if (p.x === "1" || p.x === "H1") return new Date(p.y, p.m - 1, 1).getTime();
+    if (p.x === "2") return new Date(p.y, p.m - 1, 11).getTime();
+    if (p.x === "H2") return new Date(p.y, p.m - 1, 16).getTime();
+    return new Date(p.y, p.m - 1, 21).getTime();
   }
   function latestPeriodKey() {
     var d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
@@ -2132,8 +2146,10 @@ function renderLegend(data) {
   function periodEndTime(key) {
     var p = parsePeriod(key);
     if (!p) return 0;
-    if (p.x === 1) return new Date(p.y, p.m - 1, 11).getTime();
-    if (p.x === 2) return new Date(p.y, p.m - 1, 21).getTime();
+    if (p.x === "1") return new Date(p.y, p.m - 1, 11).getTime();
+    if (p.x === "2") return new Date(p.y, p.m - 1, 21).getTime();
+    if (p.x === "H1") return new Date(p.y, p.m - 1, 16).getTime();
+    if (p.x === "H2") return new Date(p.y, p.m, 1).getTime();
     return new Date(p.y, p.m, 1).getTime();
   }
   function isPeriodFinished(key) {
@@ -2161,15 +2177,36 @@ function renderLegend(data) {
     if (!monthEl || !monthEl.value || !xunEl) return "";
     return monthEl.value + "-" + xunEl.value;
   }
-  function resolvePeriodBase(key) {
-    if (PERIOD_MANIFEST) {
-      var m = PERIOD_MANIFEST;
-      if (key === m.latest && m.latest_base) return m.latest_base;
-      var e = m.periods && m.periods[key];
-      if (e && e.base) return e.base;
+  function resolvePeriodBases(key) {
+    var out = [];
+    function add(u) {
+      if (u && typeof u === "string" && out.indexOf(u) < 0) out.push(u);
     }
-    if (key === CURRENT_PERIOD) return NQData.pixelSource();
-    return null;
+    var m = PERIOD_MANIFEST || {};
+    var e = m.periods && m.periods[key];
+    if (key === m.latest) {
+      // 最新期：同源站点优先 → 同源相对路径 → GitHub raw 兜底
+      add(m.latest_base);
+      add(m.latest_fallback);
+      add("data/pixel-growth/");
+      if (m.raw_base && m.latest) add(m.raw_base + m.latest + "/");
+      if (e) { add(e.fallback_base); }
+    } else if (e) {
+      // 历史期：CNB/R2 镜像同源目录优先 → GitHub raw 兜底
+      add(e.base);
+      add(e.fallback_base);
+      if (m.history_base) add(m.history_base + key + "/");
+      if (m.history_fallback_base) add(m.history_fallback_base + key + "/");
+      if (m.raw_base) add(m.raw_base + key + "/");
+    }
+    if (!out.length && key === CURRENT_PERIOD) add(NQData.pixelSource());
+    if (!out.length && m.raw_base && m.latest) add(m.raw_base + m.latest + "/");
+    if (!out.length) add("data/pixel-growth/");
+    return out;
+  }
+  function resolvePeriodBase(key) {
+    var arr = resolvePeriodBases(key);
+    return arr.length ? arr[0] : null;
   }
   function resetPixelCaches() {
     PIXEL_META = null;
@@ -2182,22 +2219,40 @@ function renderLegend(data) {
   }
   function applyPeriod(key, base, verKey, forceReload) {
     if (PERIOD_BUSY) return Promise.resolve(false);
+    var bases = Array.isArray(base) ? base.slice() : [base];
+    bases = bases.filter(function (u, i, a) { return u && a.indexOf(u) === i; });
+    if (!bases.length) bases = resolvePeriodBases(key);
     return new Promise(function (resolve) {
       var prevPeriod = CURRENT_PERIOD;
       var prevBase = NQData.pixelSource();
+      var bi = 0;
+      var lastErr = null;
       PERIOD_BUSY = true;
-      setPeriodStatus("加载 " + periodLabel(key) + "…", false);
-      NQData.setPixelSource(base, verKey || key, !!forceReload);
-      resetPixelCaches();
-      loadFoundation().then(function () {
-        CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || key;
-        var lvl = state.level, prov = state.prov;
-        if (lvl !== "country" && prov) {
-          return ensureMaoqing(prov).then(function () { render(); });
-        }
-        render();
-        return null;
-      }).then(function () {
+      function tryNext() {
+        if (bi >= bases.length) return Promise.reject(lastErr || new Error("无可用数据源"));
+        var cand = bases[bi++];
+        if (bi > 1) setPeriodStatus("当前源不可用，尝试备用源（" + (bi - 1) + "/" + bases.length + "）…", false);
+        else setPeriodStatus("加载 " + periodLabel(key) + "…", false);
+        NQData.setPixelSource(cand, verKey || key, !!forceReload);
+        resetPixelCaches();
+        return loadFoundation().then(function () {
+          if (PIXEL_META && PIXEL_META.period && key && PIXEL_META.period !== key) {
+            throw new Error("期次不匹配：" + PIXEL_META.period + " != " + key);
+          }
+          CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || key;
+          var lvl = state.level, prov = state.prov;
+          if (lvl !== "country" && prov) {
+            return ensureMaoqing(prov).then(function () { render(); });
+          }
+          render();
+          return null;
+        }).catch(function (e) {
+          lastErr = e;
+          console.warn("期次数据源失败，切换候选：", key, cand, e);
+          return tryNext();
+        });
+      }
+      tryNext().then(function () {
         PERIOD_BUSY = false;
         setPeriodControls(CURRENT_PERIOD);
         setPeriodStatus("", false);
@@ -2208,19 +2263,29 @@ function renderLegend(data) {
         console.warn("期次加载失败：", key, e);
         setPeriodStatus("加载失败，已恢复上期结果", true);
         if (prevPeriod) {
-          NQData.setPixelSource(prevBase, prevPeriod);
-          resetPixelCaches();
-          loadFoundation().then(function () {
-            CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || prevPeriod;
-            setPeriodControls(CURRENT_PERIOD);
-            var lvl = state.level, prov = state.prov;
-            if (lvl !== "country" && prov) {
-              return ensureMaoqing(prov).then(function () { render(); emitPeriodChange(); resolve(false); });
-            }
-            render();
-            emitPeriodChange();
-            resolve(false);
-          }).catch(function () { setPeriodControls(prevPeriod); resolve(false); });
+          var restoreBases = [];
+          if (prevBase) restoreBases.push(prevBase);
+          var localLatest = "data/pixel-growth/";
+          if (restoreBases.indexOf(localLatest) < 0) restoreBases.push(localLatest);
+          var ri = 0;
+          function tryRestore() {
+            if (ri >= restoreBases.length) { setPeriodControls(prevPeriod); resolve(false); return; }
+            var rb = restoreBases[ri++];
+            NQData.setPixelSource(rb, prevPeriod);
+            resetPixelCaches();
+            loadFoundation().then(function () {
+              CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || prevPeriod;
+              setPeriodControls(CURRENT_PERIOD);
+              var lvl = state.level, prov = state.prov;
+              if (lvl !== "country" && prov) {
+                return ensureMaoqing(prov).then(function () { render(); emitPeriodChange(); resolve(false); });
+              }
+              render();
+              emitPeriodChange();
+              resolve(false);
+            }).catch(function () { tryRestore(); });
+          }
+          tryRestore();
         } else {
           setPeriodControls(prevPeriod || latestPeriodKey());
           resolve(false);
@@ -2250,8 +2315,7 @@ function renderLegend(data) {
         }
         stopPeriodPoll();
         PERIOD_PENDING = null;
-        var base = (key === m.latest && m.latest_base) ? m.latest_base : e.base;
-        applyPeriod(key, base, e.generated_at);
+        applyPeriod(key, resolvePeriodBases(key), e.generated_at);
       });
     }, 20000);
   }
@@ -2284,13 +2348,13 @@ function renderLegend(data) {
   }
   function goPeriod(key) {
     if (!parsePeriod(key)) return;
-    if (key < "2016-01-1") {
-      setPeriodStatus("仅支持 2016 年 1 月上旬及之后的已结束旬", true);
+    if (periodStartTime(key) < new Date(2016, 0, 1).getTime()) {
+      setPeriodStatus("仅支持 2016 年 1 月及之后、已结束的旬/半月时段", true);
       setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
     if (!isPeriodFinished(key)) {
-      setPeriodStatus("该旬尚未结束", true);
+      setPeriodStatus("该时段尚未结束", true);
       setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
@@ -2303,13 +2367,19 @@ function renderLegend(data) {
       setPeriodStatus("", false);
       return;
     }
-    var base = resolvePeriodBase(key);
-    if (!base) {
+    var bases = resolvePeriodBases(key);
+    var entry = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
+    if (!bases.length) {
       if (!requestBackfill(key)) setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
-    var entry = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
-    applyPeriod(key, base, entry && entry.generated_at);
+    // 若清单里没有该期（且最新期也不是它），先判断是否需要补算
+    var known = entry || (PERIOD_MANIFEST && key === PERIOD_MANIFEST.latest);
+    if (!known) {
+      if (!requestBackfill(key)) setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
+      return;
+    }
+    applyPeriod(key, bases, entry && entry.generated_at);
   }
   function bindPeriodControls() {
     var monthEl = document.getElementById("periodMonth");
@@ -2335,17 +2405,7 @@ function renderLegend(data) {
       if (m) PERIOD_MANIFEST = m;
       var latest = (m && m.latest) || latestPeriodKey();
       var e = m && m.periods && m.periods[latest];
-      var base = (m && latest === m.latest && m.latest_base) || (e && e.base);
-      if (!base) {
-        resetPixelCaches();
-        return loadFoundation().then(function () {
-          CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || latest;
-          setPeriodControls(CURRENT_PERIOD);
-          setPeriodStatus("", false);
-          emitPeriodChange();
-        });
-      }
-      return applyPeriod(latest, base, (e && e.generated_at) || latest, true);
+      return applyPeriod(latest, resolvePeriodBases(latest), (e && e.generated_at) || latest, true);
     }).catch(function (e) {
       console.warn("刷新最新旬失败：", e);
       setPeriodStatus("刷新失败，请稍后重试", true);
@@ -2369,27 +2429,48 @@ function renderLegend(data) {
     });
   }
 
-  // 先读期次清单：最新期与历史期统一从清单给出的 base（GitHub raw / R2 / 本地）加载
+  // 先读期次清单：最新期先走同源站点，失败再回退 GitHub raw / 本地最新期
   function bootLatest() {
-    return loadFoundation().then(function () {
-      CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || latestPeriodKey();
-      setPeriodControls(CURRENT_PERIOD);
-      setPeriodStatus("", false);
-      emitPeriodChange();
-    }).catch(function (e) {
-      console.warn("分作物像元级长势数据加载失败：", e);
-      metaReady = true;
-      CURRENT_PERIOD = latestPeriodKey();
-      setPeriodControls(CURRENT_PERIOD);
-      renderMeta();
-      render();
-    });
+    var m = PERIOD_MANIFEST || {};
+    var key = (m && m.latest) || latestPeriodKey();
+    var bases = resolvePeriodBases(key);
+    var ver = (m && m.periods && m.periods[key] && m.periods[key].generated_at) || (m && m.updated_at) || key;
+    var bi = 0;
+    function attempt() {
+      if (bi >= bases.length) {
+        console.warn("分作物像元级长势数据所有候选源均加载失败");
+        metaReady = true;
+        CURRENT_PERIOD = key;
+        setPeriodControls(CURRENT_PERIOD);
+        setPeriodStatus("数据源加载失败，请稍后刷新", true);
+        renderMeta();
+        render();
+        return Promise.resolve();
+      }
+      var base = bases[bi++];
+      if (bi > 1) setPeriodStatus("最新期同源失败，尝试备用源（" + (bi - 1) + "/" + bases.length + "）…", false);
+      NQData.setPixelSource(base, ver, false);
+      resetPixelCaches();
+      return loadFoundation().then(function () {
+        if (PIXEL_META && PIXEL_META.period && key && PIXEL_META.period !== key) {
+          throw new Error("期次不匹配：" + PIXEL_META.period + " != " + key);
+        }
+        CURRENT_PERIOD = (PIXEL_META && PIXEL_META.period) || key;
+        setPeriodControls(CURRENT_PERIOD);
+        setPeriodStatus("", false);
+        emitPeriodChange();
+      }).catch(function (e) {
+        console.warn("最新期数据源加载失败，切换候选：", base, e);
+        return attempt();
+      });
+    }
+    return attempt();
   }
   NQData.pixelHistory().then(function (m) {
     PERIOD_MANIFEST = m || null;
     if (m) {
-      var lb = m.latest_base || (m.periods && m.periods[m.latest] && m.periods[m.latest].base);
       var lp = m.periods && m.periods[m.latest];
+      var lb = resolvePeriodBases(m.latest)[0];
       if (lb) NQData.setPixelSource(lb, m.updated_at || (lp && lp.generated_at) || m.latest || "");
       if (PERIOD_PENDING && m.periods) {
         var e = m.periods[PERIOD_PENDING];
@@ -2480,4 +2561,5 @@ function renderLegend(data) {
     }
   };
 })();
+
 

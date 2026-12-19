@@ -1,5 +1,6 @@
-/* 灾害监测：干旱 / 高温热害 / 内涝 县级告警（v2：0.1° 格点口径）。
+/* 灾害监测：农业干旱风险 / 高温事件 / 强降水渍涝风险（筛查）（v2：0.1° 格点口径）。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
+   本项目为自定义筛查口径，不等同国家标准（GB/T）灾害等级，也不参与长势三级分级。
    地图样式对齐长势监测模块：主体铺满、右下角南海诸岛缩略附图、行政区名称避让标注（放不下时外置并画指引线）；
    全国（只显示省界）→ 省（只显示市界）→ 市（只显示县界）→ 县（县内 0.1° 格点等级分布 + 灾害位置）逐级下钻。
    0.1° 格点等级图叠层（#dmGridCanvas）与 alerts.json 同源：PNG 灰度 0/1/2/3（255=无数据），
@@ -12,7 +13,7 @@
   var LEVEL_COLOR = { 3: "#b42318", 2: "#f08c00", 1: "#f5c518", 0: "#eef2ec" };
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
   var TYPE_CHAR = { drought: "旱", heat: "热", flood: "涝" };
-  var TYPES = [["drought", "干旱", "农业干旱"], ["heat", "高温", "高温热害"], ["flood", "内涝", "内涝"]];
+  var TYPES = [["drought", "农业干旱风险", "农业干旱风险"], ["heat", "高温事件", "高温事件"], ["flood", "强降水渍涝风险（筛查）", "强降水渍涝风险（筛查）"]];
   var ALERTS_URL = "data/disaster/alerts.json";
   var GEO_FILES = {
     province: "geo/china_province.geojson",
@@ -87,7 +88,7 @@
     sec.hidden = true;
     sec.innerHTML =
       '<div class="dm-card dm-left">' +
-        '<div class="dm-head"><h2>农业灾害监测</h2><span class="dm-sub">第一版 · 县级告警</span></div>' +
+        '<div class="dm-head"><h2>农业灾害监测（筛查）</h2><span class="dm-sub">自定义筛查 · 不等同国标 · 0.1° 格点 + 遥感代理</span></div>' +
         '<div class="dm-types" id="dmTypes"></div>' +
         '<div class="dm-kpis" id="dmKpis"></div>' +
         '<div class="dm-cut" id="dmCut"></div>' +
@@ -262,8 +263,13 @@
       '<div class="dm-kpi lv2"><span>预警</span><b>' + c["2"] + "</b></div>" +
       '<div class="dm-kpi lv1"><span>关注</span><b>' + c["1"] + "</b></div>" +
       '<div class="dm-kpi all"><span>合计</span><b>' + t.n_counties + "</b></div>";
+    var ng = state.data.no_grid_counties ? state.data.no_grid_counties.length : 0;
+    var timing = state.data.data_timing || {};
     document.getElementById("dmCut").innerHTML =
-      "<b>数据截至</b> " + esc(t.cutoff || "—") + "<br>" + esc(t.source) + "<br>" + esc(t.window);
+      "<b>数据截至</b> " + esc(t.cutoff || "—") + "<br>" + esc(t.source) + "<br>" + esc(t.window) +
+      (timing.era5_land_cutoff ? "<br>ERA5-Land 截至 " + esc(timing.era5_land_cutoff) + " · IMERG 截至 " + esc(timing.imerg_cutoff || "—") : "") +
+      "<br><b>口径声明：</b>" + esc(state.data.standard_note || "项目自定义筛查口径，不等同国家标准（GB/T）灾害等级。") +
+      (ng ? "<br><b>格点覆盖：</b>" + ng + " 个小县区面积过小，无 0.1° 格点覆盖，无法评估" : "");
 
     var fb = [[0, "全部 " + t.n_counties], [3, "严重 " + c["3"]], [2, "预警 " + c["2"]], [1, "关注 " + c["1"]]];
     document.getElementById("dmFilter").innerHTML = fb.map(function (x) {
@@ -318,7 +324,7 @@
       return '<button type="button" class="dm-item' + (c.gb === state.selectedGb ? " on" : "") + '" data-gb="' + c.gb + '">' +
         '<span class="dm-item-name">' + esc(c.name) + '</span>' +
         '<span class="dm-badge lv' + c.lv + '">' + LEVEL_NAME[c.lv] + '</span>' +
-        '<span class="dm-item-m">' + esc(metricSummary(state.type, c.m)) + '</span></button>';
+        '<span class="dm-item-m">' + (c.scope_label ? "[" + esc(c.scope_label) + "] " : "") + esc(metricSummary(state.type, c.m)) + '</span></button>';
     }).join("");
     listEl.onclick = function (e) {
       var b = e.target.closest ? e.target.closest("button[data-gb]") : null;
@@ -1606,10 +1612,20 @@
     function seg(n, lv) { return n ? '<i class="lv' + lv + '" style="width:' + (n / tot * 100).toFixed(2) + '%"></i>' : ""; }
     var bar = '<div class="dm-gridbar">' + seg(gs.n3, 3) + seg(gs.n2, 2) + seg(gs.n1, 1) + seg(n0, 0) + "</div>";
     var topLv = gs.n3 > 0 ? 3 : (gs.n2 > 0 ? 2 : (gs.n1 > 0 ? 1 : 0));
+    var nAlert = gs.n1 + gs.n2 + gs.n3;
+    var scopeTxt = nAlert ? (nAlert / tot >= 0.5 ? "县域面状告警" : "局地格点告警") : "无告警";
     return '<div class="dm-sec-title">县内格点等级分布（0.1° · 共 ' + tot + " 个）</div>" + bar +
       '<table class="dm-kv dm-grid-kv">' + rows + "</table>" +
       '<p class="dm-note">县级告警等级 = 县内格点最高等级（' + (topLv ? LEVEL_NAME[topLv] : "无告警") +
-      "）；格点按中心点所在县界唯一归属，分辨率 0.1°（约 11 km）。</p>";
+      "）；告警格点数 " + nAlert + " / " + tot + "（" + pct(tot ? nAlert / tot : 0) + "），判定为<b>" + scopeTxt + "</b>（告警格点占比≥50% 记县域面状告警，否则记局地格点告警）；格点按中心点所在县界唯一归属，分辨率 0.1°（约 11 km）。</p>";
+  }
+
+  function isNoGridCounty(gb) {
+    var arr = (state.data && state.data.no_grid_counties) || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].gb === gb) return true;
+    }
+    return false;
   }
 
   function renderDetail() {
@@ -1625,13 +1641,13 @@
       }).join("");
       el.innerHTML =
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
-        '<div class="dm-dt-sub">' + esc(t.title) + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
-        '<div class="dm-sec-title">县级均值指标</div>' +
+        '<div class="dm-dt-sub">' + esc(t.title) + (rec.scope_label ? " · " + esc(rec.scope_label) : "") + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
+        '<div class="dm-sec-title">县级面状均值指标（0.1° 格点聚合）</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
         gridSection(rec.gb) +
         '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图底图为县界内 0.1° 格点等级分布（含绿色 0 级格点），标记点位于县内最高等级格点落区中心（无落区时退回县界形心）。格点为气象/土壤产品原生 0.1°（约 11 km）网格，不是 250 m 像元。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
-        '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。</p>" +
+        '<div class="dm-sec-title">数据来源与口径声明</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。<br><b>本页为项目自定义筛查口径，不等同国家标准（GB/T）灾害等级。</b></p>" +
         pixelNote() +
         '<div class="dm-warn">' + esc(state.data.note || "") + "</div>";
       return;
@@ -1650,7 +1666,11 @@
     }).join("、");
     var overview;
     if (state.level === "county") {
-      overview = "该县当前未达到" + esc(t.title) + "告警阈值（关注 / 预警 / 严重均未命中），地图标记点为县界形心。";
+      if (isNoGridCounty(state.countyGb)) {
+        overview = "面积过小，无 0.1° 格点覆盖，无法评估。该县不纳入" + esc(t.title) + "告警判定，也不能写成“无告警”。";
+      } else {
+        overview = "该县有 0.1° 格点覆盖，但当前未达到" + esc(t.title) + "告警阈值（关注 / 预警 / 严重均未命中），地图标记点为县界形心。";
+      }
     } else if (!scoped.length) {
       overview = "本范围（" + esc(scopeName) + "）当前无" + esc(t.label) + "告警县。";
     } else {
@@ -1664,7 +1684,7 @@
       '<p class="dm-note">' + overview + "</p>" +
       (state.level === "county" ? gridSection(state.countyGb) : "") +
       '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
-      '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "。</p>" +
+      '<div class="dm-sec-title">数据来源与口径声明</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。<br><b>本页为项目自定义筛查口径，不等同国家标准（GB/T）灾害等级。</b></p>" +
       pixelNote() +
       '<div class="dm-warn">' + esc(state.data.note || "") + "</div>" +
       '<p class="dm-note">地图逐级下钻：全国（省界）→ 省（市界）→ 市（县界）→ 县（灾害位置）；也可在左侧列表点选告警县查看指标明细。</p>';
@@ -1675,7 +1695,7 @@
     if (!pm || state.layer !== "pixel") return "";
     return '<div class="dm-sec-title">遥感像元层（展示用代理）</div><p class="dm-note">' +
       esc(pm.label) + " · " + esc(scaleLabel(pm.scale_m)) + "<br>" + esc(pm.source) + "：" + esc(pm.window) + "；期次 " + esc(pm.period || "—") + "。<br>" +
-      "定级：" + esc(pm.threshold) + "。<br>该层仅用于地图像元级展示，不改变县级告警等级（县级仍按 0.1° 格点最大值与格点计数占比判定）。</p>";
+      "定级：" + esc(pm.threshold) + "。<br>该层为项目自定义遥感代理筛查（不等同国标），仅用于地图像元级展示，不改变县级告警等级（县级仍按 0.1° 格点最大值与格点计数占比判定）；快速响应请以 0.1° 气象格点层及页面标注的数据截止时间为准。</p>";
   }
 
   function renderLegend() {

@@ -812,9 +812,6 @@
             return a.slice(5, 10) + "~" + b.slice(5, 10);
           })()
         : (rw ? String(rw) : "");
-      if (range && ADMIN_INDEX.window_primary && Number(ADMIN_INDEX.window_pad_days || 0) > 0) {
-        range += "（±" + Number(ADMIN_INDEX.window_pad_days) + "天邻窗补测）";
-      }
       var year = ADMIN_INDEX.year || "";
       $("rpRegion").textContent = "全国 · " + GROWTH_CROP_NAME + " · " + total +
         " 个省级单元" + (range ? " · " + year + " " + range : "") + " · 市/省为县级算术平均（不加权）";
