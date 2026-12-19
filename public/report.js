@@ -804,7 +804,7 @@
         if (r.value != null) observed++;
       });
       var total = list.length;
-      var rw = ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "";
+      var rw = ADMIN_INDEX.window_primary || ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "";
       var range = (Object.prototype.toString.call(rw) === "[object Array]" && rw.length === 2)
         ? (function () {
             var a = String(rw[0]), b = String(rw[1]);
@@ -812,6 +812,9 @@
             return a.slice(5, 10) + "~" + b.slice(5, 10);
           })()
         : (rw ? String(rw) : "");
+      if (range && ADMIN_INDEX.window_primary && Number(ADMIN_INDEX.window_pad_days || 0) > 0) {
+        range += "（±" + Number(ADMIN_INDEX.window_pad_days) + "天邻窗补测）";
+      }
       var year = ADMIN_INDEX.year || "";
       $("rpRegion").textContent = "全国 · " + GROWTH_CROP_NAME + " · " + total +
         " 个省级单元" + (range ? " · " + year + " " + range : "") + " · 市/省为县级算术平均（不加权）";

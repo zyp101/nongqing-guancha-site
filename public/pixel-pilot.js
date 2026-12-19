@@ -249,7 +249,8 @@
     var grade = mean && mean.grade;
 
     var idx = ctx.adminIndex;
-    var sub = fmtWin(idx.window_cur || idx.window, idx.year) +
+    var sub = fmtWin(idx.window_primary || idx.window_cur || idx.window, idx.year) +
+      (idx.window_primary && Number(idx.window_pad_days || 0) > 0 ? "（±" + Number(idx.window_pad_days) + "天邻窗补测）" : "") +
       (idx.window_prev || idx.prev_year ? " 对比 " + fmtWin(idx.window_prev, idx.prev_year) : "") +
       " · 250 m 像元 · 当前范围：" + ctx.regionName + " · " + ctx.cropName;
 

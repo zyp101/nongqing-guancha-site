@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated_at": "2026-12-18T08:37:47+00:00",
+ "updated_at": "2026-12-19T07:51:41+00:00",
  "latest": "2026-12-1",
  "latest_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/2026-12-1/",
  "history_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/",
@@ -32,9 +32,15 @@
     "2025-12-01",
     "2025-12-11"
    ],
-   "generated_at": "2026-12-18T07:19:25+00:00",
+   "generated_at": "2026-12-19T07:13:58+00:00",
    "base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/2026-12-1/",
-   "bytes": 25842614
+   "bytes": 31911198,
+   "window_primary": [
+    "2026-12-01",
+    "2026-12-11"
+   ],
+   "window_pad_days": 5,
+   "crop_pixel_generated_at": "2026-12-19T07:49:23+00:00"
   },
   "2026-11-3": {
    "period": "2026-11-3",

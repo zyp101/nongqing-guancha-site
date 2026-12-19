@@ -2050,7 +2050,10 @@ function renderLegend(data) {
       } else {
         var yr = ADMIN_INDEX.year || (PIXEL_META && PIXEL_META.year) || "";
         var py = ADMIN_INDEX.prev_year || (PIXEL_META && PIXEL_META.prev_year) || "";
-        var wc = fmtWindow(ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "");
+        var wc = fmtWindow(ADMIN_INDEX.window_primary || ADMIN_INDEX.window_cur || ADMIN_INDEX.window || "");
+        if (ADMIN_INDEX.window_primary && Number(ADMIN_INDEX.window_pad_days || 0) > 0) {
+          wc += "（±" + Number(ADMIN_INDEX.window_pad_days) + "天邻窗补测）";
+        }
         var wp = fmtWindow(ADMIN_INDEX.window_prev || "");
         periodEl.textContent = (hasActiveCropInView() ? curCropName + " · " : "当前区域暂无生长期作物 · ") + yr + " " + wc +
           (wp ? (" vs " + py + " " + wp) : (py ? (" vs " + py + " 同期") : ""));

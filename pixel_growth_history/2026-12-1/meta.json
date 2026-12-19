@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-19T04:58:10+00:00",
+ "generated_at": "2026-12-19T07:13:58+00:00",
  "period": "2026-12-1",
  "period_label": "2026年12月上旬",
  "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)",
@@ -54,6 +54,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 52946,
    "mean_p": 0.013056,
    "class_px": [
@@ -96,6 +98,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 41300,
    "mean_p": -0.035621,
    "class_px": [
@@ -138,6 +142,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 1014569,
    "mean_p": 0.063658,
    "class_px": [
@@ -180,6 +186,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 536495,
    "mean_p": 0.120106,
    "class_px": [
@@ -222,6 +230,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 1622557,
    "mean_p": -0.042358,
    "class_px": [
@@ -264,6 +274,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 947542,
    "mean_p": -0.071211,
    "class_px": [
@@ -306,6 +318,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 688767,
    "mean_p": 0.049084,
    "class_px": [
@@ -348,6 +362,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 133625,
    "mean_p": -0.186054,
    "class_px": [
@@ -390,6 +406,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 9903,
    "mean_p": -0.033674,
    "class_px": [
@@ -432,6 +450,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 814981,
    "mean_p": 0.281,
    "class_px": [
@@ -474,6 +494,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 44813,
    "mean_p": 0.274575,
    "class_px": [
@@ -507,21 +529,26 @@
    "res": 0.0022457882102987687,
    "year": 2026,
    "prev_year": 2025,
-   "window": "12-01~12-10",
+   "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
    "window_cur": [
+    "2026-11-26",
+    "2026-12-16"
+   ],
+   "window_prev": [
+    "2025-11-26",
+    "2025-12-16"
+   ],
+   "window_primary": [
     "2026-12-01",
     "2026-12-11"
    ],
-   "window_prev": [
-    "2025-12-01",
-    "2025-12-11"
-   ],
-   "valid_px": 886508,
-   "mean_p": 0.349133,
+   "window_pad_days": 5,
+   "valid_px": 1337390,
+   "mean_p": 0.37295,
    "class_px": [
-    104658,
-    150513,
-    631337
+    160940,
+    228828,
+    947622
    ],
    "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
    "grade_bins": [
@@ -531,7 +558,7 @@
    "enc_min": -1.0,
    "enc_max": 1.0,
    "nodata": 255,
-   "png_bytes": 973828
+   "png_bytes": 1362014
   },
   "35": {
    "prov": "35",
@@ -558,6 +585,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 63455,
    "mean_p": 0.088332,
    "class_px": [
@@ -600,6 +629,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 397549,
    "mean_p": 0.17218,
    "class_px": [
@@ -633,21 +664,26 @@
    "res": 0.0022457882102987687,
    "year": 2026,
    "prev_year": 2025,
-   "window": "12-01~12-10",
+   "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
    "window_cur": [
+    "2026-11-26",
+    "2026-12-16"
+   ],
+   "window_prev": [
+    "2025-11-26",
+    "2025-12-16"
+   ],
+   "window_primary": [
     "2026-12-01",
     "2026-12-11"
    ],
-   "window_prev": [
-    "2025-12-01",
-    "2025-12-11"
-   ],
-   "valid_px": 1212184,
-   "mean_p": 0.309726,
+   "window_pad_days": 5,
+   "valid_px": 1791258,
+   "mean_p": 0.362942,
    "class_px": [
-    238956,
-    250652,
-    722576
+    310903,
+    330414,
+    1149941
    ],
    "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
    "grade_bins": [
@@ -657,7 +693,7 @@
    "enc_min": -1.0,
    "enc_max": 1.0,
    "nodata": 255,
-   "png_bytes": 1338383
+   "png_bytes": 1839758
   },
   "41": {
    "prov": "41",
@@ -675,21 +711,26 @@
    "res": 0.0022457882102987687,
    "year": 2026,
    "prev_year": 2025,
-   "window": "12-01~12-10",
+   "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
    "window_cur": [
+    "2026-11-26",
+    "2026-12-16"
+   ],
+   "window_prev": [
+    "2025-11-26",
+    "2025-12-16"
+   ],
+   "window_primary": [
     "2026-12-01",
     "2026-12-11"
    ],
-   "window_prev": [
-    "2025-12-01",
-    "2025-12-11"
-   ],
-   "valid_px": 425777,
-   "mean_p": 0.402578,
+   "window_pad_days": 5,
+   "valid_px": 1751524,
+   "mean_p": 0.486083,
    "class_px": [
-    75178,
-    49405,
-    301194
+    170856,
+    233544,
+    1347124
    ],
    "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
    "grade_bins": [
@@ -699,7 +740,7 @@
    "enc_min": -1.0,
    "enc_max": 1.0,
    "nodata": 255,
-   "png_bytes": 476962
+   "png_bytes": 1598869
   },
   "42": {
    "prov": "42",
@@ -726,6 +767,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 171017,
    "mean_p": 0.147819,
    "class_px": [
@@ -768,6 +811,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 122461,
    "mean_p": 0.129314,
    "class_px": [
@@ -810,6 +855,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 118110,
    "mean_p": -0.013888,
    "class_px": [
@@ -852,6 +899,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 34895,
    "mean_p": -0.006863,
    "class_px": [
@@ -894,6 +943,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 19671,
    "mean_p": 0.110367,
    "class_px": [
@@ -936,6 +987,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 78781,
    "mean_p": 0.46651,
    "class_px": [
@@ -978,6 +1031,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 306999,
    "mean_p": 0.19093,
    "class_px": [
@@ -1020,6 +1075,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 198139,
    "mean_p": 0.160948,
    "class_px": [
@@ -1062,6 +1119,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 707651,
    "mean_p": -0.01779,
    "class_px": [
@@ -1104,6 +1163,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 25514,
    "mean_p": 0.002194,
    "class_px": [
@@ -1146,6 +1207,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 550807,
    "mean_p": 0.094917,
    "class_px": [
@@ -1188,6 +1251,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 618835,
    "mean_p": -0.027951,
    "class_px": [
@@ -1230,6 +1295,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 101394,
    "mean_p": 0.005658,
    "class_px": [
@@ -1272,6 +1339,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 227246,
    "mean_p": -0.038285,
    "class_px": [
@@ -1314,6 +1383,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 772718,
    "mean_p": 0.178731,
    "class_px": [
@@ -1356,6 +1427,8 @@
     "2025-12-01",
     "2025-12-11"
    ],
+   "window_primary": null,
+   "window_pad_days": 0,
    "valid_px": 61825,
    "mean_p": 0.068149,
    "class_px": [
@@ -1375,8 +1448,8 @@
   }
  },
  "province_count": 32,
- "total_valid_px": 13009034,
- "approx_total_bytes": 16934361,
+ "total_valid_px": 15364737,
+ "approx_total_bytes": 18973998,
  "year": 2026,
  "prev_year": 2025,
  "window": "12-01~12-10",
@@ -1388,6 +1461,11 @@
   "2025-12-01",
   "2025-12-11"
  ],
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "window_pad_days": 5,
  "crops": {
   "winter_wheat": {
    "key": "winter_wheat",
@@ -1882,36 +1960,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 569104,
-     "mean_p": 0.391049,
+     "valid_px": 974130,
+     "mean_p": 0.430518,
      "class_px": [
-      60513,
-      92129,
-      416462
+      97632,
+      149994,
+      726504
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 569104,
+      "n_raw": 974130,
       "removed_px": 0,
-      "winsorized_px": 21884,
-      "winsorized_ratio": 0.0385,
-      "trim_counties": 91
+      "winsorized_px": 39661,
+      "winsorized_ratio": 0.0407,
+      "trim_counties": 95
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 1084228,
-      "stable_px": 569104,
+      "stable_px": 974130,
       "season_px": 1084228,
       "new_px": null,
       "reduced_px": null,
@@ -1924,7 +2002,7 @@
       "total_counties": 104
      },
      "threshold": 0.01,
-     "png_bytes": 630877
+     "png_bytes": 961083
     },
     "35": {
      "prov": "35",
@@ -2051,36 +2129,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 772681,
-     "mean_p": 0.483146,
+     "valid_px": 1246744,
+     "mean_p": 0.517773,
      "class_px": [
-      68137,
-      97502,
-      607042
+      96746,
+      145725,
+      1004273
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 772681,
+      "n_raw": 1246744,
       "removed_px": 0,
-      "winsorized_px": 27747,
-      "winsorized_ratio": 0.0359,
-      "trim_counties": 124
+      "winsorized_px": 43647,
+      "winsorized_ratio": 0.035,
+      "trim_counties": 130
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 1591217,
-      "stable_px": 772681,
+      "stable_px": 1246744,
       "season_px": 1591217,
       "new_px": null,
       "reduced_px": null,
@@ -2093,7 +2171,7 @@
       "total_counties": 136
      },
      "threshold": 0.01,
-     "png_bytes": 858812
+     "png_bytes": 1263067
     },
     "41": {
      "prov": "41",
@@ -2109,36 +2187,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 358475,
-     "mean_p": 0.460001,
+     "valid_px": 1444938,
+     "mean_p": 0.556694,
      "class_px": [
-      53230,
-      35287,
-      269958
+      113702,
+      141899,
+      1189337
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 358475,
+      "n_raw": 1444938,
       "removed_px": 0,
-      "winsorized_px": 13746,
-      "winsorized_ratio": 0.0383,
-      "trim_counties": 101
+      "winsorized_px": 64477,
+      "winsorized_ratio": 0.0446,
+      "trim_counties": 151
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 1818688,
-      "stable_px": 358475,
+      "stable_px": 1444938,
       "season_px": 1818688,
       "new_px": null,
       "reduced_px": null,
@@ -2151,7 +2229,7 @@
       "total_counties": 157
      },
      "threshold": 0.01,
-     "png_bytes": 388383
+     "png_bytes": 1266998
     },
     "42": {
      "prov": "42",
@@ -2724,12 +2802,12 @@
      "png_bytes": 303574
     }
    },
-   "national_valid_px": 46166,
-   "national_mean_p": 0.344661,
-   "national_bytes": 76779,
+   "national_valid_px": 71173,
+   "national_mean_p": 0.421115,
+   "national_bytes": 99679,
    "province_count": 23,
-   "total_valid_px": 3667986,
-   "mean_p": 0.34338
+   "total_valid_px": 5633538,
+   "mean_p": 0.420349
   },
   "spring_wheat": {
    "key": "spring_wheat",
@@ -3535,14 +3613,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -3694,14 +3772,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -3747,14 +3825,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -4358,14 +4436,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -5403,14 +5481,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -5567,14 +5645,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -5620,14 +5698,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -6983,14 +7061,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -7089,14 +7167,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -7142,14 +7220,14 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
      "valid_px": 0,
      "mean_p": null,
@@ -7932,36 +8010,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 111121,
-     "mean_p": 0.342457,
+     "valid_px": 137257,
+     "mean_p": 0.335246,
      "class_px": [
-      9588,
-      17556,
-      83977
+      13347,
+      22965,
+      100945
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 111121,
+      "n_raw": 137257,
       "removed_px": 0,
-      "winsorized_px": 5258,
-      "winsorized_ratio": 0.0473,
-      "trim_counties": 94
+      "winsorized_px": 6330,
+      "winsorized_ratio": 0.0461,
+      "trim_counties": 101
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 195569,
-      "stable_px": 111121,
+      "stable_px": 137257,
       "season_px": 195569,
       "new_px": null,
       "reduced_px": null,
@@ -7974,7 +8052,7 @@
       "total_counties": 104
      },
      "threshold": 0.01,
-     "png_bytes": 213090
+     "png_bytes": 260748
     },
     "35": {
      "prov": "35",
@@ -8106,36 +8184,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 3442,
-     "mean_p": 0.615006,
+     "valid_px": 6151,
+     "mean_p": 0.635796,
      "class_px": [
-      33,
-      229,
-      3180
+      20,
+      403,
+      5728
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 3442,
+      "n_raw": 6151,
       "removed_px": 0,
-      "winsorized_px": 110,
-      "winsorized_ratio": 0.032,
-      "trim_counties": 11
+      "winsorized_px": 188,
+      "winsorized_ratio": 0.0306,
+      "trim_counties": 17
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 7478,
-      "stable_px": 3442,
+      "stable_px": 6151,
       "season_px": 7478,
       "new_px": null,
       "reduced_px": null,
@@ -8148,7 +8226,7 @@
       "total_counties": 136
      },
      "threshold": 0.01,
-     "png_bytes": 15759
+     "png_bytes": 20716
     },
     "41": {
      "prov": "41",
@@ -8164,36 +8242,36 @@
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
-     "window": "12-01~12-10",
+     "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
      "window_cur": [
-      "2026-12-01",
-      "2026-12-11"
+      "2026-11-26",
+      "2026-12-16"
      ],
      "window_prev": [
-      "2025-12-01",
-      "2025-12-11"
+      "2025-11-26",
+      "2025-12-16"
      ],
-     "valid_px": 6210,
-     "mean_p": 0.116073,
+     "valid_px": 24202,
+     "mean_p": 0.294832,
      "class_px": [
-      1925,
-      819,
-      3466
+      3929,
+      4017,
+      16256
      ],
      "trim": {
       "method": "逐县 mean±2σ 截尾（winsorize）",
       "applied": true,
-      "n_raw": 6210,
+      "n_raw": 24202,
       "removed_px": 0,
-      "winsorized_px": 210,
-      "winsorized_ratio": 0.0338,
-      "trim_counties": 23
+      "winsorized_px": 791,
+      "winsorized_ratio": 0.0327,
+      "trim_counties": 62
      },
      "no_data": false,
      "masks": {
       "stable": true,
       "prior_px": 32554,
-      "stable_px": 6210,
+      "stable_px": 24202,
       "season_px": 32554,
       "new_px": null,
       "reduced_px": null,
@@ -8206,7 +8284,7 @@
       "total_counties": 157
      },
      "threshold": 0.01,
-     "png_bytes": 25872
+     "png_bytes": 66251
     },
     "42": {
      "prov": "42",
@@ -8900,12 +8978,12 @@
      "png_bytes": 5411
     }
    },
-   "national_valid_px": 8022,
-   "national_mean_p": 0.246524,
-   "national_bytes": 29386,
+   "national_valid_px": 8646,
+   "national_mean_p": 0.255626,
+   "national_bytes": 30932,
    "province_count": 20,
-   "total_valid_px": 628305,
-   "mean_p": 0.237763
+   "total_valid_px": 675142,
+   "mean_p": 0.245218
   },
   "sugarcane": {
    "key": "sugarcane",
@@ -9592,7 +9670,7 @@
    "mean_p": null
   }
  },
- "crop_pixel_generated_at": "2026-12-19T05:00:35+00:00",
+ "crop_pixel_generated_at": "2026-12-19T07:49:23+00:00",
  "crop_pixel_mask": "稳定种植区先验（CN_Wheat10 / NESDC 10m水稻 / 清华 CCOM / XJ_COTTON10 新疆棉花 / 甘蔗多源一致性，250 m 占比≥1%）",
  "crop_pixel_threshold": 0.01,
  "crop_pixel_formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
@@ -9611,5 +9689,5 @@
  },
  "crop_pixel_season_gate": "按县级物候表（当月无记录时回退到随纬度平移的作物农事历）判定生长期；非生长期县不计算长势同比、不参与统计",
  "admin_index": "admin_index.json",
- "admin_generated_at": "2026-12-19T05:02:10+00:00"
+ "admin_generated_at": "2026-12-19T07:50:18+00:00"
 }
