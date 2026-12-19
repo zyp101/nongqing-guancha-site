@@ -2,7 +2,7 @@
    在弹层展示分级像元明细与行政单元明细。不再使用旧周口试点静态数据。 */
 (function () {
   "use strict";
-  var COLORS = ["#c0392b", "#b6c2b8", "#2f8a4c"];
+  var COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
 
   var CSS = "" +

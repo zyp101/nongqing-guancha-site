@@ -125,7 +125,7 @@
   // 三级分级：P>+0.1 好、P<-0.1 差、其余持平（项目技术方案 V2.2）
   var GRADES = [
     { key: "差", color: "#c0392b" },
-    { key: "持平", color: "#8a9a8f" },
+    { key: "持平", color: "#f5c518" },
     { key: "好", color: "#2f8a4c" }
   ];
   var GRADE_BY_KEY = {};
@@ -134,7 +134,7 @@
   // 三级像元色带（与 build_crop_pixel_growth.py 的 BINS 一致）
   var PIXEL_BINS = [-0.1, 0.1];
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
-  var PIXEL_COLORS = ["#c0392b", "#b6c2b8", "#2f8a4c"];
+  var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
   var PIXEL_VER = "20261218h";
   var CROP_ORDER = [

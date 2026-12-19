@@ -298,6 +298,8 @@
     selected: new Set(),
     centroids: null,
     local: null,
+    localPromise: null,
+    panelObs: null,
     localSig: "",
     viewKey: "",
     view: null,
@@ -991,6 +993,7 @@
       toggleCard(card);
     });
     placePanel(view);
+    watchPanel();
     return el;
   }
 
@@ -1719,7 +1722,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=202612180dfa2d3f", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=2026121868a0f365", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1734,6 +1737,54 @@
     });
   }
 
+  // 县级农事历（约 2.1 MB）改为延迟加载：只有物候面板进入右侧面板可视区域（滚动到/打开物候面板）时才请求
+  function ensureLocal() {
+    if (state.local) return Promise.resolve(state.local);
+    if (state.localPromise) return state.localPromise;
+    state.localPromise = loadLocal(false).then(function (r) {
+      state.localPromise = null;
+      if (r) { try { refresh(); } catch (e) {} }
+      return r;
+    });
+    return state.localPromise;
+  }
+
+  function watchPanel() {
+    if (!state.panel || state.local || state.panelObs) return;
+    var go = function () { ensureLocal(); };
+    if (window.IntersectionObserver) {
+      try {
+        // root=viewport：同时考虑页面滚动和右侧面板滚动容器的裁剪，面板真正可见时才加载
+        state.panelObs = new IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].isIntersecting) {
+              try { state.panelObs.disconnect(); } catch (e) {}
+              state.panelObs = null;
+              go();
+              break;
+            }
+          }
+        }, { root: null, rootMargin: "0px", threshold: 0.01 });
+        state.panelObs.observe(state.panel);
+        return;
+      } catch (e) { state.panelObs = null; }
+    }
+    // 无 IntersectionObserver：监听右侧滚动 + 兜底定时加载
+    var sc = document.getElementById("reportScroll");
+    var onScroll = function () {
+      if (state.local || !state.panel) return;
+      var r = state.panel.getBoundingClientRect();
+      var host = sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight || 900 };
+      var top = Math.max(host.top, 0), bottom = Math.min(host.bottom, window.innerHeight || 900);
+      if (r.top < bottom && r.bottom > top) {
+        if (sc) sc.removeEventListener("scroll", onScroll);
+        go();
+      }
+    };
+    if (sc) sc.addEventListener("scroll", onScroll, { passive: true });
+    setTimeout(onScroll, 300);
+  }
+
   function init() {
     if (!document.getElementById("map") || !document.getElementById("crumbs") || !document.querySelector(".report-panel")) return false;
     // 地图还没初始化时也先挂面板骨架，避免右侧长时间空白。
@@ -1743,10 +1794,10 @@
     }
     var chart = window.echarts && echarts.getInstanceByDom(document.getElementById("map"));
     if (!chart) return false;
-    if (state.centroids && state.local) { refresh(); return true; }
-    // 先挂出物候面板和“加载中”骨架，避免右侧空白等待 2MB 县级数据。
+    if (state.centroids && state.local) { refresh(); watchPanel(); return true; }
+    // 先挂出物候面板和“加载中”骨架；2.1 MB 县级农事历等打开物候面板（进入可视区）再加载
     if (!state.panel) refresh();
-    Promise.all([loadCentroids(), loadLocal()]).then(function () { bind(); refresh(); });
+    Promise.all([loadCentroids()]).then(function () { bind(); refresh(); watchPanel(); });
     return true;
   }
 
@@ -1762,7 +1813,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "202612180dfa2d3f",
+    version: "2026121868a0f365",
     local: function () { return state.local; }
   };
 })();

@@ -51,6 +51,8 @@
     gridCache: {},       // typeKey -> { w, h, levels: Uint8Array(0/1/2/3/255) }
     gridLoading: {},     // typeKey -> Promise
     gridRaf: 0,
+    countyGrid: {},      // typeKey -> { gb: [tot,n1,n2,n3] }（按灾种拆分的县级格点计数，按需加载）
+    countyGridLoading: {}, // typeKey -> Promise
     layer: "grid",       // grid = 0.1° 气象格点（县级统计口径）；pixel = 二期遥感像元代理（MODIS 250 m / 1 km）
     pixCache: {},        // url -> { w, h, levels }
     pixLoading: {},      // url -> Promise
@@ -550,6 +552,43 @@
 
   // ---------- 0.1° 格点等级图叠层 ----------
   function gridMeta() { return state.data && state.data.grid; }
+  // 县级格点计数按灾种独立文件懒加载（data/disaster/county_grid/<type>.json），alerts.json 不再内嵌
+  function ensureCountyGrid(typeKey) {
+    if (!typeKey) return Promise.resolve(null);
+    if (state.countyGrid[typeKey]) return Promise.resolve(state.countyGrid[typeKey]);
+    if (state.countyGridLoading[typeKey]) return state.countyGridLoading[typeKey];
+    var files = state.data && state.data.county_grid_files;
+    var rel = files && files[typeKey];
+    if (!rel) return Promise.resolve(null);
+    var url = rel + "?v=" + encodeURIComponent(state.data.built_at || state.data.generated_at || "");
+    state.countyGridLoading[typeKey] = fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        var map = (j && j.county_grid) || j || {};
+        state.countyGrid[typeKey] = map;
+        delete state.countyGridLoading[typeKey];
+        if (state.mode === "disaster" && state.type === typeKey) {
+          try { renderDetail(); renderMarkers(); } catch (e) {}
+          if (state.level === "county") scheduleGrid();
+        }
+        return map;
+      })
+      .catch(function () { delete state.countyGridLoading[typeKey]; return null; });
+    return state.countyGridLoading[typeKey];
+  }
+  function countyGridArr(gb) {
+    var m = state.countyGrid[state.type];
+    if (m && m[gb]) return m[gb];
+    // 兜底：已加载的格点计数文件里没有时，用告警县记录自带的格点计数（无告警县需等独立文件加载）
+    var t = typeData();
+    if (t && t.counties) {
+      for (var i = 0; i < t.counties.length; i++) {
+        var c = t.counties[i];
+        if (c.gb === gb && c.g) return [c.g.tot, c.g.n1, c.g.n2, c.g.n3];
+      }
+    }
+    return null;
+  }
   function pixelMeta() {
     return (state.data && state.data.pixel && state.data.pixel.types && state.data.pixel.types[state.type]) || null;
   }
@@ -690,8 +729,7 @@
   }
   function pct(v) { return (Math.round((v || 0) * 1000) / 10) + "%"; }
   function gridStatOf(gb) {
-    var t = typeData();
-    var arr = t && t.county_grid && t.county_grid[gb];
+    var arr = countyGridArr(gb);
     if (!arr) return null;
     return { tot: arr[0], n1: arr[1], n2: arr[2], n3: arr[3] };
   }
@@ -842,8 +880,7 @@
   function peakCellPoint(gb) {
     var gm = gridMeta(), g = state.gridCache[state.type];
     if (!gm || !g || !gb) return null;
-    var t = typeData();
-    var arr = t && t.county_grid && t.county_grid[gb];
+    var arr = countyGridArr(gb);
     if (!arr || arr[0] <= 0) return null;
     var lvTop = arr[3] > 0 ? 3 : (arr[2] > 0 ? 2 : (arr[1] > 0 ? 1 : 0));
     if (!lvTop) return null;
@@ -1660,6 +1697,7 @@
 
   function renderAll() {
     if (!state.data) return;
+    ensureCountyGrid(state.type);
     renderLeft();
     renderDetail();
     renderLegend();
