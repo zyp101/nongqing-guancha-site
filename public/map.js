@@ -495,7 +495,7 @@
 
     bar.innerHTML =
       '<div class="stat-kpi"><span>行政区</span><b>' + data.length + "</b></div>" +
-      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 云遮挡缺景 / 无分布</span><b>' + valid +
+      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 无有效S2 / 无分布</span><b>' + valid +
         " / " + offSeason + " / " + noS2 + " / " + noDist + "</b></div>" +
       '<button type="button" class="stat-kpi rank-kpi" data-rank-toggle aria-expanded="' +
         (expanded ? "true" : "false") + '">' +
@@ -556,7 +556,7 @@ function renderLegend(data) {
     var total = data.length || 1;
     var html = "";
     html += '<div class="lg-title"><span>长势指数 P 同比 · ' + escapeHtml(curCropName) +
-      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 云遮挡/缺景 " + noS2 + " · 无分布 " + noDist + "</span></div>";
+      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 无有效S2像元 " + noS2 + " · 无分布 " + noDist + "</span></div>";
     html += '<div class="lg-stack">';
     PIXEL_COLORS.forEach(function (col, i) {
       html += '<span style="width:' + (100 / PIXEL_COLORS.length).toFixed(2) + "%;background:" + col +
@@ -571,8 +571,9 @@ function renderLegend(data) {
         (valid ? " · " + Math.round(counts["持平"] / total * 100) + "%" : "") + "</span>" +
       '<span><i style="background:' + GRADE_BY_KEY["差"].color + '"></i>差 ' + counts["差"] +
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
+      '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2像元 ' + noS2 + "</span>" +
       "</div>";
-    html += '<div class="lg-note">P = 所选旬（10 天）NDVI 最大值 / 上年同旬 − 1；250 m 像元 · 稳定种植区先验 · 逐县 2σ 去极值 · 三级：好/持平/差 · 仅作物生长期内统计 · 透明=非生长期/无分布/云遮挡缺景</div>';
+    html += '<div class="lg-note">P = 所选旬（10 天）NDVI 最大值 / 上年同旬 − 1；250 m 像元 · 稳定种植区先验 · 逐县 2σ 去极值 · 三级：好/持平/差 · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -627,7 +628,7 @@ function renderLegend(data) {
         val = fmtDiff(d.value);
       } else {
         var ek = emptyKind(d);
-        val = ek === "off" ? "非生长期" : (ek === "s2" ? "云遮挡/缺景" : "无该作物分布");
+        val = ek === "off" ? "非生长期" : (ek === "s2" ? "无有效S2像元（云/雪遮挡或缺景）" : "无该作物分布");
       }
       return '<button type="button" class="rank-item' +
         (d.gb && d.gb === state.selected ? " active" : "") +
@@ -1531,6 +1532,8 @@ function renderLegend(data) {
       var rec = MAOQING[p.gb];
       var sel = p.gb && p.gb === state.selected;
       var missing = !rec || rec.value == null;
+      var reason = rec ? (rec.reason || "") : "";
+      var noS2 = !!(rec && reason === "no_valid_s2_pixel");
       return {
         name: nm,
         value: rec && rec.value != null ? rec.value : null,
@@ -1540,12 +1543,12 @@ function renderLegend(data) {
         valid_px: rec ? rec.valid_px : null,
         prior_px: rec ? rec.prior_px : null,
         no_data: rec ? !!rec.no_data : false,
-        reason: rec ? (rec.reason || "") : "",
+        reason: reason,
         n_counties: rec ? rec.n_counties : null,
         n_valid: rec ? rec.n_valid : null,
         missing: missing,
         itemStyle: {
-          areaColor: "rgba(0,0,0,0)",
+          areaColor: noS2 ? "rgba(148,163,184,0.32)" : "rgba(0,0,0,0)",
           borderColor: sel ? "#020617" : "#0f172a",
           borderWidth: sel ? 1.5 :
             (state.level === "country" ? 0.7 : (state.level === "province" ? 1.0 : 0.6))
@@ -1617,7 +1620,7 @@ function renderLegend(data) {
             var noDataMsg = ek === "off"
               ? "所选旬该作物处于非生长期，不进行长势同比计算"
               : (ek === "s2"
-                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云遮挡/缺景）"
+                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云/雪遮挡或缺景），不参与长势统计"
                 : "无该作物稳定种植分布");
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
               "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +

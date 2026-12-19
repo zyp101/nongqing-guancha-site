@@ -534,7 +534,7 @@
     };
   }
 
-  var INACTIVE_RE = /非生长期|休耕|休棚|休闲|闲置|休眠|越冬期|枯萎|落叶|上茬收割|上茬收获|清理农田|下茬作物播前准备|播前准备|育苗准备|晒棚|修剪施肥|整地|待栽/;
+  var INACTIVE_RE = /非生长期|休耕|休棚|休闲|闲置|休眠|枯萎|落叶|上茬收割|上茬收获|清理农田|下茬作物播前准备|播前准备|育苗准备|晒棚|修剪施肥|整地|待栽/;
 
   function isActiveStage(stage) {
     return !!stage && !INACTIVE_RE.test(stage);
@@ -1722,7 +1722,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=20261218498044fb", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=2026121859e9e78d", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1813,7 +1813,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261218498044fb",
+    version: "2026121859e9e78d",
     local: function () { return state.local; }
   };
 })();
