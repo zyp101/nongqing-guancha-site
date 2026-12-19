@@ -51,6 +51,9 @@
     gridCache: {},       // typeKey -> { w, h, levels: Uint8Array(0/1/2/3/255) }
     gridLoading: {},     // typeKey -> Promise
     gridRaf: 0,
+    layer: "grid",       // grid = 0.1° 气象格点（县级统计口径）；pixel = 二期遥感像元代理（MODIS 250 m / 1 km）
+    pixCache: {},        // url -> { w, h, levels }
+    pixLoading: {},      // url -> Promise
     badgeOld: ""
   };
 
@@ -92,7 +95,7 @@
       '</div>' +
       '<div class="dm-card dm-center">' +
         '<div class="dm-map-head">' +
-          '<div class="dm-mh-left"><h3 id="dmMapTitle">全国</h3><p id="dmMapSub"></p></div>' +
+          '<div class="dm-mh-left"><h3 id="dmMapTitle">全国</h3><p id="dmMapSub"></p><div class="dm-layerbar" id="dmLayerBar" hidden></div></div>' +
           '<div class="dm-mh-right">' +
             '<div class="crumbs" id="dmCrumbs"></div>' +
             '<button type="button" id="dmBack" class="dm-btn" hidden>↑ 返回上级</button>' +
@@ -536,8 +539,10 @@
   }
 
   function styleFor(lv, sel, level) {
+    // 遥感像元层模式下，底图行政区统一中性底色，由像元栅格层表达等级（避免与 0.1° 县级告警底色混淆）
+    var neutral = state.layer === "pixel" && !!pixelMeta();
     return {
-      areaColor: LEVEL_COLOR[lv] || LEVEL_COLOR[0],
+      areaColor: neutral ? LEVEL_COLOR[0] : (LEVEL_COLOR[lv] || LEVEL_COLOR[0]),
       borderColor: sel ? "#020617" : "#0f172a",
       borderWidth: sel ? 1.6 : (level === "country" ? 0.7 : (level === "province" ? 1.0 : 0.6))
     };
@@ -545,6 +550,136 @@
 
   // ---------- 0.1° 格点等级图叠层 ----------
   function gridMeta() { return state.data && state.data.grid; }
+  function pixelMeta() {
+    return (state.data && state.data.pixel && state.data.pixel.types && state.data.pixel.types[state.type]) || null;
+  }
+  function scaleLabel(m) { return (m && m >= 1000) ? (Math.round(m / 100) / 10) + " km" : "250 m"; }
+  function pixUrlOf(asset) { return asset && asset.file ? asset.file + "?v=" + encodeURIComponent((state.data.pixel && state.data.pixel.generated_at) || state.data.built_at || "") : ""; }
+  function ensurePixel(asset) {
+    var url = pixUrlOf(asset);
+    if (!url) return Promise.resolve(null);
+    if (state.pixCache[url]) return Promise.resolve(state.pixCache[url]);
+    if (state.pixLoading[url]) return state.pixLoading[url];
+    state.pixLoading[url] = new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = asset.width, h = asset.height;
+          var cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          var c2 = cv.getContext("2d", { willReadFrequently: true });
+          c2.drawImage(img, 0, 0, w, h);
+          var d = c2.getImageData(0, 0, w, h).data;
+          var lv = new Uint8Array(w * h);
+          for (var i = 0, j = 0; i < lv.length; i++, j += 4) lv[i] = d[j];
+          state.pixCache[url] = { w: w, h: h, levels: lv };
+          resolve(state.pixCache[url]);
+        } catch (e) { resolve(null); }
+        scheduleGrid();
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = url;
+    });
+    return state.pixLoading[url];
+  }
+  function currentPixelAsset() {
+    var pm = pixelMeta();
+    if (!pm) return null;
+    if (state.level === "country") return pm.national || null;
+    var prov = state.provCode;
+    var a = pm.provinces && pm.provinces[prov];
+    return a || pm.national || null;
+  }
+  function traceFeaturesPath(ctx, feats) {
+    if (!feats || !feats.length) return false;
+    ctx.beginPath();
+    var any = false;
+    for (var k = 0; k < feats.length; k++) {
+      var g = feats[k] && feats[k].geometry;
+      if (!g || !g.coordinates) continue;
+      var polys = g.type === "Polygon" ? [g.coordinates] : (g.type === "MultiPolygon" ? g.coordinates : []);
+      for (var i = 0; i < polys.length; i++) {
+        var rings = polys[i] || [];
+        for (var r = 0; r < rings.length; r++) {
+          var ring = rings[r] || [];
+          var started = false;
+          for (var p = 0; p < ring.length; p++) {
+            var pt = geoToPixel(ring[p][0], ring[p][1]);
+            if (!pt) continue;
+            if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]);
+          }
+          if (started) { ctx.closePath(); any = true; }
+        }
+      }
+    }
+    return any;
+  }
+  function renderPixelLayer(ctx, W, H) {
+    var pm = pixelMeta();
+    var asset = currentPixelAsset();
+    if (!pm || !asset) return;
+    var url = pixUrlOf(asset);
+    var g = state.pixCache[url];
+    if (!g) { ensurePixel(asset); return; }
+    var bb = asset.bbox || [];
+    if (bb.length !== 4) return;
+    var pnw = geoToPixel(bb[0], bb[3]);   // 西、北
+    var pse = geoToPixel(bb[2], bb[1]);   // 东、南
+    if (!pnw || !pse) return;
+    var w = g.w, h = g.h, levels = g.levels;
+    var cw = (pse[0] - pnw[0]) / w, ch = (pse[1] - pnw[1]) / h;
+    if (!(cw > 0) || !(ch > 0)) return;
+    var x0 = pnw[0], y0 = pnw[1];
+    var c0 = Math.max(0, Math.floor((0 - x0) / cw) - 1);
+    var c1 = Math.min(w - 1, Math.ceil((W - x0) / cw) + 1);
+    var r0 = Math.max(0, Math.floor((0 - y0) / ch) - 1);
+    var r1 = Math.min(h - 1, Math.ceil((H - y0) / ch) + 1);
+    ctx.save();
+    if (!traceFeaturesPath(ctx, state.lastFeatures)) { ctx.restore(); return; }
+    ctx.clip();
+    var alpha = state.level === "county" ? 0.95 : 0.88;
+    ctx.globalAlpha = alpha;
+    for (var r = r0; r <= r1; r++) {
+      var yy = y0 + r * ch;
+      var runStart = -1, runLv = -1;
+      for (var c = c0; c <= c1 + 1; c++) {
+        var lv = 255;
+        if (c <= c1) {
+          lv = levels[r * w + c];
+          if (lv === 0 || lv > 3) lv = 255;   // 0 级/无数据：不覆盖底图（底图为中性底色）
+        }
+        if (lv !== runLv) {
+          if (runLv >= 1 && runLv <= 3) {
+            ctx.fillStyle = LEVEL_COLOR[runLv];
+            ctx.fillRect(x0 + runStart * cw - 0.3, yy - 0.3, (c - runStart) * cw + 0.6, ch + 0.6);
+          }
+          runLv = lv; runStart = c;
+        }
+      }
+    }
+    ctx.restore();
+  }
+  function renderLayerBar() {
+    var el = document.getElementById("dmLayerBar");
+    if (!el) return;
+    var pm = pixelMeta();
+    if (!pm || !state.data.pixel) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    var n = [["grid", "气象格点 0.1°"], ["pixel", "遥感像元 " + scaleLabel(pm.scale_m)]];
+    el.innerHTML = '<span class="dm-layer-label">图层</span>' + n.map(function (x) {
+      return '<button type="button" data-layer="' + x[0] + '"' + (state.layer === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>";
+    }).join("");
+    el.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-layer]") : null;
+      if (!b) return;
+      var v = b.getAttribute("data-layer");
+      if (v === state.layer) return;
+      state.layer = v;
+      renderMap();
+      renderLegend();
+      renderDetail();
+    };
+  }
   function pct(v) { return (Math.round((v || 0) * 1000) / 10) + "%"; }
   function gridStatOf(gb) {
     var t = typeData();
@@ -621,6 +756,10 @@
     if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
     var ctx = cvs.getContext("2d");
     ctx.clearRect(0, 0, W, H);
+    if (state.mode === "disaster" && state.layer === "pixel" && pixelMeta()) {
+      if (state.chart && state.lastFeatures.length) renderPixelLayer(ctx, W, H);
+      return;
+    }
     var gm = gridMeta(), g = state.gridCache[state.type];
     if (state.mode !== "disaster" || !gm || !g || !state.chart || !state.lastFeatures.length) return;
     var p0 = geoToPixel(gm.lon_min, gm.lat_max), p1 = geoToPixel(gm.lon_max, gm.lat_min);
@@ -769,8 +908,14 @@
     var titleEl = document.getElementById("dmMapTitle");
     var subEl = document.getElementById("dmMapSub");
     var backEl = document.getElementById("dmBack");
-    subEl.textContent = t.window + " · " + (t.basis === "grid_max" ? "0.1° 格点（约 11 km）· 县级取格点最高等级 · " : "") + "数据截至 " + (t.cutoff || "—");
+    var pmNow = pixelMeta();
+    var layerTxt = "";
+    if (pmNow && state.layer === "pixel") {
+      layerTxt = "遥感像元层：" + pmNow.short + "（" + scaleLabel(pmNow.scale_m) + (state.level === "country" ? "，全国概览约 2 km，下钻省/市/县为 " + scaleLabel(pmNow.scale_m) : "") + "，期次 " + (pmNow.period || "—") + "）· ";
+    }
+    subEl.textContent = t.window + " · " + layerTxt + (t.basis === "grid_max" ? "0.1° 格点（约 11 km）· 县级取格点最高等级 · " : "") + "数据截至 " + (t.cutoff || "—");
     backEl.hidden = state.level === "country";
+    renderLayerBar();
     var titleText;
     if (state.level === "country") titleText = "全国 · " + t.title + "（省级取县内最高等级）";
     else if (state.level === "province") titleText = shortProv(state.provName) + " · " + t.title + (isDirect(state.provCode) ? "（区县）" : "（市级取县内最高等级）");
@@ -812,7 +957,11 @@
       label: { show: false },
       itemStyle: { areaColor: LEVEL_COLOR[0], borderColor: "#0f172a", borderWidth: state.level === "country" ? 0.7 : (state.level === "province" ? 1.0 : 0.6) },
       emphasis: {
-        itemStyle: { areaColor: "rgba(37,99,235,0.16)", borderColor: "#020617", borderWidth: 1.4 },
+        // 遥感像元层模式下悬浮不高亮面（避免遮住像元层），仅描边提示
+        itemStyle: {
+          areaColor: (state.layer === "pixel" && !!pixelMeta()) ? "rgba(0,0,0,0)" : "rgba(37,99,235,0.16)",
+          borderColor: "#020617", borderWidth: 1.4
+        },
         label: { show: false }
       },
       data: data
@@ -1427,6 +1576,7 @@
         '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图底图为县界内 0.1° 格点等级分布（含绿色 0 级格点），标记点位于县内最高等级格点落区中心（无落区时退回县界形心）。格点为气象/土壤产品原生 0.1°（约 11 km）网格，不是 250 m 像元。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
         '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。</p>" +
+        pixelNote() +
         '<div class="dm-warn">' + esc(state.data.note || "") + "</div>";
       return;
     }
@@ -1459,18 +1609,37 @@
       (state.level === "county" ? gridSection(state.countyGb) : "") +
       '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
       '<div class="dm-sec-title">数据来源</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "。</p>" +
+      pixelNote() +
       '<div class="dm-warn">' + esc(state.data.note || "") + "</div>" +
       '<p class="dm-note">地图逐级下钻：全国（省界）→ 省（市界）→ 市（县界）→ 县（灾害位置）；也可在左侧列表点选告警县查看指标明细。</p>';
   }
 
+  function pixelNote() {
+    var pm = pixelMeta();
+    if (!pm || state.layer !== "pixel") return "";
+    return '<div class="dm-sec-title">遥感像元层（展示用代理）</div><p class="dm-note">' +
+      esc(pm.label) + " · " + esc(scaleLabel(pm.scale_m)) + "<br>" + esc(pm.source) + "：" + esc(pm.window) + "；期次 " + esc(pm.period || "—") + "。<br>" +
+      "定级：" + esc(pm.threshold) + "。<br>该层仅用于地图像元级展示，不改变县级告警等级（县级仍按 0.1° 格点最大值与格点计数占比判定）。</p>";
+  }
+
   function renderLegend() {
     var el = document.getElementById("dmLegend");
+    var pm = pixelMeta();
+    if (pm && state.layer === "pixel") {
+      el.innerHTML =
+        "<span><i style=\"background:" + LEVEL_COLOR[3] + "\"></i>严重</span>" +
+        "<span><i style=\"background:" + LEVEL_COLOR[2] + "\"></i>预警</span>" +
+        "<span><i style=\"background:" + LEVEL_COLOR[1] + "\"></i>关注</span>" +
+        "<span class=\"dm-legend-note\">" + esc(pm.short) + " · " + esc(scaleLabel(pm.scale_m)) + "（遥感代理）</span>";
+      return;
+    }
     el.innerHTML =
       "<span><i style=\"background:" + LEVEL_COLOR[3] + "\"></i>严重</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[2] + "\"></i>预警</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[1] + "\"></i>关注</span>" +
       "<span><i style=\"background:" + LEVEL_COLOR[0] + "\"></i>无告警</span>" +
-      (state.data && state.data.basis === "grid_max" ? '<span class="dm-legend-note">格点 0.1° · 约 11 km</span>' : "");
+      (state.data && state.data.basis === "grid_max" ? '<span class="dm-legend-note">格点 0.1° · 约 11 km</span>' : "") +
+      (pm ? '<span class="dm-legend-note">可切换遥感像元层</span>' : "");
   }
 
   function renderAll() {
