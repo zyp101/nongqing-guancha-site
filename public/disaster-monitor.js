@@ -831,12 +831,10 @@
     var countyView = state.level === "county";
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    if (countyView) {
-      // 县级视图：裁剪到县界，显示县内全部格点（含 0 级无告警）
-      var f = state.lastFeatures[0];
-      if (!traceCountyPath(ctx, f)) { ctx.restore(); return; }
-      ctx.clip();
-    }
+    // 各级视图都裁剪到当前层级边界：全国=省界并集，省=市界并集，市=县界并集，县=县界；
+    // 避免下钻后仍把当前行政区外的格点等级画进图里。
+    if (!traceFeaturesPath(ctx, state.lastFeatures)) { ctx.restore(); return; }
+    ctx.clip();
     for (var r = r0; r <= r1; r++) {
       var y = p0[1] + r * ch;
       var runStart = -1, runLv = -1;
