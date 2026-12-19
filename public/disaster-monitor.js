@@ -670,9 +670,12 @@
     var pm = pixelMeta();
     if (!pm || !state.data.pixel) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false;
-    var n = [["grid", "气象格点 0.1°"], ["pixel", "遥感像元 " + scaleLabel(pm.scale_m)]];
+    var n = [
+      ["grid", "灾害等级 · 气象格点 0.1°", "县级告警等级判定口径：0.1° 气象格点（约 11 km），县级取县内格点最高等级"],
+      ["pixel", "灾害位置 · 遥感像元 " + scaleLabel(pm.scale_m), "遥感像元风险代理（MODIS，仅展示灾害空间分布，不改变县级告警等级）"]
+    ];
     el.innerHTML = '<span class="dm-layer-label">图层</span>' + n.map(function (x) {
-      return '<button type="button" data-layer="' + x[0] + '"' + (state.layer === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>";
+      return '<button type="button" data-layer="' + x[0] + '" title="' + x[2] + '"' + (state.layer === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>";
     }).join("");
     el.onclick = function (e) {
       var b = e.target.closest ? e.target.closest("button[data-layer]") : null;
