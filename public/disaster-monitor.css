@@ -10,8 +10,8 @@
 .dm-tabs button.on{background:#fff;color:#145c39;border-color:#fff}
 
 #disasterView{
-  flex:1 1 auto;min-height:0;width:100%;max-width:1720px;margin:0 auto;padding:10px 14px 12px;
-  display:grid;grid-template-columns:262px minmax(0,1fr) 272px;gap:12px
+  flex:1 1 auto;min-height:0;width:100%;max-width:1760px;margin:0 auto;padding:10px 14px 12px;
+  display:grid;grid-template-columns:302px minmax(0,1fr) 322px;gap:12px
 }
 #disasterView[hidden]{display:none!important}
 .dm-card{
@@ -149,6 +149,10 @@
 .dm-warn{font-size:11px;color:#7a5b00;background:#fff8e1;border:1px solid #f2e2a8;border-radius:7px;padding:6px 8px;line-height:1.55;margin-top:10px}
 .dm-empty{padding:26px 8px;text-align:center;color:#7a857e;font-size:12px}
 
+@media (max-width:1520px){
+  /* 中等屏幕：略收两侧栏，保证中间全国地图东西两端完整显示不被裁切 */
+  #disasterView{grid-template-columns:286px minmax(0,1fr) 304px;gap:10px;padding:10px 10px 12px}
+}
 @media (max-width:1180px){
   #disasterView{grid-template-columns:1fr;grid-auto-rows:auto;overflow:auto}
   .dm-left{max-height:440px}
