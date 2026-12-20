@@ -1,4 +1,4 @@
-/* 灾害监测：干旱风险 / 高温事件 / 渍涝风险（v2：0.1° 格点口径）。
+/* 灾害监测：干旱风险 / 高温风险 / 渍涝风险（v2：0.1° 格点口径）。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
    本项目为自定义风险口径，不等同国家标准（GB/T）灾害等级，也不参与长势三级分级。
    地图样式对齐长势监测模块：主体铺满、右下角南海诸岛缩略附图、行政区名称避让标注（放不下时外置并画指引线）；
@@ -13,7 +13,7 @@
   var LEVEL_COLOR = { 3: "#b42318", 2: "#f08c00", 1: "#f5c518", 0: "#eef2ec" };
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
   var TYPE_CHAR = { drought: "旱", heat: "热", flood: "涝" };
-  var TYPES = [["drought", "干旱风险", "干旱风险"], ["heat", "高温事件", "高温事件"], ["flood", "渍涝风险", "渍涝风险"]];
+  var TYPES = [["drought", "干旱风险", "干旱风险"], ["heat", "高温风险", "高温风险"], ["flood", "渍涝风险", "渍涝风险"]];
   var ALERTS_URL = "data/disaster/alerts.json";
   var GEO_FILES = {
     province: "geo/china_province.geojson",
@@ -54,6 +54,12 @@
     gridRaf: 0,
     countyGrid: {},      // typeKey -> { gb: [tot,n1,n2,n3] }（按灾种拆分的县级格点计数，按需加载）
     countyGridLoading: {}, // typeKey -> Promise
+    soil: null,          // 干旱风险土壤墒情（按需加载）
+    soilLoading: null,
+    soilErr: "",
+    water: null,         // 渍涝风险地表水域面积（按需加载）
+    waterLoading: null,
+    waterErr: "",
     layer: "grid",       // grid = 0.1° 气象格点（县级统计口径）；pixel = 二期遥感像元代理（MODIS 250 m / 1 km）
     pixCache: {},        // url -> { w, h, levels }
     pixLoading: {},      // url -> Promise
@@ -167,6 +173,29 @@
         var el = document.getElementById("dmList");
         if (el) el.innerHTML = '<div class="dm-empty">灾害监测数据尚未生成（' + esc(state.loadErr) + '）</div>';
       });
+  }
+
+  function loadJsonCached(rel, cacheKey, loadingKey, errKey, cb) {
+    if (state[cacheKey]) { if (cb) cb(); return state[cacheKey]; }
+    if (state[errKey]) return null;
+    if (state[loadingKey]) {
+      state[loadingKey].then(function () { if (cb) cb(); });
+      return state[loadingKey];
+    }
+    state[errKey] = "";
+    state[loadingKey] = fetch(rel + "?v=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) { state[cacheKey] = d; state[loadingKey] = null; if (cb) cb(); return d; })
+      .catch(function (e) { state[errKey] = String(e && e.message || e); state[loadingKey] = null; if (cb) cb(); });
+    return state[loadingKey];
+  }
+  function ensureSoilData(cb) {
+    var rel = (state.data && state.data.soil_moisture_file) || "data/disaster/soil_moisture.json";
+    return loadJsonCached(rel, "soil", "soilLoading", "soilErr", cb);
+  }
+  function ensureWaterData(cb) {
+    var rel = (state.data && state.data.water_area_file) || "data/disaster/water_area.json";
+    return loadJsonCached(rel, "water", "waterLoading", "waterErr", cb);
   }
 
   function esc(s) {
@@ -1599,6 +1628,114 @@
     return list.filter(function (c) { return c.gb === state.countyGb; });
   }
 
+  function scopeGbMatch(gb) {
+    gb = String(gb || "");
+    if (state.level === "country") return true;
+    if (state.level === "province") return gb.slice(3, 5) === state.provCode;
+    if (state.level === "city") return gb.slice(3, 5) === state.provCode && gb.slice(3, 7) === String(state.cityGb || "").slice(3, 7);
+    if (state.level === "county") return gb === (state.countyGb || state.selectedGb);
+    return false;
+  }
+  function currentCountyGb(rec) {
+    if (rec && rec.gb) return rec.gb;
+    if (state.level === "county") return state.countyGb || state.selectedGb || "";
+    return "";
+  }
+  function areaFmt(v) {
+    if (v == null || !isFinite(v)) return "—";
+    var x = Number(v);
+    return x >= 100 ? x.toFixed(1) : (x >= 10 ? x.toFixed(2) : x.toFixed(3));
+  }
+
+  // 干旱风险：土壤墒情（0–7 cm 表层，ERA5-Land 0.1°）；按需加载 soil_moisture.json
+  function soilSection(rec) {
+    if (state.type !== "drought") return "";
+    var d = state.soil;
+    var title = '<div class="dm-sec-title">土壤墒情（0–7 cm 表层）</div>';
+    if (!d) {
+      ensureSoilData(function () { if (state.type === "drought") renderDetail(); });
+      return title + '<p class="dm-note">' + (state.soilErr ? "土壤墒情数据加载失败：" + esc(state.soilErr) : "土壤墒情数据加载中…") + "</p>";
+    }
+    var cmap = d.counties || {};
+    var gb = currentCountyGb(rec);
+    if (gb) {
+      var a = cmap[gb];
+      if (!a) return title + '<p class="dm-note">该县无 ERA5-Land 土壤墒情数据。</p>';
+      var sm = +a[0], mean = +a[1], z = +a[2], diff = sm - mean;
+      var judge = z <= -1 ? "较前 10 年同期明显偏干" : (z < -0.5 ? "较前 10 年同期偏干" : (z >= 1 ? "较前 10 年同期明显偏湿" : (z > 0.5 ? "较前 10 年同期偏湿" : "接近前 10 年同期")));
+      return title +
+        '<table class="dm-kv">' +
+          "<tr><td>当前 0–7 cm 土壤湿度</td><td>" + fmt(sm, 3) + " m³/m³</td></tr>" +
+          "<tr><td>前 10 年同期均值</td><td>" + fmt(mean, 3) + " m³/m³</td></tr>" +
+          "<tr><td>距平（当前 − 10 年均值）</td><td>" + (diff >= 0 ? "+" : "") + fmt(diff, 3) + " m³/m³</td></tr>" +
+          "<tr><td>土壤湿度 z 分数（zSM）</td><td>" + (z >= 0 ? "+" : "") + fmt(z, 2) + "（" + judge + "）</td></tr>" +
+        "</table>" +
+        '<p class="dm-note">数据源：' + esc(d.source || "ECMWF ERA5-Land 逐日聚合") + "；" + esc(d.window || "") +
+        "；截至 " + esc(d.cutoff || "—") + "。ERA5-Land 为再分析土壤湿度，不是田间实测墒情；MODIS 遥感像元干旱层未使用土壤墒情。</p>";
+    }
+    var sum = 0, sumM = 0, sumZ = 0, n = 0, dry1 = 0, dry2 = 0;
+    Object.keys(cmap).forEach(function (g) {
+      if (!scopeGbMatch(g)) return;
+      var v = cmap[g];
+      if (!v || v[0] == null || v[1] == null) return;
+      sum += +v[0]; sumM += +v[1]; sumZ += +v[2]; n++;
+      if (+v[2] <= -1) dry1++;
+      if (+v[2] <= -2) dry2++;
+    });
+    if (!n) return title + '<p class="dm-note">当前范围内无土壤墒情数据。</p>';
+    var avg = sum / n, avgM = sumM / n, avgZ = sumZ / n;
+    return title +
+      '<table class="dm-kv">' +
+        "<tr><td>县域平均 0–7 cm 土壤湿度</td><td>" + fmt(avg, 3) + " m³/m³</td></tr>" +
+        "<tr><td>前 10 年同期均值</td><td>" + fmt(avgM, 3) + " m³/m³</td></tr>" +
+        "<tr><td>区域平均 zSM</td><td>" + (avgZ >= 0 ? "+" : "") + fmt(avgZ, 2) + "</td></tr>" +
+        "<tr><td>偏干县（zSM ≤ -1 / ≤ -2）</td><td>" + dry1 + " 个（" + pct(n ? dry1 / n : 0) + "） / " + dry2 + " 个</td></tr>" +
+      "</table>" +
+      '<p class="dm-note">当前范围 ' + n + " 个有资料县平均；" + esc(d.source || "ECMWF ERA5-Land 逐日聚合") +
+      "；" + esc(d.window || "") + "；截至 " + esc(d.cutoff || "—") + "。ERA5-Land 为再分析土壤湿度，不是田间实测墒情。</p>";
+  }
+
+  // 渍涝风险：地表水域面积（MOD09GQ 250 m 耕地内疑似水体）；按需加载 water_area.json
+  function waterSection(rec) {
+    if (state.type !== "flood") return "";
+    var d = state.water;
+    var title = '<div class="dm-sec-title">地表水域面积（耕地内疑似水体，MODIS 250 m）</div>';
+    if (!d) {
+      ensureWaterData(function () { if (state.type === "flood") renderDetail(); });
+      return title + '<p class="dm-note">' + (state.waterErr ? "地表水域面积数据加载失败：" + esc(state.waterErr) : "地表水域面积数据加载中…") + "</p>";
+    }
+    var gb = currentCountyGb(rec);
+    var a = null, scopeText = "";
+    if (gb) {
+      a = (d.counties || {})[gb] || null;
+      scopeText = "县级";
+      if (!a) return title + '<p class="dm-note">该县暂无地表水域面积统计。</p>';
+    } else if (state.level === "country" && d.national) {
+      a = [d.national.a1, d.national.a2, d.national.a3]; scopeText = "全国";
+    } else if (state.level === "province" && d.provinces && d.provinces[state.provCode]) {
+      var pv = d.provinces[state.provCode]; a = [pv.a1, pv.a2, pv.a3]; scopeText = shortProv(state.provName);
+    } else {
+      var s1 = 0, s2 = 0, s3 = 0, cnt = 0;
+      Object.keys(d.counties || {}).forEach(function (g) {
+        if (!scopeGbMatch(g)) return;
+        var v = d.counties[g]; if (!v) return;
+        s1 += +v[0]; s2 += +v[1]; s3 += +v[2]; cnt++;
+      });
+      if (cnt) { a = [s1, s2, s3]; scopeText = state.level === "city" ? shortProv(state.cityName) : shortProv(state.provName); }
+    }
+    if (!a) return title + '<p class="dm-note">当前范围暂无地表水域面积统计。</p>';
+    var a1 = +a[0], a2 = +a[1], a3 = +a[2];
+    return title +
+      '<table class="dm-kv">' +
+        "<tr><td>疑似地表水体面积（WI ≥ 0.05）</td><td>" + areaFmt(a1) + " km²</td></tr>" +
+        "<tr><td>其中预警级（WI ≥ 0.20）</td><td>" + areaFmt(a2) + " km²</td></tr>" +
+        "<tr><td>其中严重级（WI ≥ 0.40）</td><td>" + areaFmt(a3) + " km²</td></tr>" +
+      "</table>" +
+      '<p class="dm-note">' + esc(scopeText) + " · 统计时段 " + esc(d.period || "—") + "；" + esc(d.definition || "") +
+      "阈值：" + esc((d.thresholds && d.thresholds.a1) || "WI≥0.05") + " / " + esc((d.thresholds && d.thresholds.a2) || "WI≥0.20") + " / " + esc((d.thresholds && d.thresholds.a3) || "WI≥0.40") +
+      "（累计口径）。该面积为渍涝风险视角下的耕地内非永久性疑似水体面积，不是全口径地表水域面积；250 m MODIS 对细小坑塘/窄沟渠会漏计，不等同国标。</p>";
+  }
+
   function gridSection(gb) {
     var gs = gridStatOf(gb);
     if (!gs || !gs.tot) return "";
@@ -1644,6 +1781,8 @@
         '<div class="dm-dt-sub">' + esc(t.title) + (rec.scope_label ? " · " + esc(rec.scope_label) : "") + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
         '<div class="dm-sec-title">县级面状均值指标（0.1° 格点聚合）</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
+        soilSection(rec) +
+        waterSection(rec) +
         gridSection(rec.gb) +
         '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图底图为县界内 0.1° 格点等级分布（含绿色 0 级格点），标记点位于县内最高等级格点落区中心（无落区时退回县界形心）。格点为气象/土壤产品原生 0.1°（约 11 km）网格，不是 250 m 像元。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
@@ -1682,6 +1821,8 @@
       '<div class="dm-dt-sub">' + esc(sub) + " · 数据截至 " + esc(t.cutoff || "—") + "</div>" +
       '<div class="dm-sec-title">告警概况</div>' +
       '<p class="dm-note">' + overview + "</p>" +
+      soilSection(null) +
+      waterSection(null) +
       (state.level === "county" ? gridSection(state.countyGb) : "") +
       '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
       '<div class="dm-sec-title">数据来源与口径声明</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。<br><b>本页为平台自定义风险分级，不等同国家标准（GB/T）灾害等级。</b></p>" +

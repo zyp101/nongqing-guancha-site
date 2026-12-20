@@ -925,5 +925,3 @@
 
   renderCountry();
 })();
-
-

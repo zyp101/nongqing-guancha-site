@@ -1,4 +1,4 @@
-/* 灾害监测独立模式：干旱风险 / 高温事件 / 渍涝风险。
+/* 灾害监测独立模式：干旱风险 / 高温风险 / 渍涝风险。
    与长势监测页签互斥显示，配色用蓝黄橙红（与长势绿灰红区分）。 */
 .dm-tabs{display:flex;gap:6px;align-items:center;flex:0 0 auto}
 .dm-tabs button{

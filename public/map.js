@@ -2563,5 +2563,3 @@ function renderLegend(data) {
 })();
 
 
-
-

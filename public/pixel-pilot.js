@@ -323,4 +323,3 @@
   window.addEventListener("dataupdate", function () { if (modal) renderModal(); });
   window.NQPixelPilot = { open: openModal };
 })();
-
