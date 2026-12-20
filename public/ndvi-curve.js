@@ -152,16 +152,16 @@
       return polys.length ? { type: "group", children: polys } : null;
     }
     var curAux = c.current;
-    // 当前点
-    var curPoint = [];
-    if (curAux && curAux.k != null) {
-      curPoint = [{
-        name: "2026 当前",
-        value: [curAux.k, curAux.ndvi],
-        symbolSize: 9,
-        itemStyle: { color: "#e8590c", borderColor: "#fff", borderWidth: 1.5 },
-      }];
-    }
+    // 当前点：用单点 line 系列表示（页面 ECharts 为 map/bar/line 精简构建，不含 scatter/custom 系列）
+    var curPointData = labels.map(function (_, i) {
+      return curAux && curAux.k === i && curAux.ndvi != null ? curAux.ndvi : null;
+    });
+    var upper = mean.map(function (m, i) {
+      return m == null || std[i] == null ? null : Math.min(1, +(m + std[i]).toFixed(3));
+    });
+    var lower = mean.map(function (m, i) {
+      return m == null || std[i] == null ? null : Math.max(0, +(m - std[i]).toFixed(3));
+    });
     var stats = "2026 当前期：<b>" + esc(curAux ? (curAux.period || "") : "—") + "</b>";
     if (curAux) {
       var rankTxt = "近 5 年同期第 <b>" + curAux.rank_high + "</b> 高 / 第 <b>" + curAux.rank_low + "</b> 低";
@@ -187,34 +187,37 @@
     }
     var series = [
       {
-        name: "±1σ 波动带", type: "custom", data: [0], silent: true, tooltip: { show: false }, z: 1,
-        renderItem: function (params, api) { return sigmaPolygons(api); },
+        // ±1σ 波动带：上界浅绿面积 + 下界白色遮罩，等价于两条线之间的带状区域
+        name: "±1σ 上界", type: "line", data: upper, smooth: 0.2, showSymbol: false,
+        connectNulls: false, silent: true, z: 1,
+        lineStyle: { opacity: 0, width: 0 }, itemStyle: { opacity: 0 },
+        areaStyle: { color: "rgba(22,101,52,0.16)" },
+        tooltip: { show: false },
       },
       {
-        name: "2021–2025 均值", type: "line", data: mean, smooth: 0.2,
+        name: "±1σ 下界", type: "line", data: lower, smooth: 0.2, showSymbol: false,
+        connectNulls: false, silent: true, z: 2,
+        lineStyle: { opacity: 0, width: 0 }, itemStyle: { opacity: 0 },
+        areaStyle: { color: "#ffffff" },
+        tooltip: { show: false },
+      },
+      {
+        name: "2021–2025 均值", type: "line", data: mean, smooth: 0.2, z: 3,
         symbol: "circle", symbolSize: 5, connectNulls: false,
         lineStyle: { color: "#166534", width: 2.2 }, itemStyle: { color: "#166534" },
         markLine: markLine.length ? { symbol: "none", silent: true, data: markLine } : undefined,
       },
       {
-        name: "2026 当年", type: "line", data: cur, smooth: 0.2,
+        name: "2026 当年", type: "line", data: cur, smooth: 0.2, z: 4,
         symbol: "circle", symbolSize: 5, connectNulls: false,
         lineStyle: { color: "#e8590c", width: 2 }, itemStyle: { color: "#e8590c" },
       },
       {
-        name: "2026 当前点", type: "scatter", data: curPoint, symbolSize: 9,
+        name: "2026 当前点", type: "line", data: curPointData, smooth: false, z: 5,
+        symbol: "circle", symbolSize: 9, showSymbol: true, connectNulls: false,
+        lineStyle: { opacity: 0, width: 0 },
         itemStyle: { color: "#e8590c", borderColor: "#fff", borderWidth: 1.5 },
-        label: { show: true, position: "top", formatter: function (p) { return p.value && p.value[1] != null ? Number(p.value[1]).toFixed(2) : ""; }, fontSize: 10, color: "#9a3412" },
-        tooltip: {
-          trigger: "item",
-          formatter: function () {
-            if (!curAux) return "";
-            return "2026 当前期 " + esc(curAux.period || "") + "<br/>NDVI：" + num(curAux.ndvi) +
-              "<br/>5 年均值：" + num(curAux.mean5) + "（n=" + curAux.n_base + "）" +
-              "<br/>距平：" + (curAux.anom > 0 ? "+" : "") + num(curAux.anom) +
-              "<br/>分位：" + num(curAux.pct, 1) + "% · 第 " + curAux.rank_high + " 高 / 第 " + curAux.rank_low + " 低";
-          },
-        },
+        label: { show: true, position: "top", formatter: function (p) { return p.value != null ? Number(p.value).toFixed(2) : ""; }, fontSize: 10, color: "#9a3412" },
       },
     ];
     chart.setOption({
@@ -236,7 +239,7 @@
           return s;
         },
       },
-      legend: { top: 0, right: 4, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 10, color: "#475569" }, data: ["2021–2025 均值", "±1σ 波动带", "2026 当年", "2026 当前点"] },
+      legend: { top: 0, right: 4, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 10, color: "#475569" }, data: ["2021–2025 均值", "2026 当年", "2026 当前点"] },
       grid: { left: 44, right: 16, top: 34, bottom: 42 },
       xAxis: {
         type: "category", data: labels, boundaryGap: false,
