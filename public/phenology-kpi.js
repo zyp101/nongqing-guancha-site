@@ -1233,34 +1233,31 @@
     }
     var calUnit = state.view.level === "county" ? "县" : "县级单元";
     var periods = ["上旬", "中旬", "下旬"];
-    // 字号放大后 12 列过窄，改为「1—6 月 / 7—12 月」两块，每块 6 列，单元格宽度足够显示完整阶段名
-    function halfBlock(from) {
-      var months = "", cells = "";
-      for (var m = from; m < from + 6; m++) months += "<span>" + (m + 1) + "月</span>";
+    // 1—12 月同排（12 列），每个月占一列，列内自上而下为上旬 / 中旬 / 下旬
+    var months = "", cells = "";
+    for (var m = 0; m < 12; m++) months += "<span>" + (m + 1) + "月</span>";
+    for (var mm = 0; mm < 12; mm++) {
       for (var r = 0; r < 3; r++) {
-        for (var mm = from; mm < from + 6; mm++) {
-          var slot = mm * 3 + r;
-          var c = cal.cells[slot] || { stage: "", count: 0 };
-          var cleanStage = prettyStage(c.stage);
-          var color = c.stage ? stageColor(c.stage) : "";
-          var cls = !c.stage ? " empty" : (!isActiveStage(c.stage) ? " idle" : "");
-          var tip = (mm + 1) + "月" + periods[r] + "：" + (cleanStage || "无记录") +
-            (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : "");
-          cells += '<span class="pk-cal-cell' + cls + '"' +
-            (color ? ' style="background:' + color + '"' : "") +
-            ' title="' + esc(tip) + '">' + esc(shortStage(c.stage)) + "</span>";
-        }
+        var slot = mm * 3 + r;
+        var c = cal.cells[slot] || { stage: "", count: 0 };
+        var cleanStage = prettyStage(c.stage);
+        var color = c.stage ? stageColor(c.stage) : "";
+        var cls = !c.stage ? " empty" : (!isActiveStage(c.stage) ? " idle" : "");
+        var tip = (mm + 1) + "月" + periods[r] + "：" + (cleanStage || "无记录") +
+          (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : "");
+        cells += '<span class="pk-cal-cell' + cls + '"' +
+          (color ? ' style="background:' + color + '"' : "") +
+          ' title="' + esc(tip) + '">' + esc(shortStage(c.stage)) + "</span>";
       }
-      return '<div class="pk-cal-months' + (from > 0 ? " half-b" : "") + '">' + months + '</div>' +
-        '<div class="pk-cal-grid">' + cells + '</div>';
     }
     box.innerHTML =
       '<div class="pk-cal-head"><span class="pk-cal-title">物候日历 · ' + esc(crop) + '</span>' +
         '<span class="pk-cal-meta">' + esc(state.view.name) + " · " + cal.units + " 个" + calUnit + "有记录 · 上/中/下旬</span></div>" +
-      halfBlock(0) + halfBlock(6) +
+      '<div class="pk-cal-months">' + months + '</div>' +
+      '<div class="pk-cal-grid" data-cal-layout="12x3">' + cells + '</div>' +
       '<div class="pk-cal-legend"><span class="pk-cal-key active"></span>生长阶段 ' +
         '<span class="pk-cal-key idle"></span>非生长期 ' +
-        '<span class="pk-cal-key empty"></span>无记录</div>';;
+        '<span class="pk-cal-key empty"></span>无记录</div>';;;
     box.hidden = false;
     if (scroll) scroll.classList.add("has-calendar");
     if (window.requestAnimationFrame) requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
@@ -1722,7 +1719,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=202612189114f30e", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=20261218c8f653bd", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1813,7 +1810,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "202612189114f30e",
+    version: "20261218c8f653bd",
     local: function () { return state.local; }
   };
 })();
