@@ -51,7 +51,7 @@ jobs:
             exit 0
           fi
           git commit -m "chore: 从 CNB 镜像同步最新站点数据"
-          git push
+          git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: 启用 Pages
