@@ -81,7 +81,7 @@ jobs:
 
           if take_pixel or take_disaster:
               # 数据变化时同步 CNB 已更新的版本文件，确保浏览器和 Service Worker 换缓存
-              for name in ("index.html", "data.js", "sw.js", "phenology-kpi.js", "data/version.json"):
+              for name in ("index.html", "data.js", "sw.js", "phenology-kpi.js", "data/version.json", "data/health.json"):
                   src = os.path.join("/tmp/cnb-site/public", name)
                   dst = os.path.join("public", name)
                   if os.path.exists(src):
