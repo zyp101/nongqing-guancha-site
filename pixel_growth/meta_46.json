@@ -38,5 +38,11 @@
  "enc_min": -1.0,
  "enc_max": 1.0,
  "nodata": 255,
- "png_bytes": 84290
+ "png_bytes": 84290,
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "strict_window": true,
+ "window_pad_days": 0
 }

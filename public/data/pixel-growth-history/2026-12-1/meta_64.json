@@ -1,0 +1,61 @@
+{
+ "prov": "64",
+ "period": "2026-12-1",
+ "period_label": "2026年12月上旬",
+ "file": "64.png",
+ "bbox": [
+  104.28317554522333,
+  35.23417123137738,
+  107.66084101351268,
+  39.386633632219805
+ ],
+ "width": 1504,
+ "height": 1849,
+ "res": 0.0022457882102987687,
+ "year": 2026,
+ "prev_year": 2025,
+ "window": "12-01~12-10",
+ "window_cur": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "window_prev": [
+  "2025-12-01",
+  "2025-12-11"
+ ],
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "strict_window": true,
+ "window_pad_days": 0,
+ "hls_fallback": true,
+ "hls_filled_cur_px": 58409,
+ "hls_filled_prev_px": 569,
+ "hls_tiles": 11,
+ "modis_gap_fill": false,
+ "modis_filled_px": 0,
+ "modis_items": [],
+ "modis_note": "MODIS MOD09Q1/MYD09Q1 250 m 8天合成，起止完整落在严格时段内；仅补 S2/HLS 双年同期均缺测的耕地像元",
+ "gap_px": 12371,
+ "cur_scenes": 97,
+ "prev_scenes": 135,
+ "valid_px": 257254,
+ "mean_p": -0.020217,
+ "class_px": [
+  92667,
+  103024,
+  61563
+ ],
+ "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
+ "grade_bins": [
+  -0.1,
+  0.1
+ ],
+ "enc_min": -1.0,
+ "enc_max": 1.0,
+ "nodata": 255,
+ "png_bytes": 304597,
+ "runtime_sec": 770.0,
+ "recompute": "strict_parallel_full_scenes"
+}

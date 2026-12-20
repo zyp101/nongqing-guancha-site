@@ -14,21 +14,38 @@
  "res": 0.0022457882102987687,
  "year": 2026,
  "prev_year": 2025,
- "window": "12-01~12-10（±5天邻窗 11-26~12-15 补测）",
+ "window": "12-01~12-10",
  "window_cur": [
-  "2026-11-26",
-  "2026-12-16"
+  "2026-12-01",
+  "2026-12-11"
  ],
  "window_prev": [
-  "2025-11-26",
-  "2025-12-16"
+  "2025-12-01",
+  "2025-12-11"
  ],
- "valid_px": 476487,
- "mean_p": 0.187807,
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "strict_window": true,
+ "window_pad_days": 0,
+ "hls_fallback": true,
+ "hls_filled_cur_px": 9501,
+ "hls_filled_prev_px": 14773,
+ "hls_tiles": 22,
+ "modis_gap_fill": false,
+ "modis_filled_px": 0,
+ "modis_items": [],
+ "modis_note": "MODIS 补测默认关闭（PIXEL_MODIS_GAP_FILL=0）；无有效 S2/HLS 的耕地像元保持空白",
+ "gap_px": 129142,
+ "cur_scenes": 180,
+ "prev_scenes": 149,
+ "valid_px": 408721,
+ "mean_p": 0.145791,
  "class_px": [
-  80350,
-  121689,
-  274448
+  32588,
+  132463,
+  243670
  ],
  "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
  "grade_bins": [
@@ -38,18 +55,7 @@
  "enc_min": -1.0,
  "enc_max": 1.0,
  "nodata": 255,
- "png_bytes": 673981,
- "window_primary": [
-  "2026-12-01",
-  "2026-12-11"
- ],
- "window_pad_days": 5,
- "fill": {
-  "method": "邻窗补测（保留原有效像元，仅补 NODATA 耕地像元）",
-  "pad_days": 5,
-  "filled_px": 78938,
-  "tiles_filled": 25,
-  "filled_at": "2026-12-19T08:29:17+00:00",
-  "runtime_sec": 652.2
- }
+ "png_bytes": 569998,
+ "runtime_sec": 1422.2,
+ "recompute": "strict_parallel_full_scenes"
 }

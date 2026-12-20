@@ -205,7 +205,7 @@
         "<td>" + (grade ? "<span class='px-badge " + gradeCls(grade) + "'>" + esc(grade) + "</span>"
           : (d.reason === "off_season" ? "<span class='px-badge none'>非生长期</span>"
           : (d.no_data || d.reason === "no_valid_s2_pixel" || (d.prior_px != null && d.prior_px > 0)
-            ? "<span class='px-badge none'>无有效S2像元</span>"
+            ? "<span class='px-badge none'>无有效S2/HLS像元</span>"
             : "<span class='px-badge none'>无分布</span>"))) + "</td>" +
         "<td>" + (has ? fmtDiff(d.value) : "—") + "</td>" +
         "<td>" + (has ? fmtInt(d.valid_px || 0) : "0") + "</td>" +

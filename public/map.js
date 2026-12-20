@@ -237,7 +237,7 @@
   var overlayH = 0;
   var overlayRaf = 0;
 
-  // 旬期追溯状态：默认展示当前日期上一旬；历史期数据从 R2 按期次加载
+  // 旬期追溯状态：默认展示当前日期上一旬；历史期数据优先同源 pixel-growth-history，GitHub raw 兜底
   var PERIOD_MANIFEST = null;
   var CURRENT_PERIOD = "";
   var PERIOD_BUSY = false;
@@ -495,7 +495,7 @@
 
     bar.innerHTML =
       '<div class="stat-kpi"><span>行政区</span><b>' + data.length + "</b></div>" +
-      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 无有效S2 / 无分布</span><b>' + valid +
+      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 无有效S2/HLS / 无分布</span><b>' + valid +
         " / " + offSeason + " / " + noS2 + " / " + noDist + "</b></div>" +
       '<button type="button" class="stat-kpi rank-kpi" data-rank-toggle aria-expanded="' +
         (expanded ? "true" : "false") + '">' +
@@ -556,7 +556,7 @@ function renderLegend(data) {
     var total = data.length || 1;
     var html = "";
     html += '<div class="lg-title"><span>长势指数 P 同比 · ' + escapeHtml(curCropName) +
-      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 无有效S2像元 " + noS2 + " · 无分布 " + noDist + "</span></div>";
+      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 无有效S2/HLS像元 " + noS2 + " · 无分布 " + noDist + "</span></div>";
     html += '<div class="lg-stack">';
     PIXEL_COLORS.forEach(function (col, i) {
       html += '<span style="width:' + (100 / PIXEL_COLORS.length).toFixed(2) + "%;background:" + col +
@@ -571,7 +571,7 @@ function renderLegend(data) {
         (valid ? " · " + Math.round(counts["持平"] / total * 100) + "%" : "") + "</span>" +
       '<span><i style="background:' + GRADE_BY_KEY["差"].color + '"></i>差 ' + counts["差"] +
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
-      '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2像元 ' + noS2 + "</span>" +
+      '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2/HLS像元 ' + noS2 + "</span>" +
       "</div>";
     html += '<div class="lg-note">P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
     box.innerHTML = html;
@@ -628,7 +628,7 @@ function renderLegend(data) {
         val = fmtDiff(d.value);
       } else {
         var ek = emptyKind(d);
-        val = ek === "off" ? "非生长期" : (ek === "s2" ? "无有效S2像元（云/雪遮挡或缺景）" : "无该作物分布");
+        val = ek === "off" ? "非生长期" : (ek === "s2" ? "无有效S2/HLS像元（云/雪遮挡或缺景）" : "无该作物分布");
       }
       return '<button type="button" class="rank-item' +
         (d.gb && d.gb === state.selected ? " active" : "") +
@@ -2062,7 +2062,7 @@ function renderLegend(data) {
         }
         periodEl.textContent = (hasActiveCropInView() ? curCropName + " · " : "当前区域暂无生长期作物 · ") + yr + " " + wc +
           (wp ? (" vs " + py + " " + wp) : (py ? (" vs " + py + " 同期") : "")) +
-          (mixedWin ? " · 严格时段重算进行中（当前暂为旧版邻窗结果）" : "");
+          (mixedWin ? " · 部分省份仍为旧版邻窗结果（严格时段重算未完成）" : "");
       }
     }
 
