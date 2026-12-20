@@ -10,7 +10,7 @@ name: 从 CNB 镜像同步最新数据（双向兜底）
 
 on:
   schedule:
-    - cron: "30 0 * * *"   # 每日 08:30 北京时间，排在 CNB 08:30 灾害任务之后；有更新才提交
+    - cron: "30 4 * * *"   # 每日 12:30 北京时间，避开 CNB 08:30 灾害与 09:10 像元任务；有更新才提交
   workflow_dispatch:
 
 permissions:
