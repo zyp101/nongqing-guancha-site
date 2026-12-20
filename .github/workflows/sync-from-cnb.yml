@@ -1,10 +1,10 @@
 name: 从 CNB 镜像同步最新数据（双向兜底）
 
-# 背景：CNB 公开镜像仓按与 GitHub Actions 相同的规则独立执行定时刷新；
-# 推送后 CNB 自动部署 Cloudflare Workers，但 GitHub Pages 需要公开仓更新才会重建。
-# 本工作流每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
+# 背景：CNB 公开镜像仓按与 GitHub Actions 相同的规则独立执行定时刷新，
+# 并在更新后直接推送 GitHub Pages 的 gh-pages 分支（不经过 GitHub Actions）。
+# 本工作流是 GitHub 侧的兜底同步：每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
 #   - 只同步更新的数据组（长势 / 灾害），不覆盖 GitHub 较新的数据；
-#   - 同步后更新资源版本并直接发布 GitHub Pages（用 GITHUB_TOKEN 推送不会触发其他工作流）；
+#   - 同步后更新 main，并把 public/ 强制推送到 gh-pages 分支完成 Pages 发布；
 #   - 若 CNB 的数据是从 GitHub 拉取的（时间戳相同），本工作流不会产生重复提交。
 # 规则与 GitHub Actions 对齐：长势每月 4/14/24 日、灾害每日、灾害像元每周一。
 
@@ -15,8 +15,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: sync-from-cnb
@@ -25,9 +23,6 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     timeout-minutes: 25
     steps:
       - name: 检出公开站点仓
@@ -90,7 +85,7 @@ jobs:
           print(f"take_pixel={take_pixel} take_disaster={take_disaster}")
           PY
 
-      - name: 有差异才提交并推送
+      - name: 有差异才提交并推送 main
         id: commit
         run: |
           git config user.name "github-actions[bot]"
@@ -105,19 +100,20 @@ jobs:
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: 启用 Pages
-        if: steps.commit.outputs.changed == 'true'
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: 上传 public/ 构建产物
-        if: steps.commit.outputs.changed == 'true'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-
-      - name: 发布到 GitHub Pages
-        if: steps.commit.outputs.changed == 'true'
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: 推送 public/ 到 gh-pages 分支（完成 Pages 发布）
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/nq-gh-pages
+          mkdir -p /tmp/nq-gh-pages
+          cp -a public/. /tmp/nq-gh-pages/
+          touch /tmp/nq-gh-pages/.nojekyll
+          cd /tmp/nq-gh-pages
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "deploy: 从 CNB 同步后发布公开站点"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages

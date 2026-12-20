@@ -1,7 +1,8 @@
-name: 发布站点构建产物
+name: 发布站点到 GitHub Pages（gh-pages 分支）
 
-# 公开仓库仅保留构建产物 public/ 与展示数据；源码、算法与刷新工作流在私有仓库
-# zyp101/nongqing-guancha-site-src 中构建，完成后推送到本仓库并触发本工作流上线。
+# 公开仓库仅保留构建产物 public/ 与展示数据；源码、算法与刷新工作流在私有仓库。
+# GitHub Pages 现改为从 gh-pages 分支直接发布：本工作流把 public/ 推到 gh-pages，
+# 不再依赖 Pages Actions 部署队列（避免 Actions 额度受限时无法更新）。
 
 on:
   push:
@@ -9,9 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -19,25 +18,25 @@ concurrency:
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: 检出公开构建产物
         uses: actions/checkout@v4
 
-      - name: 启用 Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: 上传 public/ 构建产物
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-
-      - name: 发布到 GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: 推送 public/ 到 gh-pages 分支
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/nq-gh-pages
+          mkdir -p /tmp/nq-gh-pages
+          cp -a public/. /tmp/nq-gh-pages/
+          touch /tmp/nq-gh-pages/.nojekyll
+          cd /tmp/nq-gh-pages
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "deploy: 发布公开站点构建产物"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
