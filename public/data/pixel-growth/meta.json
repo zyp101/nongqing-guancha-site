@@ -4,7 +4,7 @@
  "period_label": "2026年12月上旬",
  "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭",
  "mask": "ESA WorldCover 2021 class 40 耕地 + 省界",
- "aggregation": "250 m 像元：P = 上一旬（10 天）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；仅作物生长期内计算",
+ "aggregation": "250 m 像元：P = 严格时段 [2026-12-01 ~ 2026-12-11)（半开区间，最后一日为 2026-12-10）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；无 ±邻窗外扩；无有效 S2/HLS 像元保持空白；仅作物生长期内计算",
  "strict_window": true,
  "hls_fallback": true,
  "s1_note": "Sentinel-1 RTC 仅标注缺失区同窗口存在 SAR 观测，不参与 NDVI 同比计算",

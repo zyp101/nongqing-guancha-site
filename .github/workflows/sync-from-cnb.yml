@@ -1,0 +1,72 @@
+name: 从 CNB 镜像同步最新站点（GitHub Actions 受限期间兜底）
+
+# 背景：CNB 公开镜像仓每天 05:30（北京时间）自动检查并刷新严格时段长势数据；
+# 推送后 CNB 会自动部署 Cloudflare Workers，但 GitHub Pages 需要公开仓更新才会重建。
+# 本工作流每天从 CNB 公开镜像拉取 public/ 与根目录长势副本，内容有变化才提交并直接发布 Pages。
+# 注意：用 GITHUB_TOKEN 推送不会触发其他工作流，因此这里同步后直接执行 Pages 部署步骤。
+
+on:
+  schedule:
+    - cron: "0 23 * * *"   # 每日 07:00 北京时间（CNB 05:30 任务之后）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sync-from-cnb
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 25
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v4
+
+      - name: 拉取 CNB 公开镜像仓
+        run: |
+          git clone --depth 1 https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git /tmp/cnb-site
+          rsync -a --delete /tmp/cnb-site/public/ public/
+          rm -rf pixel_growth pixel_growth_history
+          cp -r /tmp/cnb-site/public/data/pixel-growth pixel_growth
+          cp -r /tmp/cnb-site/public/data/pixel-growth-history pixel_growth_history
+          cp /tmp/cnb-site/public/data/pixel-growth-history.json pixel_growth_history.json
+
+      - name: 有差异才提交并推送
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public pixel_growth pixel_growth_history pixel_growth_history.json
+          if git diff --cached --quiet; then
+            echo "两平台内容已一致，无需提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore: 从 CNB 镜像同步最新站点数据"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 启用 Pages
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 上传 public/ 构建产物
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: 发布到 GitHub Pages
+        if: steps.commit.outputs.changed == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
