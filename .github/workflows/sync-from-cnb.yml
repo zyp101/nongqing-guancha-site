@@ -1,13 +1,16 @@
-name: 从 CNB 镜像同步最新站点（GitHub Actions 受限期间兜底）
+name: 从 CNB 镜像同步最新数据（双向兜底）
 
-# 背景：CNB 公开镜像仓每天 05:30（北京时间）自动检查并刷新严格时段长势数据；
-# 推送后 CNB 会自动部署 Cloudflare Workers，但 GitHub Pages 需要公开仓更新才会重建。
-# 本工作流每天从 CNB 公开镜像拉取 public/ 与根目录长势副本，内容有变化才提交并直接发布 Pages。
-# 注意：用 GITHUB_TOKEN 推送不会触发其他工作流，因此这里同步后直接执行 Pages 部署步骤。
+# 背景：CNB 公开镜像仓按与 GitHub Actions 相同的规则独立执行定时刷新；
+# 推送后 CNB 自动部署 Cloudflare Workers，但 GitHub Pages 需要公开仓更新才会重建。
+# 本工作流每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
+#   - 只同步更新的数据组（长势 / 灾害），不覆盖 GitHub 较新的数据；
+#   - 同步后更新资源版本并直接发布 GitHub Pages（用 GITHUB_TOKEN 推送不会触发其他工作流）；
+#   - 若 CNB 的数据是从 GitHub 拉取的（时间戳相同），本工作流不会产生重复提交。
+# 规则与 GitHub Actions 对齐：长势每月 4/14/24 日、灾害每日、灾害像元每周一。
 
 on:
   schedule:
-    - cron: "0 23 * * *"   # 每日 07:00 北京时间（CNB 05:30 任务之后）
+    - cron: "30 0 * * *"   # 每日 08:30 北京时间，排在 CNB 08:30 灾害任务之后；有更新才提交
   workflow_dispatch:
 
 permissions:
@@ -33,11 +36,59 @@ jobs:
       - name: 拉取 CNB 公开镜像仓
         run: |
           git clone --depth 1 https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git /tmp/cnb-site
-          rsync -a --delete /tmp/cnb-site/public/ public/
-          rm -rf pixel_growth pixel_growth_history
-          cp -r /tmp/cnb-site/public/data/pixel-growth pixel_growth
-          cp -r /tmp/cnb-site/public/data/pixel-growth-history pixel_growth_history
-          cp /tmp/cnb-site/public/data/pixel-growth-history.json pixel_growth_history.json
+
+      - name: 仅同步比 GitHub 更新的数据组
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil
+
+          def load(p):
+              try:
+                  with open(p, encoding="utf-8") as f:
+                      return json.load(f)
+              except Exception:
+                  return {}
+
+          def gen(x):
+              return str((x or {}).get("generated_at") or "")
+
+          cnb_p = load("/tmp/cnb-site/public/data/pixel-growth/meta.json")
+          loc_p = load("public/data/pixel-growth/meta.json")
+          cnb_d = load("/tmp/cnb-site/public/data/disaster/alerts.json")
+          loc_d = load("public/data/disaster/alerts.json")
+
+          take_pixel = bool(cnb_p) and (
+              (gen(cnb_p) > gen(loc_p)) or
+              (bool(cnb_p.get("period")) and cnb_p.get("period") != loc_p.get("period"))
+          )
+          take_disaster = bool(cnb_d) and gen(cnb_d) > gen(loc_d)
+
+          if take_pixel:
+              shutil.rmtree("public/data/pixel-growth", ignore_errors=True)
+              shutil.copytree("/tmp/cnb-site/public/data/pixel-growth", "public/data/pixel-growth")
+              shutil.rmtree("public/data/pixel-growth-history", ignore_errors=True)
+              shutil.copytree("/tmp/cnb-site/public/data/pixel-growth-history", "public/data/pixel-growth-history")
+              shutil.copy2("/tmp/cnb-site/public/data/pixel-growth-history.json", "public/data/pixel-growth-history.json")
+              shutil.rmtree("pixel_growth", ignore_errors=True)
+              shutil.copytree("public/data/pixel-growth", "pixel_growth")
+              shutil.rmtree("pixel_growth_history", ignore_errors=True)
+              shutil.copytree("public/data/pixel-growth-history", "pixel_growth_history")
+              shutil.copy2("public/data/pixel-growth-history.json", "pixel_growth_history.json")
+
+          if take_disaster:
+              shutil.rmtree("public/data/disaster", ignore_errors=True)
+              shutil.copytree("/tmp/cnb-site/public/data/disaster", "public/data/disaster")
+
+          if take_pixel or take_disaster:
+              # 数据变化时同步 CNB 已更新的版本文件，确保浏览器和 Service Worker 换缓存
+              for name in ("index.html", "data.js", "sw.js", "phenology-kpi.js", "data/version.json"):
+                  src = os.path.join("/tmp/cnb-site/public", name)
+                  dst = os.path.join("public", name)
+                  if os.path.exists(src):
+                      shutil.copy2(src, dst)
+
+          print(f"take_pixel={take_pixel} take_disaster={take_disaster}")
+          PY
 
       - name: 有差异才提交并推送
         id: commit
@@ -46,11 +97,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A public pixel_growth pixel_growth_history pixel_growth_history.json
           if git diff --cached --quiet; then
-            echo "两平台内容已一致，无需提交"
+            echo "两平台数据一致，无需提交"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "chore: 从 CNB 镜像同步最新站点数据"
+          git commit -m "chore: 从 CNB 镜像同步最新数据"
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
