@@ -838,6 +838,26 @@
     });
     return true;
   }
+  function drawBoundaryOverlay(ctx) {
+    // 叠加层（格点填色 / 遥感像元）位于底图之上，会把 ECharts 原生行政边界盖住；
+    // 因此填色结束后在画布上按同一投影重描当前层级的全部行政边界（含内部市县界）。
+    if (!state.lastFeatures || !state.lastFeatures.length) return;
+    ctx.save();
+    if (!traceFeaturesPath(ctx, state.lastFeatures)) { ctx.restore(); return; }
+    var lw = state.level === "country" ? 0.9 : (state.level === "province" ? 1.15 : (state.level === "city" ? 1.15 : 1.7));
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    if (state.level !== "country") {
+      // 浅色描边打底，避免强填色（红/橙）把深色边界淹没
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = lw + 1.3;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = state.level === "county" ? "#020617" : "#0f172a";
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    ctx.restore();
+  }
   function renderGrid() {
     var cvs = document.getElementById("dmGridCanvas");
     var stage = document.getElementById("dmMapStage");
@@ -849,6 +869,7 @@
     ctx.clearRect(0, 0, W, H);
     if (state.mode === "disaster" && state.layer === "pixel" && pixelMeta()) {
       if (state.chart && state.lastFeatures.length) renderPixelLayer(ctx, W, H);
+      drawBoundaryOverlay(ctx);
       return;
     }
     var gm = gridMeta(), g = state.gridCache[state.type];
@@ -903,16 +924,7 @@
       ctx.stroke();
     }
     ctx.restore();
-    if (countyView) {
-      // 县界描边（覆盖在格点之上，保持下一级导航的轮廓感）
-      ctx.save();
-      if (traceCountyPath(ctx, state.lastFeatures[0])) {
-        ctx.strokeStyle = "#020617";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    drawBoundaryOverlay(ctx);
   }
   // 县内最高等级格点的中心坐标（县级视图“灾害位置”标记定位用）；无告警返回 null
   function peakCellPoint(gb) {
