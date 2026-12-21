@@ -3,10 +3,11 @@ name: 从 CNB 镜像同步最新数据（双向兜底）
 # 背景：CNB 公开镜像仓按与 GitHub Actions 相同的规则独立执行定时刷新，
 # 并在更新后直接推送 GitHub Pages 的 gh-pages 分支（不经过 GitHub Actions）。
 # 本工作流是 GitHub 侧的兜底同步：每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
-#   - 只同步更新的数据组（长势 / 灾害），不覆盖 GitHub 较新的数据；
-#   - 同步后更新 main，并把 public/ 强制推送到 gh-pages 分支完成 Pages 发布；
-#   - 若 CNB 的数据是从 GitHub 拉取的（时间戳相同），本工作流不会产生重复提交。
-# 规则与 GitHub Actions 对齐：长势每月 4/14/24 日、灾害每日、灾害像元每周一。
+#   - 先做完整性校验（必需文件/PNG/JSON/期次/严格窗口/来源），不完整直接保留本地；
+#   - 长势按期次 + generated_at + 来源等级比较，只进不退；灾害按 generated_at + 来源等级比较；
+#   - 历史长势按期合并，保留 GitHub 独有历史期，不整目录覆盖；
+#   - 拒绝 peer_fallback / 本平台回传数据回灌，避免两平台来回覆盖；
+#   - 同步后更新 main，并把 public/ 强制推送到 gh-pages 分支完成 Pages 发布。
 
 on:
   schedule:
@@ -23,108 +24,19 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: 检出公开站点仓
         uses: actions/checkout@v4
 
       - name: 拉取 CNB 公开镜像仓
         run: |
+          rm -rf /tmp/cnb-site
           git clone --depth 1 https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git /tmp/cnb-site
 
-      - name: 仅同步比 GitHub 更新的数据组
+      - name: 校验并同步比 GitHub 更新的数据组
         run: |
-          python3 - <<'PY'
-          import json, os, shutil
-
-          def load(p):
-              try:
-                  with open(p, encoding="utf-8") as f:
-                      return json.load(f)
-              except Exception:
-                  return {}
-
-          def gen(x):
-              return str((x or {}).get("generated_at") or "")
-
-          def pixel_rank(m):
-              src = str((m or {}).get("source_provider") or "")
-              if src == "peer_fallback":
-                  return 0
-              if src in ("cnb_aws_earth_search", "github_aws_earth_search", "github_planetary_computer", "pc", "aws"):
-                  return 3
-              return 2 if src else 1
-
-          def disaster_rank(d):
-              cls = str((d or {}).get("provider_class") or "").lower()
-              if cls == "peer_fallback":
-                  return 0
-              if cls.startswith("cnb_openmeteo"):
-                  return 1
-              if cls in ("cnb_cds_gesdisc", "gee", "gee_imerg"):
-                  return 3
-              return 2 if cls else 1
-
-          cnb_p = load("/tmp/cnb-site/public/data/pixel-growth/meta.json")
-          loc_p = load("public/data/pixel-growth/meta.json")
-          cnb_d = load("/tmp/cnb-site/public/data/disaster/alerts.json")
-          loc_d = load("public/data/disaster/alerts.json")
-          cnb_h = load("/tmp/cnb-site/public/data/pixel-growth-history.json")
-          loc_h = load("public/data/pixel-growth-history.json")
-
-          # 只允许“同等级或更高等级、且时间更新”的 CNB 结果覆盖 GitHub 公开数据；
-          # CNB 的 peer_fallback / Open-Meteo 低优先级回退不得覆盖 GitHub 的 GEE/CDS 主结果。
-          newer_pixel = (gen(cnb_p) > gen(loc_p)) or (
-              bool(cnb_p.get("period")) and cnb_p.get("period") != loc_p.get("period")
-          )
-          take_pixel = bool(cnb_p) and newer_pixel and pixel_rank(cnb_p) >= pixel_rank(loc_p)
-          take_disaster = bool(cnb_d) and gen(cnb_d) > gen(loc_d) and disaster_rank(cnb_d) >= disaster_rank(loc_d)
-
-          cnb_periods = (cnb_h.get("periods") or {})
-          loc_periods = (loc_h.get("periods") or {})
-          take_history = bool(cnb_periods) and (
-              set(cnb_periods.keys()) - set(loc_periods.keys())
-              or str(cnb_h.get("updated_at") or "") > str(loc_h.get("updated_at") or "")
-          )
-
-          if take_pixel:
-              shutil.rmtree("public/data/pixel-growth", ignore_errors=True)
-              shutil.copytree("/tmp/cnb-site/public/data/pixel-growth", "public/data/pixel-growth")
-              shutil.rmtree("pixel_growth", ignore_errors=True)
-              shutil.copytree("public/data/pixel-growth", "pixel_growth")
-
-          if take_history:
-              shutil.rmtree("public/data/pixel-growth-history", ignore_errors=True)
-              shutil.copytree("/tmp/cnb-site/public/data/pixel-growth-history", "public/data/pixel-growth-history")
-              shutil.copy2("/tmp/cnb-site/public/data/pixel-growth-history.json", "public/data/pixel-growth-history.json")
-              shutil.rmtree("pixel_growth_history", ignore_errors=True)
-              shutil.copytree("public/data/pixel-growth-history", "pixel_growth_history")
-              shutil.copy2("public/data/pixel-growth-history.json", "pixel_growth_history.json")
-
-          if take_disaster:
-              shutil.rmtree("public/data/disaster", ignore_errors=True)
-              shutil.copytree("/tmp/cnb-site/public/data/disaster", "public/data/disaster")
-
-          # 无论数据组是否更新，都把 CNB 已构建发布的顶层前端代码/版本文件同步到公开仓 main，
-          # 避免公开仓 main 缺少仅由 CNB 直接部署到 Workers / gh-pages 的页面模块（如 monitoring-views.*）。
-          for entry in os.listdir("/tmp/cnb-site/public"):
-              src = os.path.join("/tmp/cnb-site/public", entry)
-              if os.path.isfile(src):
-                  shutil.copy2(src, os.path.join("public", entry))
-          # 同步 CNB 已发布的农业气象、数据维护与清理后物候数据（GitHub 侧不再单独构建这些目录）
-          for sub in ("data/agromet", "data/maintenance"):
-              src_dir = os.path.join("/tmp/cnb-site/public", sub)
-              dst_dir = os.path.join("public", sub)
-              if os.path.isdir(src_dir):
-                  shutil.rmtree(dst_dir, ignore_errors=True)
-                  shutil.copytree(src_dir, dst_dir)
-          phen_src = "/tmp/cnb-site/public/data/phenology-county.json"
-          if os.path.exists(phen_src):
-              os.makedirs("public/data", exist_ok=True)
-              shutil.copy2(phen_src, "public/data/phenology-county.json")
-
-          print(f"take_pixel={take_pixel} take_disaster={take_disaster} take_history={take_history}")
-          PY
+          python3 sync_from_cnb.py --cnb-root /tmp/cnb-site --dest-root .
 
       - name: 有差异才提交并推送 main
         id: commit
@@ -137,11 +49,12 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "chore: 从 CNB 镜像同步最新数据"
+          git commit -m "chore: 从 CNB 镜像同步最新数据（完整性/期次/来源校验）"
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: 推送 public/ 到 gh-pages 分支（完成 Pages 发布）
+        if: steps.commit.outputs.changed == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
