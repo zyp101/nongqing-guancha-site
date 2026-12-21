@@ -168,4 +168,16 @@
 .dm-layerbar button:hover{border-color:#8aa595;color:#1f3a2c}
 .dm-layerbar button.on{background:#1f5c3f;border-color:#1f5c3f;color:#fff;font-weight:600}
 
-
+/* 当前作物期影响研判 */
+.dm-imp-item{border:1px solid #e3ebe6;border-radius:8px;padding:6px 8px;margin:5px 0;background:#fbfdfc}
+.dm-imp-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dm-imp-head b{font-size:12.5px;color:#15241c}
+.dm-imp-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;color:#fff}
+.dm-imp-badge.imp3{background:#b42318}.dm-imp-badge.imp2{background:#e07b00}.dm-imp-badge.imp1{background:#d4a700;color:#4a3a00}.dm-imp-badge.imp0{background:#8a968f}
+.dm-imp-sub{font-size:11px;color:#4c5c52;margin-top:2px}
+.dm-imp-txt{font-size:11px;color:#5c6b61;line-height:1.55;margin-top:3px}
+.dm-impact-kv td{width:auto!important;text-align:left!important;padding:4px 3px!important}
+.dm-impact-kv td:first-child{color:#25332a!important;width:22%!important}
+.dm-impact-kv td:nth-child(2){color:#5c6b61!important}
+.dm-impact-kv td:nth-child(3),.dm-impact-kv td:last-child{text-align:right!important;white-space:nowrap}
+.dm-impact-kv tr:first-child td{color:#7a857e!important;font-size:10.5px;border-bottom:1px solid #dfe8e2}

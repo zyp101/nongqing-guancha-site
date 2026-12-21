@@ -61,6 +61,9 @@
     waterLoading: null,
     waterErr: "",
     layer: "grid",       // grid = 0.1° 气象格点（县级统计口径）；pixel = 二期遥感像元代理（MODIS 250 m / 1 km）
+    phenology: null,     // 县级物候历（按需加载：当前作物期影响研判）
+    phenologyPromise: null,
+    phenologyErr: "",
     pixCache: {},        // url -> { w, h, levels }
     pixLoading: {},      // url -> Promise
     badgeOld: ""
@@ -1796,6 +1799,234 @@
     return false;
   }
 
+  // ---------- 当前作物期影响研判（基于县级物候历 + 当前灾种告警等级） ----------
+  var PH_XUN = ["上旬", "中旬", "下旬"];
+  var IMPACT_LEVEL = {
+    3: { cls: "imp3", label: "高影响" },
+    2: { cls: "imp2", label: "中高影响" },
+    1: { cls: "imp1", label: "中等影响" },
+    0: { cls: "imp0", label: "偏低影响" }
+  };
+  var STAGE_SENS = {
+    freeze: {
+      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "起身期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "现蕾期", "蕾薹期", "抽薹期", "移栽期", "插秧期", "缓苗期", "发根缓苗期", "还苗期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "花铃期", "坐果期", "结果期", "果实膨大期", "开花下针期", "萌芽期", "春茶期"],
+      low: ["成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", "休眠期", ""]
+    },
+    drought: {
+      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "起身期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "开花下针期", "结铃期", "花铃期", "坐果期", "结果期", "果实膨大期", "块根膨大期", "块茎形成期", "块茎膨大期", "薯块膨大期", "茎叶旺长期", "伸长期", "蕾薹期", "抽薹期", "分枝期", "发棵期", "莲座期", "结球期"],
+      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
+    },
+    heat: {
+      high: ["孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "花铃期", "开花下针期", "结铃期", "坐果期", "结果期", "果实膨大期", "花芽分化期", "块茎膨大期", "薯块膨大期", "淀粉积累期", "吐絮期"],
+      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
+    },
+    flood: {
+      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "花铃期", "开花下针期", "坐果期", "结果期", "果实膨大期", "块根膨大期", "块茎形成期", "块茎膨大期", "薯块膨大期", "移栽期", "插秧期", "缓苗期", "发根缓苗期", "还苗期"],
+      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
+    }
+  };
+  var IMPACT_TEXT = {
+    freeze: {
+      high: "当前处于{stage}，抗寒能力较弱；{metrics}，存在受冻风险，可能造成叶片/幼苗受冻、分蘖减少或返青受阻。",
+      mid: "当前处于{stage}，仍有一定抗寒能力；{metrics}，持续低温可能造成轻度冻害或长势受抑，需关注越冬安全。",
+      low: "当前处于{stage}，非冻害敏感期，直接冻害影响有限。",
+      inactive: "当前旬无在田生长期作物记录，冻害对当季作物直接影响有限；如存在越冬作物或设施农业仍需关注低温。"
+    },
+    drought: {
+      high: "当前处于{stage}，正值需水关键期；{metrics}，可能抑制生长、影响结实或灌浆，导致穗粒数/千粒重下降。",
+      mid: "当前处于{stage}，有一定需水需求；{metrics}，持续缺墒可能使长势偏弱、生育进程推迟。",
+      low: "当前处于{stage}，非主要需水敏感期，直接减产影响相对有限，但仍需关注旱情延续。",
+      inactive: "当前旬无在田生长期作物记录，干旱对当季作物直接影响有限。"
+    },
+    heat: {
+      high: "当前处于{stage}，正值温度敏感期；{metrics}，可能造成花粉败育、结实率下降或灌浆期缩短。",
+      mid: "当前处于{stage}，高温敏感度一般；{metrics}，持续高温可能使长势受抑、发育进程加快。",
+      low: "当前处于{stage}，非高温敏感期，直接热害影响有限。",
+      inactive: "当前旬无在田生长期作物记录，高温热害对当季作物直接影响有限。"
+    },
+    flood: {
+      high: "当前处于{stage}，耐涝能力较弱；{metrics}，可能造成土壤过湿、根系缺氧、烂根或倒伏。",
+      mid: "当前处于{stage}，耐涝能力一般；{metrics}，局地积水可能造成短时渍害和长势偏弱。",
+      low: "当前处于{stage}，非渍涝敏感期，直接渍涝影响有限。",
+      inactive: "当前旬无在田生长期作物记录，渍涝对当季作物直接影响有限。"
+    }
+  };
+  var MAIN_CROP_RANK = {
+    "冬小麦": 1, "春小麦": 2, "中稻和一季晚稻": 3, "晚稻": 4, "双季晚稻": 4,
+    "玉米": 5, "春玉米": 5, "夏玉米": 5, "大豆": 6, "油菜": 7, "甘蔗": 8, "棉花": 9
+  };
+
+  function currentXunInfo() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    var x = day <= 10 ? 0 : (day <= 20 ? 1 : 2);
+    return { month: m, xun: x, idx: (m - 1) * 3 + x, label: m + "月" + PH_XUN[x] };
+  }
+
+  function stageSensitivity(type, stage) {
+    var rule = STAGE_SENS[type] || STAGE_SENS.drought;
+    var s = String(stage || "");
+    if (!s || rule.low.indexOf(s) >= 0) return { score: 0, word: "非敏感期" };
+    if (rule.high.indexOf(s) >= 0) return { score: 2, word: "高敏感" };
+    return { score: 1, word: "中等敏感" };
+  }
+
+  function impactRating(lv, sens) {
+    var s = sens && sens.score ? Number(lv || 0) + sens.score : 0;
+    var level = s >= 5 ? 3 : (s === 4 ? 2 : (s === 3 ? 1 : 0));
+    return IMPACT_LEVEL[level];
+  }
+
+  function ensurePhenology(cb) {
+    if (state.phenology) { if (cb) cb(); return; }
+    if (state.phenologyPromise) {
+      state.phenologyPromise.then(function () { if (cb) cb(); });
+      return;
+    }
+    state.phenologyErr = "";
+    state.phenologyPromise = fetch("data/phenology-county.json").then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || !d.county || !d.meta || !d.meta.stages) throw new Error("物候文件格式异常");
+      state.phenology = d;
+      state.phenologyPromise = null;
+      if (cb) cb();
+    }).catch(function (e) {
+      state.phenologyPromise = null;
+      state.phenologyErr = String((e && e.message) || e);
+      if (cb) cb();
+    });
+  }
+
+  function activeCropRows(ph, code, idx, type, lv) {
+    var rec = ph && ph.county && ph.county[String(code || "").replace(/^156/, "")];
+    if (!rec || !rec.c) return [];
+    var stages = (ph.meta && ph.meta.stages) || [];
+    var out = [];
+    Object.keys(rec.c).forEach(function (name) {
+      var obj = rec.c[name];
+      var v = obj && obj.v;
+      if (!v || idx >= v.length) return;
+      var sid = v[idx];
+      var st = (sid != null && stages[sid]) ? String(stages[sid]) : "";
+      if (!st || st === "非生长期" || st === "休眠期") return;
+      var sens = stageSensitivity(type, st);
+      var rating = impactRating(lv, sens);
+      out.push({
+        name: name, stage: st, sens: sens, rating: rating,
+        rank: MAIN_CROP_RANK[name] || 99,
+        score: sens.score ? Number(lv || 0) + sens.score : 0,
+        lv: lv
+      });
+    });
+    out.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return String(a.name).localeCompare(String(b.name), "zh-CN");
+    });
+    return out;
+  }
+
+  function metricBrief(type, rec) {
+    var m = (rec && rec.m) || {};
+    var parts = [];
+    if (type === "drought") {
+      if (m.p30 != null) parts.push("近30天降水 " + fmt(m.p30, 1) + " mm（前10年同期 " + fmt(m.p30_mean, 1) + " mm）");
+      if (m.sm != null) parts.push("0–7cm土壤湿度 " + fmt(m.sm, 3) + " m³/m³（z=" + fmt(m.zsm, 2) + "）");
+    } else if (type === "heat") {
+      if (m.tdays != null) parts.push("近10天≥35℃ " + fmt(m.tdays, 1) + " 天");
+      if (m.tmax != null) parts.push("最高气温 " + fmt(m.tmax, 1) + "℃");
+    } else if (type === "flood") {
+      if (m.p24 != null) parts.push("近24h降水 " + fmt(m.p24, 1) + " mm");
+      if (m.p72 != null) parts.push("近72h降水 " + fmt(m.p72, 1) + " mm（z=" + fmt(m.z72, 2) + "）");
+    } else if (type === "freeze") {
+      if (m.fdays != null) parts.push("近10天≤0℃ " + fmt(m.fdays, 1) + " 天");
+      if (m.tmin != null) parts.push("最低气温 " + fmt(m.tmin, 1) + "℃");
+    }
+    return parts.join("；");
+  }
+
+  function impactHeading(type) {
+    var t = typeData();
+    return (t && t.title) || (type + "风险");
+  }
+
+  function impactCountySection(rec) {
+    if (!rec) return "";
+    var title = '<div class="dm-sec-title">当前作物期影响研判</div>';
+    if (state.phenologyErr) return title + '<p class="dm-note">县级物候历加载失败，暂无法生成影响研判：' + esc(state.phenologyErr) + "</p>";
+    if (!state.phenology) {
+      ensurePhenology(function () { if (state.mode === "disaster") renderDetail(); });
+      return title + '<p class="dm-note">县级物候历加载中，稍后显示当前作物期影响研判…</p>';
+    }
+    var x = currentXunInfo();
+    var code = countyCode(rec.gb);
+    var rows = activeCropRows(state.phenology, code, x.idx, state.type, rec.lv);
+    var head = '<p class="dm-note">评估时点：<b>' + esc(x.label) + '</b>（县级物候历）；当前灾种：<b>' + esc(impactHeading(state.type)) +
+      '</b>（' + (LEVEL_NAME[rec.lv] || "—") + (rec.scope_label ? "，" + esc(rec.scope_label) : "") + '）。</p>';
+    if (!rows.length) {
+      return title + head + '<p class="dm-note">该县物候历当前无在田生长期作物记录（可能为非生长期或物候库未覆盖），' + esc(impactHeading(state.type)) + "对当季作物的直接影响有限。</p>" +
+        '<p class="dm-note">说明：本研判依据县级物候历与气象/遥感灾害指标做定性判断，不等同实地灾情或定量产量损失。</p>';
+    }
+    var cards = rows.slice(0, 6).map(function (r) {
+      var textKey = r.rating.cls === "imp3" ? "high" : (r.rating.cls === "imp2" ? "mid" : (r.rating.cls === "imp1" ? "mid" : "low"));
+      var txt = (IMPACT_TEXT[state.type] || IMPACT_TEXT.drought)[textKey]
+        .replace("{stage}", r.stage).replace("{metrics}", metricBrief(state.type, rec));
+      return '<div class="dm-imp-item"><div class="dm-imp-head"><b>' + esc(r.name) + '</b><span class="dm-imp-badge ' + r.rating.cls + '">' + r.rating.label + '</span></div>' +
+        '<div class="dm-imp-sub">当前物候期：' + esc(r.stage) + ' · 敏感度：' + esc(r.sens.word) + '</div>' +
+        '<div class="dm-imp-txt">' + esc(txt) + '</div></div>';
+    }).join("");
+    var more = rows.length > 6 ? '<p class="dm-note">另有 ' + (rows.length - 6) + " 个在田作物未展开，按影响程度与主栽作物优先展示前 6 项。</p>" : "";
+    return title + head + cards + more +
+      '<p class="dm-note">说明：按“灾种等级 + 当前物候期敏感度”生成的<b>定性影响研判</b>，仅用于风险提示，不等同实地灾情调查或定量产量损失预测；建议结合田间调查与墒情/苗情复核。</p>';
+  }
+
+  function impactOverviewSection(scoped) {
+    if (!scoped || !scoped.length) return "";
+    var title = '<div class="dm-sec-title">风险县当前作物期影响研判</div>';
+    if (state.phenologyErr) return title + '<p class="dm-note">县级物候历加载失败，暂无法生成影响研判：' + esc(state.phenologyErr) + "</p>";
+    if (!state.phenology) {
+      ensurePhenology(function () { if (state.mode === "disaster") renderDetail(); });
+      return title + '<p class="dm-note">县级物候历加载中，稍后显示风险县对当前作物期作物的影响研判…</p>';
+    }
+    var x = currentXunInfo();
+    var byCrop = {};
+    var riskWithCrop = 0;
+    scoped.forEach(function (c) {
+      var rows = activeCropRows(state.phenology, countyCode(c.gb), x.idx, state.type, c.lv);
+      if (rows.length) riskWithCrop++;
+      rows.forEach(function (r) {
+        var o = byCrop[r.name] || (byCrop[r.name] = { name: r.name, stages: {}, counties: 0, high: 0, midhigh: 0, lv3: 0, lv2: 0, lv1: 0 });
+        o.stages[r.stage] = 1;
+        o.counties++;
+        if (r.rating.cls === "imp3") o.high++;
+        if (r.rating.cls === "imp3" || r.rating.cls === "imp2") o.midhigh++;
+        if (c.lv === 3) o.lv3++; else if (c.lv === 2) o.lv2++; else if (c.lv === 1) o.lv1++;
+      });
+    });
+    var list = Object.keys(byCrop).map(function (k) { return byCrop[k]; }).sort(function (a, b) {
+      if (b.high !== a.high) return b.high - a.high;
+      if (b.midhigh !== a.midhigh) return b.midhigh - a.midhigh;
+      if (b.counties !== a.counties) return b.counties - a.counties;
+      return String(a.name).localeCompare(String(b.name), "zh-CN");
+    });
+    var head = '<p class="dm-note">评估时点：<b>' + esc(x.label) + '</b>（县级物候历）；当前范围 ' + scoped.length +
+      " 个风险县中，" + riskWithCrop + " 个县物候历存在在田生长期作物。下表按受影响作物汇总风险县数与高/中高影响县数（同一县可对应多种作物）。</p>";
+    if (!list.length) {
+      return title + head + '<p class="dm-note">当前范围风险县在物候历中均无在田生长期作物记录，' + esc(impactHeading(state.type)) + "对当季作物的直接影响有限。</p>";
+    }
+    var rowsHtml = list.slice(0, 8).map(function (o) {
+      var st = Object.keys(o.stages).join("、");
+      return "<tr><td>" + esc(o.name) + "</td><td>" + esc(st) + "</td><td>" + o.counties + "</td><td>" + o.high + " / " + o.midhigh + "</td></tr>";
+    }).join("");
+    var more = list.length > 8 ? '<p class="dm-note">其余 ' + (list.length - 8) + " 个作物未展开，按高影响县数优先展示前 8 项。</p>" : "";
+    return title + head +
+      '<table class="dm-kv dm-impact-kv"><tr><td><b>作物</b></td><td><b>当前物候期</b></td><td><b>风险县</b></td><td><b>高/中高影响</b></td></tr>' + rowsHtml + "</table>" + more +
+      '<p class="dm-note">说明：依据县级物候历当前旬物候期与当前灾种告警等级做<b>定性影响研判</b>，不等同实地灾情或定量产量损失预测。</p>';
+  }
+
   function renderDetail() {
     var el = document.getElementById("dmDetail");
     var t = typeData();
@@ -1815,6 +2046,7 @@
         soilSection(rec) +
         waterSection(rec) +
         gridSection(rec.gb) +
+        impactCountySection(rec) +
         '<div class="dm-sec-title">灾害位置</div><p class="dm-note">县级视图底图为县界内 0.1° 格点等级分布（含绿色 0 级格点），标记点位于县内最高等级格点落区中心（无落区时退回县界形心）。格点为气象/土壤产品原生 0.1°（约 11 km）网格，不是 250 m 像元。</p>' +
         '<div class="dm-sec-title">判定口径</div><p class="dm-note">' + esc(t.threshold) + "</p>" +
         '<div class="dm-sec-title">数据来源与口径声明</div><p class="dm-note">' + esc(t.source) + "<br>" + esc(t.window) + "；数据截至 " + esc(t.cutoff || "—") + "。<br><b>本页为平台自定义风险分级，不等同国家标准（GB/T）灾害等级。</b></p>" +
@@ -1852,6 +2084,7 @@
       '<div class="dm-dt-sub">' + esc(sub) + " · 数据截至 " + esc(t.cutoff || "—") + "</div>" +
       '<div class="dm-sec-title">告警概况</div>' +
       '<p class="dm-note">' + overview + "</p>" +
+      impactOverviewSection(scoped) +
       soilSection(null) +
       waterSection(null) +
       (state.level === "county" ? gridSection(state.countyGb) : "") +
