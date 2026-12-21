@@ -47,25 +47,56 @@ jobs:
           def gen(x):
               return str((x or {}).get("generated_at") or "")
 
+          def pixel_rank(m):
+              src = str((m or {}).get("source_provider") or "")
+              if src == "peer_fallback":
+                  return 0
+              if src in ("cnb_aws_earth_search", "github_aws_earth_search", "github_planetary_computer", "pc", "aws"):
+                  return 3
+              return 2 if src else 1
+
+          def disaster_rank(d):
+              cls = str((d or {}).get("provider_class") or "").lower()
+              if cls == "peer_fallback":
+                  return 0
+              if cls.startswith("cnb_openmeteo"):
+                  return 1
+              if cls in ("cnb_cds_gesdisc", "gee", "gee_imerg"):
+                  return 3
+              return 2 if cls else 1
+
           cnb_p = load("/tmp/cnb-site/public/data/pixel-growth/meta.json")
           loc_p = load("public/data/pixel-growth/meta.json")
           cnb_d = load("/tmp/cnb-site/public/data/disaster/alerts.json")
           loc_d = load("public/data/disaster/alerts.json")
+          cnb_h = load("/tmp/cnb-site/public/data/pixel-growth-history.json")
+          loc_h = load("public/data/pixel-growth-history.json")
 
-          take_pixel = bool(cnb_p) and (
-              (gen(cnb_p) > gen(loc_p)) or
-              (bool(cnb_p.get("period")) and cnb_p.get("period") != loc_p.get("period"))
+          # 只允许“同等级或更高等级、且时间更新”的 CNB 结果覆盖 GitHub 公开数据；
+          # CNB 的 peer_fallback / Open-Meteo 低优先级回退不得覆盖 GitHub 的 GEE/CDS 主结果。
+          newer_pixel = (gen(cnb_p) > gen(loc_p)) or (
+              bool(cnb_p.get("period")) and cnb_p.get("period") != loc_p.get("period")
           )
-          take_disaster = bool(cnb_d) and gen(cnb_d) > gen(loc_d)
+          take_pixel = bool(cnb_p) and newer_pixel and pixel_rank(cnb_p) >= pixel_rank(loc_p)
+          take_disaster = bool(cnb_d) and gen(cnb_d) > gen(loc_d) and disaster_rank(cnb_d) >= disaster_rank(loc_d)
+
+          cnb_periods = (cnb_h.get("periods") or {})
+          loc_periods = (loc_h.get("periods") or {})
+          take_history = bool(cnb_periods) and (
+              set(cnb_periods.keys()) - set(loc_periods.keys())
+              or str(cnb_h.get("updated_at") or "") > str(loc_h.get("updated_at") or "")
+          )
 
           if take_pixel:
               shutil.rmtree("public/data/pixel-growth", ignore_errors=True)
               shutil.copytree("/tmp/cnb-site/public/data/pixel-growth", "public/data/pixel-growth")
+              shutil.rmtree("pixel_growth", ignore_errors=True)
+              shutil.copytree("public/data/pixel-growth", "pixel_growth")
+
+          if take_history:
               shutil.rmtree("public/data/pixel-growth-history", ignore_errors=True)
               shutil.copytree("/tmp/cnb-site/public/data/pixel-growth-history", "public/data/pixel-growth-history")
               shutil.copy2("/tmp/cnb-site/public/data/pixel-growth-history.json", "public/data/pixel-growth-history.json")
-              shutil.rmtree("pixel_growth", ignore_errors=True)
-              shutil.copytree("public/data/pixel-growth", "pixel_growth")
               shutil.rmtree("pixel_growth_history", ignore_errors=True)
               shutil.copytree("public/data/pixel-growth-history", "pixel_growth_history")
               shutil.copy2("public/data/pixel-growth-history.json", "pixel_growth_history.json")
@@ -74,7 +105,7 @@ jobs:
               shutil.rmtree("public/data/disaster", ignore_errors=True)
               shutil.copytree("/tmp/cnb-site/public/data/disaster", "public/data/disaster")
 
-          if take_pixel or take_disaster:
+          if take_pixel or take_disaster or take_history:
               # 数据变化时同步 CNB 已更新的版本文件，确保浏览器和 Service Worker 换缓存
               for name in ("index.html", "data.js", "sw.js", "phenology-kpi.js", "data/version.json", "data/health.json"):
                   src = os.path.join("/tmp/cnb-site/public", name)
@@ -82,7 +113,7 @@ jobs:
                   if os.path.exists(src):
                       shutil.copy2(src, dst)
 
-          print(f"take_pixel={take_pixel} take_disaster={take_disaster}")
+          print(f"take_pixel={take_pixel} take_disaster={take_disaster} take_history={take_history}")
           PY
 
       - name: 有差异才提交并推送 main

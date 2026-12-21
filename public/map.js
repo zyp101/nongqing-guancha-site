@@ -2309,7 +2309,7 @@ function renderLegend(data) {
         if (!e || !e.base) {
           if (tries >= 180) {
             stopPeriodPoll();
-            setPeriodStatus("补算等待超时，请稍后刷新", true);
+            setPeriodStatus("该期已转入后台自动补算，完成后刷新页面即可查看", true);
           }
           return;
         }
@@ -2326,7 +2326,7 @@ function renderLegend(data) {
       return false;
     }
     PERIOD_PENDING = key;
-    setPeriodStatus("该旬暂无结果，补算中…", true, "该旬暂无结果，已申请补算，完成后自动加载");
+    setPeriodStatus("该旬暂无结果，已转入后台自动补算…", true, "该旬暂无结果，平台后台会自动补算，完成后自动加载");
     fetch(ep + (ep.indexOf("?") >= 0 ? "&" : "?") + "period=" + encodeURIComponent(key),
           { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -2561,5 +2561,6 @@ function renderLegend(data) {
     }
   };
 })();
+
 
 

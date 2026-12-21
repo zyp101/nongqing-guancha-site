@@ -1,4 +1,4 @@
-/* 灾害监测：干旱风险 / 高温风险 / 渍涝风险（v2：0.1° 格点口径）。
+/* 灾害监测：干旱风险 / 高温风险 / 渍涝风险 / 冻害风险（v2：0.1° 格点口径）。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
    本项目为自定义风险口径，不等同国家标准（GB/T）灾害等级，也不参与长势三级分级。
    地图样式对齐长势监测模块：主体铺满、右下角南海诸岛缩略附图、行政区名称避让标注（放不下时外置并画指引线）；
@@ -12,8 +12,8 @@
 
   var LEVEL_COLOR = { 3: "#b42318", 2: "#f08c00", 1: "#f5c518", 0: "#eef2ec" };
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
-  var TYPE_CHAR = { drought: "旱", heat: "热", flood: "涝" };
-  var TYPES = [["drought", "干旱风险", "干旱风险"], ["heat", "高温风险", "高温风险"], ["flood", "渍涝风险", "渍涝风险"]];
+  var TYPE_CHAR = { drought: "旱", heat: "热", flood: "涝", freeze: "冻" };
+  var TYPES = [["drought", "干旱风险", "干旱风险"], ["heat", "高温风险", "高温风险"], ["flood", "渍涝风险", "渍涝风险"], ["freeze", "冻害风险", "冻害风险"]];
   var ALERTS_URL = "data/disaster/alerts.json";
   var GEO_FILES = {
     province: "geo/china_province.geojson",
@@ -127,6 +127,20 @@
     return sec;
   }
 
+  function disasterBadgeText() {
+    var d = state.data || {};
+    var p = String(d.provider || "").trim();
+    if (!p) return "灾害：气象格点 + 卫星/再分析降水 · 0.1° 格点等级 + 县级统计";
+    return "灾害：" + p + " · 0.1° 格点等级 + 县级统计";
+  }
+
+  function updateBadge(mode) {
+    var badge = document.querySelector(".src-badge");
+    if (!badge) return;
+    if (!state.badgeOld) state.badgeOld = badge.textContent;
+    badge.textContent = mode === "disaster" ? disasterBadgeText() : state.badgeOld;
+  }
+
   function switchMode(mode) {
     var main = document.querySelector("main.dashboard");
     var sec = document.getElementById("disasterView");
@@ -138,13 +152,7 @@
         b.classList.toggle("on", b.getAttribute("data-mode") === mode);
       });
     }
-    var badge = document.querySelector(".src-badge");
-    if (badge) {
-      if (!state.badgeOld) state.badgeOld = badge.textContent;
-      badge.textContent = mode === "disaster"
-        ? "灾害：GPM IMERG（降水）· ERA5-Land（气温/土壤湿度）· 0.1° 格点等级 + 县级统计"
-        : state.badgeOld;
-    }
+    updateBadge(mode);
     if (mode === "disaster") {
       main.style.display = "none";
       sec.hidden = false;
@@ -164,6 +172,7 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         state.data = d;
+    if (state.mode === "disaster") updateBadge("disaster");
         state.loadErr = "";
         // 先确保全国省界与行政中心已就绪，否则首帧地图要素为空
         withLoading([ensureProvGeo(), ensureCentroids()], renderAll);
@@ -281,6 +290,7 @@
       if (!b) return;
       state.type = b.getAttribute("data-type");
       state.filter = 0;
+      state.layer = "grid";
       renderAll();
     };
 
@@ -321,6 +331,9 @@
     }
     if (type === "heat") {
       return "近10天 ≥35℃ " + fmt(m.tdays, 1) + " 天 · 最高气温 " + fmt(m.tmax, 1) + " ℃";
+    }
+    if (type === "freeze") {
+      return "近10天 ≤0℃ " + fmt(m.fdays, 1) + " 天 · 最低气温 " + fmt(m.tmin, 1) + " ℃";
     }
     if (type === "flood") {
       return "近72h " + fmt(m.p72, 1) + " mm · 近24h " + fmt(m.p24, 1) + " mm（z72 " + fmt(m.z72, 2) + "）";
@@ -1625,6 +1638,10 @@
       ["p72", "近 72 h 累计降水（mm）", 1],
       ["p72_mean", "前 10 年同期 72h 均值（mm）", 1],
       ["z72", "72h 降水 z 分数", 2]
+    ],
+    freeze: [
+      ["fdays", "近 10 天日最低气温 ≤ 0 ℃ 天数", 1],
+      ["tmin", "近 10 天最低气温（℃）", 1]
     ]
   };
 

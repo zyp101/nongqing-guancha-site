@@ -131,13 +131,13 @@
 })();
 
 /* 详细：地图作物下拉框后的详细计算结果（读取平台像元长势数据） */
-(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=2026121859758608';s.defer=true;document.head.appendChild(s);})();
+(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=20261218baf68298';s.defer=true;document.head.appendChild(s);})();
 
 /* 物候期 KPI：按需加载，不改变现有地图与数据链路 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=2026121859758608';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=2026121859758608';s.defer=true;document.head.appendChild(s);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=20261218baf68298';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=20261218baf68298';s.defer=true;document.head.appendChild(s);})();
 
 /* 县级 NDVI 历年同期曲线：按需加载，县级选中后才拉取对应县 JSON */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='ndvi-curve.css?v=2026121859758608';document.head.appendChild(l);var s=document.createElement('script');s.src='ndvi-curve.js?v=2026121859758608';s.defer=true;document.head.appendChild(s);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='ndvi-curve.css?v=20261218baf68298';document.head.appendChild(l);var s=document.createElement('script');s.src='ndvi-curve.js?v=20261218baf68298';s.defer=true;document.head.appendChild(s);})();
 
 
 
@@ -150,4 +150,4 @@
 
 
 /* 灾害监测：顶部模式页签（长势监测 / 灾害监测），按需加载 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='disaster-monitor.css?v=2026121859758608';document.head.appendChild(l);var s=document.createElement('script');s.src='disaster-monitor.js?v=2026121859758608';s.defer=true;document.head.appendChild(s);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='disaster-monitor.css?v=20261218baf68298';document.head.appendChild(l);var s=document.createElement('script');s.src='disaster-monitor.js?v=20261218baf68298';s.defer=true;document.head.appendChild(s);})();
