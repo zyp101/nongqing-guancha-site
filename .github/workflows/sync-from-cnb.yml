@@ -111,9 +111,16 @@ jobs:
               src = os.path.join("/tmp/cnb-site/public", entry)
               if os.path.isfile(src):
                   shutil.copy2(src, os.path.join("public", entry))
-          # 物候清理结果以 CNB 已发布版本为准
+          # 同步 CNB 已发布的农业气象、数据维护与清理后物候数据（GitHub 侧不再单独构建这些目录）
+          for sub in ("data/agromet", "data/maintenance"):
+              src_dir = os.path.join("/tmp/cnb-site/public", sub)
+              dst_dir = os.path.join("public", sub)
+              if os.path.isdir(src_dir):
+                  shutil.rmtree(dst_dir, ignore_errors=True)
+                  shutil.copytree(src_dir, dst_dir)
           phen_src = "/tmp/cnb-site/public/data/phenology-county.json"
           if os.path.exists(phen_src):
+              os.makedirs("public/data", exist_ok=True)
               shutil.copy2(phen_src, "public/data/phenology-county.json")
 
           print(f"take_pixel={take_pixel} take_disaster={take_disaster} take_history={take_history}")
