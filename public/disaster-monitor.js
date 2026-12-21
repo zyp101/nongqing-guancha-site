@@ -112,6 +112,7 @@
         '<div class="dm-map-head">' +
           '<div class="dm-mh-left"><h3 id="dmMapTitle">全国</h3><p id="dmMapSub"></p><div class="dm-layerbar" id="dmLayerBar" hidden></div></div>' +
           '<div class="dm-mh-right">' +
+            '<div class="dm-period-pick" id="dmPeriodWrap"></div>' +
             '<div class="crumbs" id="dmCrumbs"></div>' +
             '<button type="button" id="dmBack" class="dm-btn" hidden>↑ 返回上级</button>' +
           '</div>' +
@@ -375,30 +376,31 @@
       '<div class="dm-kpi all"><span>合计</span><b>' + t.n_counties + "</b></div>";
     var ng = state.data.no_grid_counties ? state.data.no_grid_counties.length : 0;
     var isHist = !!state.historyPeriod;
-    var histSel = "";
-    if (state.history && state.history.periods && Object.keys(state.history.periods).length) {
-      var keys = Object.keys(state.history.periods).sort().reverse();
+    var cutEl = document.getElementById("dmCut");
+    cutEl.innerHTML =
+      "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || "—") +
+      (isHist && state.data.history_label ? " · " + esc(state.data.history_label) : "") +
+      "<br>" + (isHist ? "旬度历史回算 · 县级主灾情指标（不含遥感像元层）" : "ERA5-Land / GPM IMERG · 0.1° 格点") +
+      (ng ? "<br>" + ng + " 个小县区无 0.1° 格点覆盖" : "") +
+      '<br><button type="button" class="nq-method-link" data-method-open="disaster">口径与方法说明</button>';
+
+    // 灾情期次选择放在中间地图上方，与右上角“全国”导航同一行
+    var wrap = document.getElementById("dmPeriodWrap");
+    if (wrap) {
+      var keys = (state.history && state.history.periods) ? Object.keys(state.history.periods).sort().reverse() : [];
       var opts = '<option value="">最新（每日滚动）</option>';
       for (var hi = 0; hi < keys.length; hi++) {
         var hk = keys[hi], he = state.history.periods[hk] || {};
         var hlabel = (he.label || hk) + (he.end_date ? " · 截止 " + he.end_date : "");
         opts += '<option value="' + esc(hk) + '"' + (state.historyPeriod === hk ? " selected" : "") + ">" + esc(hlabel) + "</option>";
       }
-      histSel = '<div class="dm-period-row"><label for="dmPeriodSel">灾情期次</label>' +
-        '<select id="dmPeriodSel" data-period="1">' + opts + "</select></div>";
+      wrap.innerHTML = '<label for="dmPeriodSel">灾情时间</label><select id="dmPeriodSel" data-period="1" aria-label="选择灾情期次" title="' +
+        (keys.length ? "切换最新数据或历史回算期次" : "历史回算尚未生成，当前仅最新数据") + '">' + opts + "</select>";
+      wrap.onchange = function (e) {
+        var sel = e.target && e.target.closest ? e.target.closest("select[data-period]") : null;
+        if (sel) selectHistoryPeriod(sel.value);
+      };
     }
-    var cutEl = document.getElementById("dmCut");
-    cutEl.innerHTML =
-      histSel +
-      "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || "—") +
-      (isHist && state.data.history_label ? " · " + esc(state.data.history_label) : "") +
-      "<br>" + (isHist ? "旬度历史回算 · 县级主灾情指标（不含遥感像元层）" : "ERA5-Land / GPM IMERG · 0.1° 格点") +
-      (ng ? "<br>" + ng + " 个小县区无 0.1° 格点覆盖" : "") +
-      '<br><button type="button" class="nq-method-link" data-method-open="disaster">口径与方法说明</button>';
-    cutEl.onchange = function (e) {
-      var sel = e.target && e.target.closest ? e.target.closest("select[data-period]") : null;
-      if (sel) selectHistoryPeriod(sel.value);
-    };
 
     var fb = [[0, "全部 " + t.n_counties], [3, "严重 " + c["3"]], [2, "预警 " + c["2"]], [1, "关注 " + c["1"]]];
     document.getElementById("dmFilter").innerHTML = fb.map(function (x) {
