@@ -361,7 +361,7 @@
       nav.className = "nq-dm-map-nav";
       center.appendChild(nav);
     }
-    ["dmCrumbs", "dmBack"].forEach(function (id) {
+    ["dmPeriodWrap", "dmCrumbs", "dmBack"].forEach(function (id) {
       var el = $(id);
       if (el && el.parentNode !== nav) nav.appendChild(el);
     });
