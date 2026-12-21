@@ -1,0 +1,28 @@
+# Cloudflare Workers 静态资源缓存策略（GitHub Pages 不读取此文件，但无害）
+# HTML 每次校验，保证拿到新版本资源号；JS/CSS/数据 URL 均带版本参数，可长期缓存。
+/
+  Cache-Control: public, max-age=60, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=60, must-revalidate
+
+/*.js
+  Cache-Control: public, max-age=604800, immutable
+
+/*.css
+  Cache-Control: public, max-age=604800, immutable
+
+/data/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/data/version.json
+  Cache-Control: no-cache
+
+/data/pixel-growth-history.json
+  Cache-Control: no-cache
+
+/geo/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable

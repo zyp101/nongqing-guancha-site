@@ -276,8 +276,6 @@ body {
   background: linear-gradient(90deg, #9b2020 0%, #e03131 33.3%, #f1f3ee 50%, #74c088 66.7%, #1f7a35 100%);
 }
 .lg-scale { display: flex; justify-content: space-between; font-size: 8.5px; color: #93a099; }
-/* 观测可信度色阶：灰 → 蓝 */
-.lg-grad.lg-conf { background: linear-gradient(90deg, #c5ccd6 0%, #7ba8d8 50%, #1c7ed6 100%); }
 
 .kpi-wrap { position: relative; flex: 0 0 auto; margin: 0 0 6px; }
 .stat-bar {
@@ -460,8 +458,8 @@ body {
 .kpi .delta.up { color: var(--warm); }
 .kpi .delta.down { color: var(--cool); }
 .kpi .delta.flat { color: #93a099; }
-.kpi .delta.conf-mid { color: #4d7fb5; }
-.kpi .delta.conf-low { color: #8794a3; font-weight: 700; }
+.kpi .delta.conf-mid { color: #9a7626; }
+.kpi .delta.conf-low { color: #b35c2e; font-weight: 700; }
 
 /* 紧凑单行 KPI：区域苗情 6 列、气象实况 4 列 */
 .kpi-strip { grid-template-columns: repeat(6, 1fr); gap: 4px; }

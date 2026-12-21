@@ -599,23 +599,6 @@
         idx.cropProvinces[crop][p] = 1;
       }
     }
-    /* nqZoneMerge */
-    // 园区/市区/重名单元：地图上没有独立边界，只并入所属市的作物清单，
-    // 不进入县级列表，避免“市里能看到、点开县却没有”的错挂。
-    var zones = data.zone || {};
-    for (var zk in zones) {
-      if (!Object.prototype.hasOwnProperty.call(zones, zk)) continue;
-      var zr = zones[zk] || {};
-      var zc = zr.city || String(zk).slice(0, 4);
-      var zp = zr.prov || String(zk).slice(0, 2);
-      for (var zcrop in (zr.c || {})) {
-        if (!Object.prototype.hasOwnProperty.call(zr.c, zcrop)) continue;
-        if (!idx.cityCrops[zc]) idx.cityCrops[zc] = {};
-        idx.cityCrops[zc][zcrop] = (idx.cityCrops[zc][zcrop] || 0) + 1;
-        if (!idx.cropProvinces[zcrop]) idx.cropProvinces[zcrop] = {};
-        idx.cropProvinces[zcrop][zp] = 1;
-      }
-    }
     return idx;
   }
 
@@ -1233,9 +1216,10 @@
     }
     var calUnit = state.view.level === "county" ? "县" : "县级单元";
     var periods = ["上旬", "中旬", "下旬"];
-    // 1—12 月同排（12 列），每个月占一列，列内自上而下为上旬 / 中旬 / 下旬
-    var months = "", cells = "";
+    var months = "";
     for (var m = 0; m < 12; m++) months += "<span>" + (m + 1) + "月</span>";
+    var cells = "";
+    // 按月逐列填充：每个月占同一列，列内自上而下为上旬/中旬/下旬
     for (var mm = 0; mm < 12; mm++) {
       for (var r = 0; r < 3; r++) {
         var slot = mm * 3 + r;
@@ -1254,10 +1238,10 @@
       '<div class="pk-cal-head"><span class="pk-cal-title">物候日历 · ' + esc(crop) + '</span>' +
         '<span class="pk-cal-meta">' + esc(state.view.name) + " · " + cal.units + " 个" + calUnit + "有记录 · 上/中/下旬</span></div>" +
       '<div class="pk-cal-months">' + months + '</div>' +
-      '<div class="pk-cal-grid" data-cal-layout="12x3">' + cells + '</div>' +
+      '<div class="pk-cal-grid">' + cells + '</div>' +
       '<div class="pk-cal-legend"><span class="pk-cal-key active"></span>生长阶段 ' +
         '<span class="pk-cal-key idle"></span>非生长期 ' +
-        '<span class="pk-cal-key empty"></span>无记录</div>';;;
+        '<span class="pk-cal-key empty"></span>无记录</div>';
     box.hidden = false;
     if (scroll) scroll.classList.add("has-calendar");
     if (window.requestAnimationFrame) requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
@@ -1719,7 +1703,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=202612180d569bfb", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=2026121874982647", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1738,7 +1722,9 @@
   function ensureLocal() {
     if (state.local) return Promise.resolve(state.local);
     if (state.localPromise) return state.localPromise;
-    state.localPromise = loadLocal(false).then(function (r) {
+    // 行政区中心点（约 250 KB）与县级农事历一起延迟到物候面板可见后再加载，首屏不请求。
+    state.localPromise = Promise.all([loadLocal(false), loadCentroids()]).then(function (rs) {
+      var r = rs[0];
       state.localPromise = null;
       if (r) { try { refresh(); } catch (e) {} }
       return r;
@@ -1791,10 +1777,12 @@
     }
     var chart = window.echarts && echarts.getInstanceByDom(document.getElementById("map"));
     if (!chart) return false;
-    if (state.centroids && state.local) { refresh(); watchPanel(); return true; }
-    // 先挂出物候面板和“加载中”骨架；2.1 MB 县级农事历等打开物候面板（进入可视区）再加载
+    if (state.local) { refresh(); watchPanel(); return true; }
+    // 先挂出物候面板和“加载中”骨架；县级农事历与行政区中心点等面板进入可视区后再加载
     if (!state.panel) refresh();
-    Promise.all([loadCentroids()]).then(function () { bind(); refresh(); watchPanel(); });
+    bind();
+    refresh();
+    watchPanel();
     return true;
   }
 
@@ -1810,7 +1798,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "202612180d569bfb",
+    version: "2026121874982647",
     local: function () { return state.local; }
   };
 })();

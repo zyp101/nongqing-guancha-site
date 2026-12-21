@@ -2204,6 +2204,11 @@ function renderLegend(data) {
     if (!out.length) add("data/pixel-growth/");
     return out;
   }
+  // 统一最新期 URL 版本参数，避免历史清单 updated_at 与 period.generated_at 不一致导致重复拉取
+  function periodVerKey(m, key) {
+    var e = m && m.periods && m.periods[key];
+    return (e && e.generated_at) || (m && m.updated_at) || key || "";
+  }
   function resolvePeriodBase(key) {
     var arr = resolvePeriodBases(key);
     return arr.length ? arr[0] : null;
@@ -2405,7 +2410,7 @@ function renderLegend(data) {
       if (m) PERIOD_MANIFEST = m;
       var latest = (m && m.latest) || latestPeriodKey();
       var e = m && m.periods && m.periods[latest];
-      return applyPeriod(latest, resolvePeriodBases(latest), (e && e.generated_at) || latest, true);
+      return applyPeriod(latest, resolvePeriodBases(latest), periodVerKey(m, latest) || latest, true);
     }).catch(function (e) {
       console.warn("刷新最新旬失败：", e);
       setPeriodStatus("刷新失败，请稍后重试", true);
@@ -2434,7 +2439,7 @@ function renderLegend(data) {
     var m = PERIOD_MANIFEST || {};
     var key = (m && m.latest) || latestPeriodKey();
     var bases = resolvePeriodBases(key);
-    var ver = (m && m.periods && m.periods[key] && m.periods[key].generated_at) || (m && m.updated_at) || key;
+    var ver = periodVerKey(m, key);
     var bi = 0;
     function attempt() {
       if (bi >= bases.length) {
@@ -2471,7 +2476,7 @@ function renderLegend(data) {
     if (m) {
       var lp = m.periods && m.periods[m.latest];
       var lb = resolvePeriodBases(m.latest)[0];
-      if (lb) NQData.setPixelSource(lb, m.updated_at || (lp && lp.generated_at) || m.latest || "");
+      if (lb) NQData.setPixelSource(lb, periodVerKey(m, m.latest) || m.latest || "");
       if (PERIOD_PENDING && m.periods) {
         var e = m.periods[PERIOD_PENDING];
         if (e && e.base) {
@@ -2499,7 +2504,7 @@ function renderLegend(data) {
         if (wasLatest && m.latest) {
           var e = m.periods && m.periods[m.latest];
           var base = m.latest_base || (e && e.base);
-          if (base) NQData.setPixelSource(base, m.updated_at || (e && e.generated_at) || m.latest, true);
+          if (base) NQData.setPixelSource(base, periodVerKey(m, m.latest) || m.latest, true);
         }
       }
       resetPixelCaches();

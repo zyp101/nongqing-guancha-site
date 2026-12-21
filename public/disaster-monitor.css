@@ -1,4 +1,4 @@
-/* 灾害监测独立模式：干旱风险 / 高温风险 / 渍涝风险。
+/* 灾害监测独立模式：干旱风险 / 高温风险 / 渍涝风险 / 冻害风险。
    与长势监测页签互斥显示，配色用蓝黄橙红（与长势绿灰红区分）。 */
 .dm-tabs{display:flex;gap:6px;align-items:center;flex:0 0 auto}
 .dm-tabs button{
@@ -11,7 +11,7 @@
 
 #disasterView{
   flex:1 1 auto;min-height:0;width:100%;max-width:1760px;margin:0 auto;padding:10px 14px 12px;
-  display:grid;grid-template-columns:302px minmax(0,1fr) 322px;gap:12px
+  display:grid;grid-template-columns:344px minmax(0,1fr) 340px;gap:12px
 }
 #disasterView[hidden]{display:none!important}
 .dm-card{
@@ -24,16 +24,17 @@
 .dm-head h2{margin:0;font-size:16px;font-weight:700;color:#15241c}
 .dm-sub{font-size:11px;color:#7a857e;white-space:nowrap}
 
-.dm-types{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px}
+.dm-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:9px}
 .dm-type{
-  border:1px solid #d7e0da;background:#f8faf9;border-radius:9px;padding:6px 4px 5px;cursor:pointer;
-  text-align:center;font-size:12.5px;font-weight:600;color:#3a4a41;line-height:1.25
+  border:1px solid #d7e0da;background:#f8faf9;border-radius:9px;padding:6px 2px 5px;cursor:pointer;
+  text-align:center;font-size:12px;font-weight:600;color:#3a4a41;line-height:1.25;
+  white-space:nowrap;min-width:0;overflow:hidden
 }
-.dm-type small{display:block;font-size:10.5px;font-weight:500;color:#7a857e;margin-top:1px}
+.dm-type small{display:block;font-size:10px;font-weight:500;color:#7a857e;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dm-type.on{border-color:#1f7a4d;background:#e8f2ec;color:#135536}
 .dm-type.on small{color:#2f6b4c}
 
-.dm-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px}
+.dm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:7px}
 .dm-kpi{border:1px solid #e3ebe6;border-radius:8px;padding:5px 6px;background:#fbfdfc;min-width:0}
 .dm-kpi span{display:block;font-size:10.5px;color:#7a857e;white-space:nowrap}
 .dm-kpi b{font-size:17px;font-weight:700;line-height:1.2}
@@ -151,7 +152,7 @@
 
 @media (max-width:1520px){
   /* 中等屏幕：略收两侧栏，保证中间全国地图东西两端完整显示不被裁切 */
-  #disasterView{grid-template-columns:286px minmax(0,1fr) 304px;gap:10px;padding:10px 10px 12px}
+  #disasterView{grid-template-columns:332px minmax(0,1fr) 324px;gap:10px;padding:10px 10px 12px}
 }
 @media (max-width:1180px){
   #disasterView{grid-template-columns:1fr;grid-auto-rows:auto;overflow:auto}

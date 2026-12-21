@@ -27,20 +27,27 @@
     });
   }
 
-  // 像元长势当前数据源（最新期与历史期均从 GitHub raw 的 pixel_growth_history/<period>/ 加载）；切换期次时清掉 pg: 缓存
+  // 像元长势当前数据源（最新期与历史期均从同源 pixel-growth / 历史期目录加载）。
+  // 关键：首轮请求等到地图模块确定期次数据源后再发出，避免地图渲染、全国面板、
+  // 灾害模块各自用不同版本参数重复拉取 meta/admin_index（原来各拉两遍）。
   var pixelBase = "data/pixel-growth/";
   var pixelVer = "";
+  var pixelSourceWaiters = [];
+  var pixelSourceReady = new Promise(function (res) { pixelSourceWaiters.push(res); });
+  function markPixelSourceReady() {
+    while (pixelSourceWaiters.length) pixelSourceWaiters.shift()();
+  }
+  // 兜底：若地图脚本异常未设置数据源，2 秒后也放行，避免其他面板永久空白。
+  setTimeout(markPixelSourceReady, 2000);
   function pixelGet(key, rel) {
-    var base = pixelBase;
-    var ck = "pg:" + base + "|" + key;
+    var ck = "pg:" + key;
     if (!cache[ck]) {
-      var extra = pixelVer;
-      cache[ck] = verP.then(function (v) {
+      cache[ck] = pixelSourceReady.then(function () { return verP; }).then(function (v) {
+        var base = pixelBase;
         var path = base + rel;
-        var q = [];
-        if (base.indexOf("http") !== 0 && v && v.build) q.push("v=" + encodeURIComponent(String(v.build)));
-        if (extra) q.push("v=" + encodeURIComponent(String(extra)));
-        if (q.length) path += (path.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
+        // 单一版本参数：期次版本优先，否则用站点构建版本，避免出现两个 v= 导致缓存键分裂
+        var qv = pixelVer || (base.indexOf("http") !== 0 && v && v.build);
+        if (qv) path += (path.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(String(qv));
         return fetch(path).then(function (r) {
           if (!r.ok) throw new Error(path + " HTTP " + r.status);
           return r.json();
@@ -93,6 +100,7 @@
       if (changed || force) {
         Object.keys(cache).forEach(function (k) { if (k.indexOf("pg:") === 0) delete cache[k]; });
       }
+      markPixelSourceReady();
       return changed;
     },
     pixelSource: function () { return pixelBase; },
@@ -130,24 +138,45 @@
   }
 })();
 
-/* 详细：地图作物下拉框后的详细计算结果（读取平台像元长势数据） */
-(function(){var s=document.createElement('script');s.src='pixel-pilot.js?v=202612180d569bfb';s.defer=true;document.head.appendChild(s);})();
-
-/* 物候期 KPI：按需加载，不改变现有地图与数据链路 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='phenology-kpi.css?v=202612180d569bfb';document.head.appendChild(l);var s=document.createElement('script');s.src='phenology-kpi.js?v=202612180d569bfb';s.defer=true;document.head.appendChild(s);})();
-
-/* 县级 NDVI 历年同期曲线：按需加载，县级选中后才拉取对应县 JSON */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='ndvi-curve.css?v=202612180d569bfb';document.head.appendChild(l);var s=document.createElement('script');s.src='ndvi-curve.js?v=202612180d569bfb';s.defer=true;document.head.appendChild(s);})();
-
-
-
-
-
-
-
-
-
-
-
-/* 灾害监测：顶部模式页签（长势监测 / 灾害监测），按需加载 */
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='disaster-monitor.css?v=202612180d569bfb';document.head.appendChild(l);var s=document.createElement('script');s.src='disaster-monitor.js?v=202612180d569bfb';s.defer=true;document.head.appendChild(s);})();
+/* 辅助模块延迟到首屏地图/核心数据出图后再加载，避免与 echarts、省界和像元基础数据抢带宽。
+   这些模块各自带固定版本参数，由 bump_versions.py 随外壳指纹统一更新；若已存在不会被重复注入。 */
+(function () {
+  var started = false;
+  function loadAux() {
+    if (started) return;
+    started = true;
+    var links = [
+      ["phenology-kpi.css?v=2026121874982647", "phenology-kpi"],
+      ["ndvi-curve.css?v=2026121874982647", "ndvi-curve"],
+      ["disaster-monitor.css?v=2026121874982647", "disaster-monitor"]
+    ];
+    links.forEach(function (x) {
+      var l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = x[0];
+      document.head.appendChild(l);
+    });
+    var scripts = [
+      "phenology-kpi.js?v=2026121874982647",
+      "ndvi-curve.js?v=2026121874982647",
+      "disaster-monitor.js?v=2026121874982647",
+      "pixel-pilot.js?v=2026121874982647"
+    ];
+    scripts.forEach(function (src) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.defer = true;
+      document.head.appendChild(s);
+    });
+  }
+  function schedule() {
+    var run = function () { setTimeout(loadAux, 180); };
+    if (window.requestIdleCallback) {
+      window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      setTimeout(run, 350);
+    }
+  }
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
+})();
