@@ -1136,17 +1136,33 @@
 
     var W = stageEl.clientWidth || 640;
     var H = stageEl.clientHeight || 420;
+    var mapDom = document.getElementById("dmMap") || stageEl;
+    var mapW = mapDom.clientWidth || W;
+    var mapH = mapDom.clientHeight || H;
     var geoAspect;
+    var mapBBox;
     if (state.level === "country") {
       geoAspect = (135.5 - 73) / (54 - 15);
+      mapBBox = [[73, 15], [135.5, 54]];
     } else {
       var bb = lonLatBounds(feats);
       geoAspect = (bb && bb.latMax > bb.latMin) ? (bb.lonMax - bb.lonMin) / (bb.latMax - bb.latMin) : 1.5;
+      mapBBox = bb ? [[bb.lonMin, bb.latMin], [bb.lonMax, bb.latMax]] : [[73, 15], [135.5, 54]];
     }
     if (!isFinite(geoAspect) || geoAspect <= 0) geoAspect = 1.5;
     var mapAspect = geoAspect * 0.75;
     // 地图主体相较舞台略收 6%（全国视图），避免新疆/黑龙江等东西两端贴边或被裁切
-    var mapSize = (mapAspect >= 1 ? Math.min(W, H * mapAspect) : Math.min(H, W / mapAspect)) * (state.level === "country" ? 0.94 : 0.96);
+    var mapSize = (mapAspect >= 1 ? Math.min(mapW, mapH * mapAspect) : Math.min(mapH, mapW / mapAspect)) * (state.level === "country" ? 0.94 : 0.96);
+    var mapCenter = ["50%", "50%"];
+    if (window.NQMapFit) {
+      var fit = window.NQMapFit.layout({
+        W: mapW, H: mapH, aspect: mapAspect, bbox: mapBBox, features: feats,
+        overlays: window.NQMapFit.overlays(mapDom, ["#dmMapInset", "#dmLegend", ".nq-dm-map-nav"], document, 4),
+        pad: 4, factor: state.level === "country" ? 0.94 : 0.96
+      });
+      mapSize = fit.size;
+      mapCenter = fit.center;
+    }
 
     var mapSeries = {
       name: "灾害监测",
@@ -1154,7 +1170,7 @@
       map: MAP_NAME,
       roam: true,
       zoom: 1,
-      layoutCenter: ["50%", "50%"],
+      layoutCenter: mapCenter,
       layoutSize: Math.round(mapSize),
       aspectScale: 0.75,
       scaleLimit: { min: 0.8, max: 20 },
