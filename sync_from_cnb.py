@@ -103,8 +103,29 @@ def main() -> int:
         take, reason = guard.decide_take_disaster(local_d, cand_d)
         log(f"灾害比较：take={take}（{reason}）")
         if take:
-            guard.replace_dir(cnb_d_dir, dst_d_dir)
+            guard.replace_disaster_preserving_history(cnb_d_dir, dst_d_dir, keep_county=18, keep_pixel=3)
             changed["disaster"] = True
+
+    # ---------- 3b) 灾害县级旬度历史 + 完整像元层最近3期（独立同步并执行保留策略） ----------
+    try:
+        cnb_dh_root = os.path.join(cnb_d_dir, "history")
+        cnb_dh_manifest = os.path.join(cnb_d_dir, "history.json")
+        dst_dh_root = os.path.join(dst_d_dir, "history")
+        dst_dh_manifest = os.path.join(dst_d_dir, "history.json")
+        dh = guard.merge_disaster_history(cnb_dh_root, cnb_dh_manifest, dst_dh_root, dst_dh_manifest, keep_periods=18)
+        log(f"灾害旬度历史合并：changed={dh.get('changed')} taken={dh.get('taken')} removed={dh.get('removed')} errors={dh.get('errors')}")
+        if dh.get("changed"):
+            changed["disaster"] = True
+        cnb_ph_root = os.path.join(cnb_d_dir, "pixel-history")
+        cnb_ph_manifest = os.path.join(cnb_d_dir, "pixel-history.json")
+        dst_ph_root = os.path.join(dst_d_dir, "pixel-history")
+        dst_ph_manifest = os.path.join(dst_d_dir, "pixel-history.json")
+        ph = guard.sync_disaster_pixel_history(cnb_ph_root, cnb_ph_manifest, dst_ph_root, dst_ph_manifest, keep_total=3)
+        log(f"灾害像元层历史同步：changed={ph.get('changed')} copied={ph.get('copied')} removed={ph.get('removed')}")
+        if ph.get("changed"):
+            changed["disaster"] = True
+    except Exception as exc:  # noqa: BLE001
+        log(f"灾害历史同步失败（保留 GitHub 本地灾害历史）：{exc}")
 
     # ---------- 4) 顶层前端构建产物 ----------
     try:

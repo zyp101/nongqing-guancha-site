@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import time
 import uuid
 from typing import Any, Dict, Iterable, Optional, Tuple
@@ -444,8 +445,9 @@ def merge_pixel_history(
     dst_history_root: str,
     dst_manifest_path: str,
     reject_origin: Iterable[str] = (),
+    keep_periods: int = 18,
 ) -> Dict[str, Any]:
-    """按期合并历史目录与清单：只补新/更新期，不删除本地独有历史，不回退旧期。"""
+    """按期合并历史目录与清单：只补新/更新期，不回退旧期；超过 keep_periods 时自动删除最早一期。"""
     if not os.path.isdir(src_history_root):
         return {"changed": False, "reason": "源历史目录不存在", "taken": [], "kept": []}
     dst_manifest = load_json(dst_manifest_path) if os.path.isfile(dst_manifest_path) else {}
@@ -507,7 +509,7 @@ def merge_pixel_history(
         taken.append(period)
         changed = True
 
-    # 保留所有本地已有期与已取期，重算 latest 为目录/清单中最大期次
+    # 保留本地已有期与已取期；只保留最近 keep_periods 期，超过时删除最旧目录和清单条目
     valid_periods = []
     for p in dst_periods.keys():
         try:
@@ -515,6 +517,18 @@ def merge_pixel_history(
             valid_periods.append(p)
         except GuardError:
             continue
+    ordered_valid = sorted(valid_periods, key=period_sort_key)
+    removed = []
+    keep = max(1, int(keep_periods or 0))
+    if len(ordered_valid) > keep:
+        for p in ordered_valid[:-keep]:
+            dst_periods.pop(p, None)
+            old_dir = os.path.join(dst_history_root, p)
+            if os.path.isdir(old_dir):
+                shutil.rmtree(old_dir, ignore_errors=True)
+            removed.append(p)
+            changed = True
+        valid_periods = ordered_valid[-keep:]
     latest = max(valid_periods, key=period_sort_key) if valid_periods else None
     if changed:
         for k in ("schema", "latest_base", "history_base", "worker_endpoint", "crops", "latest_fallback", "history_fallback_base", "raw_base"):
@@ -522,6 +536,7 @@ def merge_pixel_history(
                 dst_manifest[k] = src_manifest[k]
         dst_manifest["periods"] = dst_periods
         dst_manifest["latest"] = latest
+        dst_manifest["retention_periods"] = keep
         dst_manifest["updated_at"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
         write_json_atomic(dst_manifest_path, dst_manifest)
     elif dst_manifest.get("latest") != latest and latest:
@@ -529,4 +544,234 @@ def merge_pixel_history(
         dst_manifest["latest"] = latest
         write_json_atomic(dst_manifest_path, dst_manifest)
         changed = True
-    return {"changed": changed, "taken": taken, "kept": kept, "errors": errors, "latest": latest}
+    return {"changed": changed, "taken": taken, "kept": kept, "errors": errors, "latest": latest, "removed": removed}
+
+
+def _validate_disaster_history_snapshot(snapshot_dir: str) -> Dict[str, Any]:
+    alerts_path = os.path.join(snapshot_dir, "alerts.json")
+    doc = load_json(alerts_path)
+    if not isinstance(doc, dict):
+        raise GuardError("历史灾害快照缺少 alerts.json")
+    types = doc.get("types")
+    if not isinstance(types, dict) or not types:
+        raise GuardError("历史灾害快照 alerts.json 缺少 types")
+    return doc
+
+
+def replace_disaster_preserving_history(
+    src_dir: str,
+    dst_dir: str,
+    keep_county: int = 18,
+    keep_pixel: int = 3,
+) -> Dict[str, Any]:
+    """用源端最新灾害目录替换目标端，同时合并两端已有的县级旬度历史与像元层历史。"""
+    backup = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(dst_dir)) or ".", prefix=".disaster_hist_bak-")
+    try:
+        for sub in ("history", "pixel-history"):
+            s = os.path.join(dst_dir, sub)
+            if os.path.isdir(s):
+                shutil.copytree(s, os.path.join(backup, sub))
+        for fn in ("history.json", "pixel-history.json"):
+            s = os.path.join(dst_dir, fn)
+            if os.path.isfile(s):
+                shutil.copy2(s, os.path.join(backup, fn))
+        replace_dir(src_dir, dst_dir)
+        out = {"county": {"changed": False}, "pixel": {"changed": False}}
+        if os.path.isdir(os.path.join(backup, "history")) and os.path.isfile(os.path.join(backup, "history.json")):
+            out["county"] = merge_disaster_history(
+                os.path.join(backup, "history"), os.path.join(backup, "history.json"),
+                os.path.join(dst_dir, "history"), os.path.join(dst_dir, "history.json"),
+                keep_periods=keep_county,
+            )
+        if os.path.isdir(os.path.join(backup, "pixel-history")) and os.path.isfile(os.path.join(backup, "pixel-history.json")):
+            pdoc = load_json(os.path.join(backup, "pixel-history.json")) or {}
+            if isinstance(pdoc, dict):
+                pdoc = dict(pdoc)
+                pdoc["entries"] = [e for e in (pdoc.get("entries") or []) if isinstance(e, dict) and not e.get("is_current")]
+                tmp_manifest = os.path.join(backup, "pixel-history.nocurrent.json")
+                write_json_atomic(tmp_manifest, pdoc)
+                out["pixel"] = sync_disaster_pixel_history(
+                    os.path.join(backup, "pixel-history"), tmp_manifest,
+                    os.path.join(dst_dir, "pixel-history"), os.path.join(dst_dir, "pixel-history.json"),
+                    keep_total=keep_pixel,
+                )
+        return out
+    finally:
+        shutil.rmtree(backup, ignore_errors=True)
+
+
+def merge_disaster_history(
+    src_root: str,
+    src_manifest_path: Optional[str],
+    dst_root: str,
+    dst_manifest_path: str,
+    keep_periods: int = 18,
+) -> Dict[str, Any]:
+    """合并灾害县级主灾情旬度历史；只保留最近 keep_periods 期并删除最旧目录。"""
+    if not os.path.isdir(src_root):
+        return {"changed": False, "taken": [], "removed": [], "reason": "源灾害历史目录不存在"}
+    dst_manifest = load_json(dst_manifest_path) if os.path.isfile(dst_manifest_path) else {}
+    if not isinstance(dst_manifest, dict):
+        dst_manifest = {}
+    src_manifest = load_json(src_manifest_path) if src_manifest_path and os.path.isfile(src_manifest_path) else {}
+    if not isinstance(src_manifest, dict):
+        src_manifest = {}
+    os.makedirs(dst_root, exist_ok=True)
+    dst_periods = dict(dst_manifest.get("periods") or {})
+    src_periods = dict(src_manifest.get("periods") or {})
+    taken, removed, errors = [], [], []
+    changed = False
+    src_names = sorted(
+        [n for n in os.listdir(src_root) if n in src_periods and os.path.isdir(os.path.join(src_root, n))],
+        key=lambda p: period_sort_key(p) if PERIOD_RE.match(p) else (0, 0, 0),
+    )
+    for period in src_names:
+        src_dir = os.path.join(src_root, period)
+        dst_dir = os.path.join(dst_root, period)
+        try:
+            src_doc = _validate_disaster_history_snapshot(src_dir)
+        except GuardError as exc:
+            errors.append(f"{period}: {exc}")
+            continue
+        dst_doc = None
+        if os.path.isdir(dst_dir):
+            try:
+                dst_doc = _validate_disaster_history_snapshot(dst_dir)
+            except GuardError:
+                dst_doc = None
+        src_ts = parse_ts(src_doc.get("generated_at") or src_doc.get("built_at"))
+        dst_ts = parse_ts((dst_doc or {}).get("generated_at") or (dst_doc or {}).get("built_at"))
+        if dst_doc is not None and src_ts is not None and (dst_ts is None or src_ts <= dst_ts):
+            continue
+        replace_dir(src_dir, dst_dir)
+        entry = src_periods.get(period)
+        if not isinstance(entry, dict):
+            entry = {"period": period, "base": f"data/disaster/history/{period}/"}
+        else:
+            entry = dict(entry)
+        dst_periods[period] = entry
+        taken.append(period)
+        changed = True
+    ordered = sorted([p for p in dst_periods.keys() if PERIOD_RE.match(p)], key=period_sort_key)
+    keep = max(1, int(keep_periods or 0))
+    if len(ordered) > keep:
+        for old in ordered[:-keep]:
+            dst_periods.pop(old, None)
+            old_dir = os.path.join(dst_root, old)
+            if os.path.isdir(old_dir):
+                shutil.rmtree(old_dir, ignore_errors=True)
+            removed.append(old)
+            changed = True
+        ordered = ordered[-keep:]
+    # 清理目录中未被清单引用的残留期（防止替换目录后遗留旧快照）
+    keep_set = set(ordered)
+    try:
+        for name in os.listdir(dst_root):
+            if name in keep_set:
+                continue
+            d = os.path.join(dst_root, name)
+            if os.path.isdir(d):
+                shutil.rmtree(d, ignore_errors=True)
+                if name not in removed:
+                    removed.append(name)
+                changed = True
+    except OSError:
+        pass
+    if changed:
+        cand = dict(dst_manifest) if dst_manifest else {}
+        for k in ("schema", "kind", "retention_periods"):
+            if k in src_manifest and k not in cand:
+                cand[k] = src_manifest[k]
+        cand["schema"] = cand.get("schema", 1)
+        cand["kind"] = cand.get("kind", "disaster_county_xun")
+        cand["retention_periods"] = keep
+        cand["periods"] = dst_periods
+        cand["latest"] = ordered[-1] if ordered else None
+        cand["updated_at"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+        write_json_atomic(dst_manifest_path, cand)
+    return {"changed": changed, "taken": taken, "removed": removed, "errors": errors}
+
+
+def sync_disaster_pixel_history(
+    src_root: str,
+    src_manifest_path: str,
+    dst_root: str,
+    dst_manifest_path: str,
+    keep_total: int = 3,
+) -> Dict[str, Any]:
+    """双向合并完整 MODIS 像元层历史（对端独有快照保留），只保留最近 keep_total 期（含当前）。"""
+    src_doc = load_json(src_manifest_path) if os.path.isfile(src_manifest_path) else None
+    dst_doc = load_json(dst_manifest_path) if os.path.isfile(dst_manifest_path) else None
+    src_entries = [e for e in (src_doc.get("entries") or []) if isinstance(e, dict)] if isinstance(src_doc, dict) else []
+    dst_entries = [e for e in (dst_doc.get("entries") or []) if isinstance(e, dict)] if isinstance(dst_doc, dict) else []
+    if not src_entries and not dst_entries:
+        return {"changed": False, "reason": "两端像元历史清单均不存在"}
+    os.makedirs(dst_root, exist_ok=True)
+    keep_total = max(1, int(keep_total or 0))
+
+    # 归档快照按 key 取并集；同 key 以 generated_at 较新者为准
+    merged: Dict[str, Dict[str, Any]] = {}
+    for e in dst_entries + src_entries:
+        key = str(e.get("key") or "")
+        if e.get("is_current") or not key:
+            continue
+        prev = merged.get(key)
+        if prev is None or str(e.get("generated_at") or "") >= str(prev.get("generated_at") or ""):
+            merged[key] = e
+    all_archived = sorted(
+        merged.values(),
+        key=lambda e: (str(e.get("generated_at") or ""), str(e.get("key"))),
+        reverse=True,
+    )
+    keep_archived = all_archived[:max(0, keep_total - 1)]
+    keep_keys = {str(e["key"]) for e in keep_archived}
+    old_sig = None
+    if isinstance(dst_doc, dict):
+        old_sig = json.dumps({
+            "retention_periods": dst_doc.get("retention_periods"),
+            "entries": dst_doc.get("entries"),
+        }, ensure_ascii=False, sort_keys=True)
+    copied, removed = [], []
+
+    def _entry_ts(path: str) -> str:
+        try:
+            m = load_json(os.path.join(path, "meta.json")) or {}
+            return str(m.get("generated_at") or "")
+        except Exception:
+            return ""
+
+    for e in keep_archived:
+        key = str(e["key"])
+        srcdir = os.path.join(src_root, key)
+        dstdir = os.path.join(dst_root, key)
+        if not os.path.isdir(srcdir):
+            continue
+        src_ts = _entry_ts(srcdir)
+        dst_ts = _entry_ts(dstdir) if os.path.isdir(dstdir) else ""
+        if not os.path.isdir(dstdir) or (src_ts and src_ts != dst_ts):
+            # 目的端同 key 更新则保留目的端
+            if dst_ts and src_ts and dst_ts > src_ts:
+                continue
+            replace_dir(srcdir, dstdir)
+            copied.append(key)
+    for name in os.listdir(dst_root):
+        d = os.path.join(dst_root, name)
+        if os.path.isdir(d) and name not in keep_keys:
+            shutil.rmtree(d, ignore_errors=True)
+            removed.append(name)
+    current_entries = [e for e in src_entries if e.get("is_current")] or [e for e in dst_entries if e.get("is_current")]
+    out_entries = (current_entries[:1] + keep_archived) if current_entries else keep_archived
+    new_sig = json.dumps({
+        "retention_periods": keep_total,
+        "entries": out_entries,
+    }, ensure_ascii=False, sort_keys=True)
+    if copied or removed or old_sig != new_sig:
+        doc = {
+            "schema": 1,
+            "kind": "disaster_pixel",
+            "retention_periods": keep_total,
+            "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
+            "entries": out_entries,
+        }
+        write_json_atomic(dst_manifest_path, doc)
+    return {"changed": bool(copied or removed or old_sig != new_sig), "copied": copied, "removed": removed}

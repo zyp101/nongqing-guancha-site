@@ -29,6 +29,9 @@
   var state = {
     mode: "growth",
     data: null,
+    latestData: null,       // 每日最新灾害结果（未选择历史旬时使用）
+    history: null,          // 灾害县级主灾情指标旬度历史清单
+    historyPeriod: "",      // 空=每日最新；否则为 YYYY-MM-1/2/3 历史期
     loadErr: "",
     type: "drought",
     filter: 0,
@@ -171,10 +174,18 @@
     fetch(ALERTS_URL + "?v=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
+        state.latestData = d;
         state.data = d;
-    if (!(d.types && d.types[state.type])) state.type = "drought";
-    if (state.mode === "disaster") updateBadge("disaster");
+        state.historyPeriod = "";
+        if (!(d.types && d.types[state.type])) state.type = "drought";
+        if (state.mode === "disaster") updateBadge("disaster");
         state.loadErr = "";
+        return fetch("data/disaster/history.json?v=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      })
+      .then(function (h) {
+        state.history = (h && h.periods && Object.keys(h.periods).length) ? h : null;
         // 先确保全国省界与行政中心已就绪，否则首帧地图要素为空
         withLoading([ensureProvGeo(), ensureCentroids()], renderAll);
       })
@@ -182,6 +193,60 @@
         state.loadErr = String(e && e.message || e);
         var el = document.getElementById("dmList");
         if (el) el.innerHTML = '<div class="dm-empty">灾害监测数据尚未生成（' + esc(state.loadErr) + '）</div>';
+      });
+  }
+
+  function resetPeriodCaches() {
+    state.gridCache = {};
+    state.gridLoading = {};
+    state.gridRaf = 0;
+    state.countyGrid = {};
+    state.countyGridLoading = {};
+    state.soil = null;
+    state.soilLoading = null;
+    state.soilErr = "";
+    state.water = null;
+    state.waterLoading = null;
+    state.waterErr = "";
+    state.pixCache = {};
+    state.pixLoading = {};
+    state.layer = "grid";
+  }
+
+  function selectHistoryPeriod(period) {
+    if (!period) {
+      if (!state.latestData) return;
+      state.historyPeriod = "";
+      state.data = state.latestData;
+      resetPeriodCaches();
+      renderAll();
+      return;
+    }
+    if (state.historyPeriod === period) return;
+    var ent = state.history && state.history.periods && state.history.periods[period];
+    if (!ent) return;
+    var base = String(ent.base || ("data/disaster/history/" + period + "/"));
+    if (base.slice(-1) !== "/") base += "/";
+    fetch(base + "alerts.json?v=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.types) throw new Error("历史数据缺少 types");
+        if (!d.history_label) d.history_label = ent.label || period;
+        state.data = d;
+        state.historyPeriod = period;
+        resetPeriodCaches();
+        if (!(d.types && d.types[state.type])) state.type = "drought";
+        renderAll();
+      })
+      .catch(function (e) {
+        var cut = document.getElementById("dmCut");
+        if (cut) {
+          var msg = document.createElement("div");
+          msg.style.color = "#b42318";
+          msg.style.marginTop = "4px";
+          msg.textContent = "历史期 " + period + " 加载失败：" + String(e && e.message || e);
+          cut.appendChild(msg);
+        }
       });
   }
 
@@ -200,11 +265,15 @@
     return state[loadingKey];
   }
   function ensureSoilData(cb) {
-    var rel = (state.data && state.data.soil_moisture_file) || "data/disaster/soil_moisture.json";
+    var d = state.data || {};
+    if (d.history_mode && !d.soil_moisture_file) { state.soilErr = "历史期无土壤墒情文件"; return Promise.resolve(null); }
+    var rel = d.soil_moisture_file || "data/disaster/soil_moisture.json";
     return loadJsonCached(rel, "soil", "soilLoading", "soilErr", cb);
   }
   function ensureWaterData(cb) {
-    var rel = (state.data && state.data.water_area_file) || "data/disaster/water_area.json";
+    var d = state.data || {};
+    if (d.history_mode && !d.water_area_file) { state.waterErr = "历史期无水域面积文件"; return Promise.resolve(null); }
+    var rel = d.water_area_file || "data/disaster/water_area.json";
     return loadJsonCached(rel, "water", "waterLoading", "waterErr", cb);
   }
 
@@ -305,11 +374,31 @@
       '<div class="dm-kpi lv1"><span>关注</span><b>' + c["1"] + "</b></div>" +
       '<div class="dm-kpi all"><span>合计</span><b>' + t.n_counties + "</b></div>";
     var ng = state.data.no_grid_counties ? state.data.no_grid_counties.length : 0;
-    document.getElementById("dmCut").innerHTML =
-      "<b>数据截至</b> " + esc(t.cutoff || "—") +
-      "<br>ERA5-Land / GPM IMERG · 0.1° 格点" +
+    var isHist = !!state.historyPeriod;
+    var histSel = "";
+    if (state.history && state.history.periods && Object.keys(state.history.periods).length) {
+      var keys = Object.keys(state.history.periods).sort().reverse();
+      var opts = '<option value="">最新（每日滚动）</option>';
+      for (var hi = 0; hi < keys.length; hi++) {
+        var hk = keys[hi], he = state.history.periods[hk] || {};
+        var hlabel = (he.label || hk) + (he.end_date ? " · 截止 " + he.end_date : "");
+        opts += '<option value="' + esc(hk) + '"' + (state.historyPeriod === hk ? " selected" : "") + ">" + esc(hlabel) + "</option>";
+      }
+      histSel = '<div class="dm-period-row"><label for="dmPeriodSel">灾情期次</label>' +
+        '<select id="dmPeriodSel" data-period="1">' + opts + "</select></div>";
+    }
+    var cutEl = document.getElementById("dmCut");
+    cutEl.innerHTML =
+      histSel +
+      "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || "—") +
+      (isHist && state.data.history_label ? " · " + esc(state.data.history_label) : "") +
+      "<br>" + (isHist ? "旬度历史回算 · 县级主灾情指标（不含遥感像元层）" : "ERA5-Land / GPM IMERG · 0.1° 格点") +
       (ng ? "<br>" + ng + " 个小县区无 0.1° 格点覆盖" : "") +
       '<br><button type="button" class="nq-method-link" data-method-open="disaster">口径与方法说明</button>';
+    cutEl.onchange = function (e) {
+      var sel = e.target && e.target.closest ? e.target.closest("select[data-period]") : null;
+      if (sel) selectHistoryPeriod(sel.value);
+    };
 
     var fb = [[0, "全部 " + t.n_counties], [3, "严重 " + c["3"]], [2, "预警 " + c["2"]], [1, "关注 " + c["1"]]];
     document.getElementById("dmFilter").innerHTML = fb.map(function (x) {
