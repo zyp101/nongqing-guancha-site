@@ -12,6 +12,166 @@
 (function () {
   "use strict";
 
+  // ---------- 通用地图安全区适配（全国/省/市/县通用） ----------
+  // 目标：地图主体自动避开窗口边缘、图例、南海诸岛附图、导航/时间选择器等浮层，
+  // 行政边界不被裁切或压盖；无冲突时保持原尺寸与原居中位置不变。
+  window.NQMapFit = (function () {
+    function ringsOf(features) {
+      var rings = [];
+      function pushPoly(coords) {
+        if (!coords) return;
+        for (var i = 0; i < coords.length; i++) if (coords[i] && coords[i].length) rings.push(coords[i]);
+      }
+      for (var i = 0; i < (features || []).length; i++) {
+        var g = features[i] && features[i].geometry;
+        if (!g || !g.coordinates) continue;
+        if (g.type === "Polygon") pushPoly(g.coordinates);
+        else if (g.type === "MultiPolygon") {
+          for (var j = 0; j < g.coordinates.length; j++) pushPoly(g.coordinates[j]);
+        }
+      }
+      return rings;
+    }
+
+    // 计算浮层相对 baseEl 的矩形（已按 gap 外扩）
+    function overlays(baseEl, selectors, scope, gap) {
+      var out = [];
+      if (!baseEl) return out;
+      var br = baseEl.getBoundingClientRect();
+      var seen = [];
+      (selectors || []).forEach(function (sel) {
+        var list = [];
+        if (typeof sel === "string") list = Array.prototype.slice.call((scope || document).querySelectorAll(sel));
+        else if (sel) list = [sel];
+        list.forEach(function (el) {
+          if (!el || seen.indexOf(el) >= 0) return;
+          seen.push(el);
+          var cs = window.getComputedStyle ? getComputedStyle(el) : null;
+          if (cs && (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0)) return;
+          var r = el.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) return;
+          var g = gap == null ? 4 : gap;
+          out.push({
+            x0: r.left - br.left - g, y0: r.top - br.top - g,
+            x1: r.right - br.left + g, y1: r.bottom - br.top + g
+          });
+        });
+      });
+      return out;
+    }
+
+    function fits(aspect, factor, x0, y0, x1, y1) {
+      var mw = Math.max(1, x1 - x0), mh = Math.max(1, y1 - y0);
+      var s = (aspect >= 1 ? Math.min(mw, mh * aspect) : Math.min(mh, mw / aspect)) * (factor || 1);
+      var w = aspect >= 1 ? s : s * aspect;
+      var h = aspect >= 1 ? s / aspect : s;
+      var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      return { size: s, cx: cx, cy: cy, w: w, h: h, x: cx - w / 2, y: cy - h / 2 };
+    }
+
+    function hitsOverlay(rings, bbox, lay, rects) {
+      if (!rings.length || !rects.length) return false;
+      var lon0 = bbox[0][0], lat0 = bbox[0][1], lon1 = bbox[1][0], lat1 = bbox[1][1];
+      var dLon = Math.max(1e-9, lon1 - lon0), dLat = Math.max(1e-9, lat1 - lat0);
+      var sx = lay.w / dLon, sy = lay.h / dLat;
+      var x0 = lay.x, y1 = lay.y;
+      function insideRect(px, py, r) {
+        return px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1;
+      }
+      function insideBBox(lon, lat) {
+        return lon >= lon0 - 1e-6 && lon <= lon1 + 1e-6 && lat >= lat0 - 1e-6 && lat <= lat1 + 1e-6;
+      }
+      for (var ri = 0; ri < rings.length; ri++) {
+        var ring = rings[ri];
+        if (!ring || !ring.length) continue;
+        var ppx = 0, ppy = 0, hasPrev = false, prevIn = false;
+        for (var k = 0; k < ring.length; k++) {
+          var pt = ring[k];
+          if (!pt || pt.length < 2) { hasPrev = false; prevIn = false; continue; }
+          // 全国图使用固定 boundingCoords：框外（如南海诸岛）由右下附图展示，不参与主图避让
+          if (!insideBBox(pt[0], pt[1])) { hasPrev = false; prevIn = false; continue; }
+          var px = x0 + (pt[0] - lon0) * sx;
+          var py = y1 + (lat1 - pt[1]) * sy;
+          for (var r = 0; r < rects.length; r++) {
+            if (insideRect(px, py, rects[r])) return true;
+          }
+          if (hasPrev && prevIn) {
+            var dx = px - ppx, dy = py - ppy;
+            var segLen = Math.sqrt(dx * dx + dy * dy);
+            if (segLen > 3) {
+              var segX0 = Math.min(px, ppx), segX1 = Math.max(px, ppx);
+              var segY0 = Math.min(py, ppy), segY1 = Math.max(py, ppy);
+              for (var r2 = 0; r2 < rects.length; r2++) {
+                var rc = rects[r2];
+                if (segX1 < rc.x0 || segX0 > rc.x1 || segY1 < rc.y0 || segY0 > rc.y1) continue;
+                var steps = Math.ceil(segLen / 3);
+                for (var s = 1; s < steps; s++) {
+                  var tt = s / steps;
+                  if (insideRect(ppx + dx * tt, ppy + dy * tt, rc)) return true;
+                }
+              }
+            }
+          }
+          ppx = px; ppy = py; hasPrev = true; prevIn = true;
+        }
+      }
+      return false;
+    }
+
+    function layout(opt) {
+      opt = opt || {};
+      var W = opt.W || 600, H = opt.H || 400;
+      var aspect = opt.aspect;
+      if (!isFinite(aspect) || aspect <= 0) aspect = 1.5;
+      var pad = opt.pad == null ? 4 : opt.pad;
+      var factor = opt.factor == null ? 1 : opt.factor;
+      var rings = opt.rings || ringsOf(opt.features);
+      var bbox = opt.bbox || [[73, 15], [135.5, 54]];
+      var rects = opt.overlays || [];
+      var inner = { x0: pad, y0: pad, x1: W - pad, y1: H - pad };
+      var base = fits(aspect, factor, inner.x0, inner.y0, inner.x1, inner.y1);
+      if (!hitsOverlay(rings, bbox, base, rects)) return withCenter(base, W, H);
+
+      // 构建候选安全矩形：上方 / 左侧 / 避开顶部浮层等组合，按面积从大到小尝试
+      var bottomY = inner.y1, topY = inner.y0, rightX = inner.x1, leftX = inner.x0;
+      rects.forEach(function (r) {
+        var cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+        if (cy > H * 0.5 && r.y0 > pad) bottomY = Math.min(bottomY, r.y0);
+        if (cy < H * 0.5 && r.y1 < H - pad) topY = Math.max(topY, r.y1);
+        if (cx > W * 0.5 && r.x0 > pad) rightX = Math.min(rightX, r.x0);
+        if (cx < W * 0.5 && r.x1 < W - pad) leftX = Math.max(leftX, r.x1);
+      });
+      var xRanges = [[inner.x0, inner.x1], [inner.x0, rightX], [leftX, inner.x1]];
+      var yRanges = [[inner.y0, inner.y1], [inner.y0, bottomY], [topY, inner.y1], [topY, bottomY]];
+      var cands = [];
+      xRanges.forEach(function (xr, xi) {
+        yRanges.forEach(function (yr, yi) {
+          if (xr[1] - xr[0] < 80 || yr[1] - yr[0] < 80) return;
+          var l = fits(aspect, factor, xr[0], yr[0], xr[1], yr[1]);
+          l._order = xi * 10 + yi;
+          cands.push(l);
+        });
+      });
+      cands.sort(function (a, b) { return (b.size - a.size) || (a._order - b._order); });
+      for (var i = 0; i < cands.length; i++) {
+        if (!hitsOverlay(rings, bbox, cands[i], rects)) return withCenter(cands[i], W, H);
+      }
+      // 兜底：完全避开底部、顶部、右侧浮层的安全矩形
+      var safe = fits(aspect, factor, Math.max(inner.x0, leftX), Math.min(inner.y1, Math.max(topY, inner.y0)), rightX, bottomY);
+      return withCenter(safe, W, H);
+    }
+
+    function withCenter(l, W, H) {
+      return {
+        size: l.size,
+        center: [(l.cx / W * 100).toFixed(4) + "%", (l.cy / H * 100).toFixed(4) + "%"],
+        cx: l.cx, cy: l.cy, x: l.x, y: l.y, w: l.w, h: l.h
+      };
+    }
+
+    return { layout: layout, ringsOf: ringsOf, overlays: overlays };
+  })();
+
   var mapEl = document.getElementById("map");
   if (!mapEl) return;
   if (typeof echarts === "undefined") {
@@ -1563,12 +1723,15 @@ function renderLegend(data) {
     var stageW = mapEl.clientWidth || 600;
     var stageH = mapEl.clientHeight || 400;
     var geoAspect;
+    var mapBBox;
     if (state.level === "country") {
       geoAspect = (135.5 - 73) / (54 - 15);
+      mapBBox = [[73, 15], [135.5, 54]];
     } else {
       var bb = lonLatBounds(feats);
       geoAspect = (bb && bb.latMax > bb.latMin)
         ? (bb.lonMax - bb.lonMin) / (bb.latMax - bb.latMin) : 1.5;
+      mapBBox = bb ? [[bb.lonMin, bb.latMin], [bb.lonMax, bb.latMax]] : [[73, 15], [135.5, 54]];
     }
     if (!isFinite(geoAspect) || geoAspect <= 0) geoAspect = 1.5;
     // ECharts 地图纵向比例 = 经纬宽高比 × aspectScale；0.75 为标准中国地图比例
@@ -1576,6 +1739,16 @@ function renderLegend(data) {
     var mapSize = mapAspect >= 1
       ? Math.min(stageW, stageH * mapAspect)
       : Math.min(stageH, stageW / mapAspect);
+    var mapCenter = ["50%", "50%"];
+    if (window.NQMapFit) {
+      var fit = window.NQMapFit.layout({
+        W: stageW, H: stageH, aspect: mapAspect, bbox: mapBBox, features: feats,
+        overlays: window.NQMapFit.overlays(mapEl, ["#mapLegend", "#mapSouthInset"], document, 4),
+        pad: 4
+      });
+      mapSize = fit.size;
+      mapCenter = fit.center;
+    }
 
     var mapSeries = {
       name: "分作物像元级长势",
@@ -1583,7 +1756,7 @@ function renderLegend(data) {
       map: MAP_NAME,
       roam: true,
       zoom: 1,
-      layoutCenter: ["50%", "50%"],
+      layoutCenter: mapCenter,
       layoutSize: Math.round(mapSize),
       aspectScale: 0.75,
       scaleLimit: { min: 0.8, max: 20 },
