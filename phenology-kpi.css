@@ -1,0 +1,262 @@
+/* 物候期：与“区域苗情”一致的紧凑 KPI 卡片，位于右侧报告栏 */
+.pheno-kpi {
+  flex: 0 0 auto;
+  margin: 12px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.report-scroll .pheno-kpi { margin: 12px 0 2px; }
+
+.pk-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.pk-title {
+  flex: 0 0 auto;
+  padding-left: 10px;
+  border-left: 3px solid #1f7a4d;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1c3a29;
+  white-space: nowrap;
+}
+.pk-region {
+  display: inline-block;
+  max-width: 9em;
+  margin-left: 5px;
+  padding: 0 6px;
+  border: 1px solid #d6e4d9;
+  border-radius: 999px;
+  background: #f7fbf8;
+  color: #1f7a4d;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.7;
+  vertical-align: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #93a099;
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-sub #pkAsOf { color: #2b7fa8; font-weight: 600; }
+
+/* 6 列 KPI，与苗情 KPI 的紧凑卡片节奏一致 */
+.pk-kpis {
+  margin-top: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.pk-kpi {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #dbe7dd;
+  border-radius: 8px;
+  background: #f8fbf8;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .06s ease, border-color .06s ease, box-shadow .06s ease;
+}
+.pk-kpi .label {
+  display: block;
+  width: 100%;
+  font-size: 9px;
+  line-height: 1.35;
+  color: #6b7f70;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-kpi .value {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #1f7a4d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-kpi .delta {
+  display: block;
+  width: 100%;
+  font-size: 9px;
+  line-height: 1.35;
+  color: #7a8f80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.pk-kpi:hover {
+  border-color: #2fa9ff;
+  background: #f4fbff;
+}
+.pk-kpi.active {
+  border-color: #2fa9ff;
+  background: #eaf7ff;
+  box-shadow: 0 0 0 2px rgba(47, 169, 255, .16), 0 0 10px rgba(47, 169, 255, .18);
+}
+.pk-kpi.active .value { color: #0066a8; }
+.pk-kpi.active .delta { color: #2b7fa8; }
+.pk-kpi.pk-scope .value { color: #64748b; font-weight: 700; }
+.pk-kpi.pk-scope.active .value { color: #0066a8; }
+.pk-kpi.pk-scope { background: #f8fafc; border-style: dashed; }
+.pk-kpi.pk-idle { opacity: .62; }
+.pk-kpi.pk-idle.active { opacity: 1; }
+
+.pk-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+  color: #6b7f70;
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-foot b { color: #0284c7; font-weight: 700; }
+.pk-note { color: #93a099; }
+.pk-gap {
+  margin: 4px 0 0;
+  padding: 4px 7px;
+  border: 1px solid #f0d7a8;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #9a5b00;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+.pk-empty { color: #93a099; font-size: 10.5px; padding: 4px 0; }
+
+/* 选中作物后：物候日历（1—12 月同一行，每个月一列，列内上/中/下旬三行） */
+.pk-calendar {
+  margin: 7px 0 3px;
+  padding: 8px 9px 7px;
+  border: 1px solid #dbe7dd;
+  border-radius: 10px;
+  background: #fbfdfb;
+}
+.pk-cal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.pk-cal-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1c3a29;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pk-cal-meta {
+  flex: 0 0 auto;
+  color: #7c8b81;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.pk-cal-months,
+.pk-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+}
+.pk-cal-months {
+  margin: 6px 0 3px;
+  color: #7c8b81;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+.pk-cal-months span { white-space: nowrap; }
+.pk-cal-months.half-b { margin-top: 9px; }
+.pk-cal-grid {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, 21px);
+  margin-top: 2px;
+}
+.pk-cal-cell {
+  display: block;
+  min-width: 0;
+  height: 21px;
+  overflow: hidden;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 9.5px;
+  line-height: 21px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
+}
+.pk-cal-cell.empty { background: #f1f5f3; }
+.pk-cal-cell.idle { background: #cbd5e1; color: #475569; }
+.pk-cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #7c8b81;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pk-cal-key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 3px;
+  border-radius: 2px;
+  background: #15803d;
+}
+.pk-cal-key.idle { background: #cbd5e1; }
+.pk-cal-key.empty { background: #f1f5f3; border: 1px solid #e5ebe5; }
+
+/* 日历出现后，气温与降水图让出高度，由 ResizeObserver 自动重算画布 */
+.report-scroll.has-calendar .chart-card { min-height: 92px; }
+.report-scroll.has-calendar .chart { min-height: 64px; }
+
+@media (max-width: 720px) {
+  .pk-sub { display: none; }
+  .pheno-kpi { margin: 10px 0 2px; }
+  .report-scroll .pheno-kpi { margin: 10px 0 2px; }
+  .pk-title { font-size: 13.5px; }
+  .pk-region { max-width: 7em; }
+  .pk-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pk-kpi .value { font-size: 12.5px; }
+  .pk-cal-meta { display: none; }
+  .pk-cal-grid { grid-template-rows: repeat(3, 19px); }
+  .pk-cal-cell { height: 19px; font-size: 9px; line-height: 19px; }
+}
+@media (max-width: 480px) {
+  .pk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

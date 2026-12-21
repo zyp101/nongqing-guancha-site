@@ -1,0 +1,21 @@
+/* 县级右侧 NDVI 历年同期曲线：懒加载 data/ndvi-curve/counties/<gb>.json */
+#ndviCurveWrap .chart {
+  width: 100%;
+  height: 250px;
+  min-height: 220px;
+}
+.ndvi-stats {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #334155;
+}
+.ndvi-stats b {
+  color: #166534;
+}
+.ndvi-note {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #7a857e;
+}

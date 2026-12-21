@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b7a4b'/%3E%3Cpath d='M18 44c0-15 10-26 29-26 0 19-10 30-25 30-2 0-4 0-4-4z' fill='%23fff'/%3E%3C/svg%3E" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>农情观察 · 分作物像元级长势监测</title>
+  <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 逐县均值±2σ 缩尾，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权；好/差仅表示长势相对变化，不直接等同增产/减产）。" />
+  <link rel="stylesheet" href="styles.css?v=202612185f4e85c3" />
+  <link rel="preload" as="fetch" href="geo/china_province.geojson" fetchpriority="high" />
+  <link rel="preload" as="script" href="vendor/echarts.min.js" fetchpriority="high" />
+  <link rel="preload" as="script" href="map.js?v=202612185f4e85c3" fetchpriority="high" />
+</head>
+<body class="dashboard-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div>
+          <h1>农情观察</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="src-badge">长势：Sentinel-2 L2A 分作物像元 P · 气象：Open-Meteo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- 左：苗情空间分布 -->
+    <section class="map-panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>长势总览</h2>
+          <span class="panel-sub">250 m 分作物像元 P 同比 · <span id="maoPeriod">数据加载中…</span></span>
+        </div>
+        <div class="head-nav">
+          <span id="dataFresh" class="data-fresh"></span>
+          <div class="crumbs" id="crumbs"></div>
+          <button id="btnUp" class="btn-up" type="button" hidden>↑ 返回上级</button>
+        </div>
+      </div>
+      <!-- KPI 条：地图上方同一行；异常与排行作为其中一项 -->
+      <div class="kpi-wrap">
+        <div id="statBar" class="stat-bar"></div>
+        <div class="rank-popover" id="rankPopover" hidden>
+          <div class="rank-head" id="rankTabs"></div>
+          <div class="rank-list" id="rankList"></div>
+        </div>
+      </div>
+      <!-- 地图控制：图层切换 + 搜索 -->
+      <div class="map-controls">
+        <div class="map-layer" id="mapLayer" role="group" aria-label="作物选择">
+          <label class="map-crop-pick" for="mainCrop">作物</label>
+          <select id="mainCrop" class="map-crop-select" aria-label="选择作物"></select>
+        </div>
+        <div class="map-period" id="mapPeriod" role="group" aria-label="选择监测旬">
+          <label class="map-crop-pick" for="periodMonth">时段</label>
+          <input id="periodMonth" class="period-month" type="month" aria-label="选择年份月份" />
+          <select id="periodXun" class="map-crop-select period-xun" aria-label="选择旬/半月时段">
+            <option value="1">上旬</option>
+            <option value="2">中旬</option>
+            <option value="3">下旬</option>
+            <option value="H1">上半月</option>
+            <option value="H2">下半月</option>
+          </select>
+          <button id="periodLatest" class="period-latest" type="button" title="获取所选月份与旬的长势监测结果">获取</button>
+          <span id="periodHint" class="period-hint"></span>
+        </div>
+        <div class="map-search" id="mapSearchWrap">
+          <input id="mapSearch" type="search" autocomplete="off" placeholder="搜索省 / 市 / 县" aria-label="搜索行政区" />
+          <button id="btnResetView" class="btn-reset" type="button" title="回到全国视图">重置</button>
+          <div class="search-drop" id="searchDrop" hidden></div>
+        </div>
+      </div>
+      <div class="map-stage" id="mapStage" title="地图">
+        <div id="map" class="map">
+          <div id="mapSouthInset" class="map-inset" title="南海诸岛">
+            <div class="inset-title">南海诸岛</div>
+          </div>
+        </div>
+        <div id="mapLabels" class="map-labels" aria-hidden="true">
+          <svg id="mapLines" class="map-lines"></svg>
+          <div id="mapLabelText" class="map-label-text"></div>
+          <div id="btPoints" class="bt-points"></div>
+        </div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
+      <!-- 长势等级图例：地图下侧居中，一行（好 >+10% · 持平 -10%~+10% · 差 <-10%） -->
+      <div class="map-legend-below" id="mapLegendBelow" hidden></div>
+    </section>
+
+    <!-- 右：气象分析日报 -->
+    <section class="report-panel">
+      <div class="report-scroll" id="reportScroll">
+        <div class="report-head">
+          <div>
+            <h2 id="rpTitle">全国分作物长势概览</h2>
+            <p id="rpRegion" class="rp-region">—</p>
+          </div>
+          <div class="rp-time">
+            <span id="rpUpdated" class="rp-updated">—</span>
+            <button id="btnRefresh" class="rp-refresh" type="button" title="刷新数据并回到最新旬">↻ 刷新</button>
+          </div>
+        </div>
+
+        <div id="countryView" hidden>
+          <div class="country-metrics" id="countryMetrics"></div>
+
+          <h3 class="block-title">全国气象 · 省级均值</h3>
+          <div class="wx-kpi-strip" id="countryWxKpis"></div>
+          <div class="card chart-card">
+            <div class="wx-range">
+              <h4 id="countryWeatherTitle">逐日气温（折线，℃）与降水（柱状，mm）</h4>
+              <div class="range-tabs" id="countryWxRangeTabs" role="tablist">
+                <button class="range-tab" data-range="cm" type="button">当月</button>
+                <button class="range-tab active" data-range="1m" type="button">近1月</button>
+                <button class="range-tab" data-range="2m" type="button">近2月</button>
+                <button class="range-tab" data-range="3m" type="button">近3月</button>
+              </div>
+            </div>
+            <div id="chartCountryWeather" class="chart"></div>
+            <div class="wx-legend" id="chartCountryWeatherLegend"></div>
+          </div>
+          <p class="country-wx-note" id="countryWxNote">全国气象为省级面积加权平均。</p>
+
+        </div>
+
+        <div id="regionView" hidden>
+        <h3 class="block-title mao-title">
+          <span>区域分作物长势</span>
+          <button class="nq-method-link" id="maoInfoBtn" type="button" data-method-open="growth">口径说明</button>
+        </h3>
+        <div class="kpis kpi-strip mao-kpis" id="maoKpis"></div>
+
+        <h3 class="block-title">气温与降水</h3>
+        <div class="card chart-card">
+          <div class="wx-range">
+            <h4 id="weatherTitle">逐日气温（折线，℃）与降水（柱状，mm）</h4>
+            <div class="range-tabs" id="wxRangeTabs" role="tablist">
+              <button class="range-tab" data-range="cm" type="button">当月</button>
+              <button class="range-tab active" data-range="1m" type="button">近1月</button>
+              <button class="range-tab" data-range="2m" type="button">近2月</button>
+              <button class="range-tab" data-range="3m" type="button">近3月</button>
+            </div>
+          </div>
+          <p class="wx-stats" id="wxStats">实况与本月气候加载中…</p>
+          <div id="chartWeather" class="chart"></div>
+          <div class="wx-legend" id="chartWeatherLegend"></div>
+        </div>
+
+        <div class="analysis" id="analysis">选择区域后生成分析。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="data-source-note nq-footer">
+    <span><b>数据来源</b>：Sentinel-2 / HLS、Sentinel-1、ERA5 / Open-Meteo、GPM IMERG、CN_Wheat10、NESDC、CCOM、天地图</span>
+    <span class="nq-foot-sep">｜</span>
+    <span>评估时点：以页面当前所选期次为准</span>
+    <span class="nq-foot-sep">｜</span>
+    <button type="button" class="nq-method-link" data-method-open="source">查看口径与方法说明</button>
+  </footer>
+
+  <div class="nq-method-modal" id="nqMethodModal" hidden>
+    <div class="nq-method-backdrop" data-method-close></div>
+    <div class="nq-method-dialog nq-method-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="nqMethodTitle">
+      <div class="nq-method-head">
+        <div><h3 id="nqMethodTitle">口径与方法说明</h3><p>详细口径与方法说明仅在数据维护后台内部提供</p></div>
+        <button type="button" class="nq-method-close" data-method-close aria-label="关闭">×</button>
+      </div>
+      <div class="nq-method-body nq-method-contact">
+        <strong>请联系开发者</strong>
+        <p>如需了解指标定义、计算方法与使用限制，请联系平台开发者获取说明。</p>
+      </div>
+    </div>
+  </div>
+<script src="vendor/echarts.min.js" defer></script>
+  <script src="data.js?v=202612185f4e85c3" defer></script>
+  <script src="map.js?v=202612185f4e85c3" defer></script>
+  <script src="report.js?v=202612185f4e85c3" defer></script>
+</body>
+</html>
+
+
+
+
+
+
+
+

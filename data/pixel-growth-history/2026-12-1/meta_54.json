@@ -1,0 +1,48 @@
+{
+ "prov": "54",
+ "period": "2026-12-1",
+ "period_label": "2026年12月上旬",
+ "file": "54.png",
+ "bbox": [
+  78.39148326868882,
+  26.857381206962977,
+  99.11337108511556,
+  36.485075264513796
+ ],
+ "width": 9227,
+ "height": 4287,
+ "res": 0.0022457882102987687,
+ "year": 2026,
+ "prev_year": 2025,
+ "window": "12-01~12-10",
+ "window_cur": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "window_prev": [
+  "2025-12-01",
+  "2025-12-11"
+ ],
+ "valid_px": 25514,
+ "mean_p": 0.002194,
+ "class_px": [
+  8788,
+  9771,
+  6955
+ ],
+ "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
+ "grade_bins": [
+  -0.1,
+  0.1
+ ],
+ "enc_min": -1.0,
+ "enc_max": 1.0,
+ "nodata": 255,
+ "png_bytes": 97009,
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "strict_window": true,
+ "window_pad_days": 0
+}
