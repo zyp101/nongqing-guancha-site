@@ -172,6 +172,7 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         state.data = d;
+    if (!(d.types && d.types[state.type])) state.type = "drought";
     if (state.mode === "disaster") updateBadge("disaster");
         state.loadErr = "";
         // 先确保全国省界与行政中心已就绪，否则首帧地图要素为空
@@ -281,7 +282,8 @@
     var typesEl = document.getElementById("dmTypes");
     typesEl.innerHTML = TYPES.map(function (t) {
       var td = d.types[t[0]];
-      var cnt = td ? (td.counts["3"] + td.counts["2"] + td.counts["1"]) : 0;
+      if (!td) return "";
+      var cnt = td.counts["3"] + td.counts["2"] + td.counts["1"];
       return '<button type="button" class="dm-type' + (t[0] === state.type ? " on" : "") + '" data-type="' + t[0] + '">' +
         esc(t[1]) + '<small>' + (cnt ? cnt + " 县告警" : "无告警") + "</small></button>";
     }).join("");
@@ -1908,3 +1910,4 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
+
