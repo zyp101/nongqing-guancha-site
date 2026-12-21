@@ -46,8 +46,8 @@
 .dm-period-pick select{height:22px;max-width:190px;min-width:0;border:0;border-radius:5px;background:transparent;color:#185FA5;font-size:11.5px;font-weight:600;padding:0 2px;cursor:pointer;outline:none;font-family:inherit}
 .dm-period-pick select:focus-visible{outline:2px solid #9fc3b0;outline-offset:1px}
 
-.dm-filter{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}
-.dm-fbtn{border:1px solid #cfdcd4;background:#fff;color:#4c5c52;border-radius:999px;padding:2px 10px;font-size:11.5px;cursor:pointer}
+.dm-filter{display:flex;gap:4px;flex-wrap:nowrap;margin-bottom:7px}
+.dm-fbtn{flex:1 1 auto;min-width:0;white-space:nowrap;text-align:center;border:1px solid #cfdcd4;background:#fff;color:#4c5c52;border-radius:999px;padding:2px 7px;font-size:11px;cursor:pointer;box-sizing:border-box}
 .dm-fbtn.on{border-color:#185FA5;background:#185FA5;color:#fff}
 .dm-list-head{font-size:11px;color:#7a857e;margin:2px 0 5px;display:flex;justify-content:space-between}
 .dm-list{display:flex;flex-direction:column;gap:5px}
