@@ -105,13 +105,16 @@ jobs:
               shutil.rmtree("public/data/disaster", ignore_errors=True)
               shutil.copytree("/tmp/cnb-site/public/data/disaster", "public/data/disaster")
 
-          if take_pixel or take_disaster or take_history:
-              # 数据变化时同步 CNB 已更新的版本文件，确保浏览器和 Service Worker 换缓存
-              for name in ("index.html", "data.js", "sw.js", "phenology-kpi.js", "data/version.json", "data/health.json"):
-                  src = os.path.join("/tmp/cnb-site/public", name)
-                  dst = os.path.join("public", name)
-                  if os.path.exists(src):
-                      shutil.copy2(src, dst)
+          # 无论数据组是否更新，都把 CNB 已构建发布的顶层前端代码/版本文件同步到公开仓 main，
+          # 避免公开仓 main 缺少仅由 CNB 直接部署到 Workers / gh-pages 的页面模块（如 monitoring-views.*）。
+          for entry in os.listdir("/tmp/cnb-site/public"):
+              src = os.path.join("/tmp/cnb-site/public", entry)
+              if os.path.isfile(src):
+                  shutil.copy2(src, os.path.join("public", entry))
+          # 物候清理结果以 CNB 已发布版本为准
+          phen_src = "/tmp/cnb-site/public/data/phenology-county.json"
+          if os.path.exists(phen_src):
+              shutil.copy2(phen_src, "public/data/phenology-county.json")
 
           print(f"take_pixel={take_pixel} take_disaster={take_disaster} take_history={take_history}")
           PY
