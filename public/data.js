@@ -146,9 +146,9 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=2026121874982647", "phenology-kpi"],
-      ["ndvi-curve.css?v=2026121874982647", "ndvi-curve"],
-      ["disaster-monitor.css?v=2026121874982647", "disaster-monitor"]
+      ["phenology-kpi.css?v=2026121858741cf3", "phenology-kpi"],
+      ["ndvi-curve.css?v=2026121858741cf3", "ndvi-curve"],
+      ["disaster-monitor.css?v=2026121858741cf3", "disaster-monitor"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -157,10 +157,10 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=2026121874982647",
-      "ndvi-curve.js?v=2026121874982647",
-      "disaster-monitor.js?v=2026121874982647",
-      "pixel-pilot.js?v=2026121874982647"
+      "phenology-kpi.js?v=2026121858741cf3",
+      "ndvi-curve.js?v=2026121858741cf3",
+      "disaster-monitor.js?v=2026121858741cf3",
+      "pixel-pilot.js?v=2026121858741cf3"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");
@@ -169,14 +169,16 @@
       document.head.appendChild(s);
     });
   }
-  function schedule() {
-    var run = function () { setTimeout(loadAux, 180); };
-    if (window.requestIdleCallback) {
-      window.requestIdleCallback(run, { timeout: 1500 });
-    } else {
-      setTimeout(run, 350);
-    }
+  var kicked = false;
+  function kick() {
+    if (kicked) return;
+    kicked = true;
+    var run = function () { setTimeout(loadAux, 120); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 });
+    else setTimeout(run, 220);
   }
-  if (document.readyState === "complete") schedule();
-  else window.addEventListener("load", schedule, { once: true });
+  // 首屏地图出图（mapready）后再加载辅助模块；若地图异常，最多等到页面 load 后 1.2 秒
+  window.addEventListener("mapready", kick, { once: true });
+  if (document.readyState === "complete") setTimeout(kick, 1200);
+  else window.addEventListener("load", function () { setTimeout(kick, 1200); }, { once: true });
 })();
