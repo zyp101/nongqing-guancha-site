@@ -11,7 +11,7 @@
 
 #disasterView{
   flex:1 1 auto;min-height:0;width:100%;max-width:1760px;margin:0 auto;padding:10px 14px 12px;
-  display:grid;grid-template-columns:344px minmax(0,1fr) 340px;gap:12px
+  display:grid;grid-template-columns:380px minmax(0,1fr) 376px;gap:12px
 }
 #disasterView[hidden]{display:none!important}
 .dm-card{
@@ -151,8 +151,10 @@
 .dm-empty{padding:26px 8px;text-align:center;color:#7a857e;font-size:12px}
 
 @media (max-width:1520px){
-  /* 中等屏幕：略收两侧栏，保证中间全国地图东西两端完整显示不被裁切 */
-  #disasterView{grid-template-columns:332px minmax(0,1fr) 324px;gap:10px;padding:10px 10px 12px}
+  #disasterView{grid-template-columns:352px minmax(0,1fr) 348px;gap:10px;padding:10px 10px 12px}
+}
+@media (max-width:1320px){
+  #disasterView{grid-template-columns:332px minmax(0,1fr) 328px}
 }
 @media (max-width:1180px){
   #disasterView{grid-template-columns:1fr;grid-auto-rows:auto;overflow:auto}

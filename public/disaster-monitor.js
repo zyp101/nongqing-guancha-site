@@ -1058,7 +1058,8 @@
     }
     if (!isFinite(geoAspect) || geoAspect <= 0) geoAspect = 1.5;
     var mapAspect = geoAspect * 0.75;
-    var mapSize = mapAspect >= 1 ? Math.min(W, H * mapAspect) : Math.min(H, W / mapAspect);
+    // 地图主体相较舞台略收 6%（全国视图），避免新疆/黑龙江等东西两端贴边或被裁切
+    var mapSize = (mapAspect >= 1 ? Math.min(W, H * mapAspect) : Math.min(H, W / mapAspect)) * (state.level === "country" ? 0.94 : 0.96);
 
     var mapSeries = {
       name: "灾害监测",
