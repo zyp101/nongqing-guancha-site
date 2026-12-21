@@ -1004,7 +1004,7 @@
         return [esc(PROV_NAME[r.prov] || r.prov), esc(r.county), esc(r.stage), badge(r.rlabel, r.rcls), '<span class="num">' + pTxt + "</span>", esc(note)];
       });
 
-      var legendTitle = drill.level === "country" ? "省主导阶段（遥感校验）" : (drill.level === "province" ? "市主导阶段（遥感校验）" : "县物候阶段（遥感校验）");
+      var legendTitle = drill.level === "country" ? "省主导阶段" : (drill.level === "province" ? "市主导阶段" : "县物候阶段");
       var legend = '<span class="nq-g-legend-title">' + legendTitle + "</span>" + stageNames.filter(function (s) { return scopeStageTotals[s]; }).map(function (s) {
         return '<span class="nq-g-leg"><i style="background:' + stageColor[s] + '"></i>' + esc(s) + " <b>" + scopeStageTotals[s] + "</b></span>";
       }).join("") + '<span class="nq-g-leg"><i class="none"></i>无记录</span>';
@@ -1014,23 +1014,18 @@
       var remoteDesc = esc(periodLabel) + (windowTxt ? " · " + esc(windowTxt) : "");
       var scopeTxt = drillScopeTitle(drill);
       var rightTitle = scopeTxt + " · 物候进度";
-      var rightSub = "当前作物：" + esc(crop) + " · 期次：" + remoteDesc + " · 250 m 分作物像元遥感校验";
+      var rightSub = esc(crop) + " · " + remoteDesc;
       var rightMeta = '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>";
       var secondStage = dist[1] ? "，其次" + esc(dist[1].label) + "（" + pct(dist[1].value / total) + "）" : "";
-      var phInsight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(scopeTxt) + " " + esc(crop) + "当前以" + esc(main.label) + "为主（占 " + (total ? pct(main.value / total) : "—") + "）" + secondStage +
-        "；遥感有效观测覆盖 " + (total ? pct(validObsCount / total) : "—") + "，" + missingCount + " 县缺测/无记录待复核。<span>点击左侧地图可下钻省→市→县，右侧明细同步更新。</span></div>";
+      var phInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop) + "主导阶段：" + esc(main.label) + "（" + (total ? pct(main.value / total) : "—") + "）" + secondStage +
+        "；遥感有效观测覆盖率 " + (total ? pct(validObsCount / total) : "—") + "。</div>";
 
       var rightBody = phInsight +
         '<div class="nq-card"><div class="nq-card-head"><h3>各物候阶段县级数量</h3><span>' + esc(crop) + " · " + total + " 个县级记录</span></div>" +
-          bars(dist.slice(0, 12), { digits: 0 }) +
-          '<p class="nq-note">条形为当前范围县级主导阶段计数（含遥感缺测/无记录县的候选阶段，待复核）；同一县只计一个阶段。</p></div>' +
-        '<div class="nq-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 按正常→待复核排序 · 显示 " + tableRows.length + " / " + total + " 条</span></div>" +
+          bars(dist.slice(0, 12), { digits: 0 }) + "</div>" +
+        '<div class="nq-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 共 " + total + " 条（显示前 " + tableRows.length + "）</span></div>" +
           table([{ label: "省份" }, { label: "县名" }, { label: "当前物候阶段" }, { label: "遥感校验结果" }, { label: "遥感 P", num: true }, { label: "说明" }], tableRows, { maxHeight: 300, empty: "当前范围无记录" }) +
-        "</div>" +
-        '<details class="nq-details"><summary>判识口径与限制</summary><div class="nq-details-body">' +
-          '<p class="nq-note">1. 以县域作物物候序列为候选阶段，结合 250 m 分作物遥感长势像元（Sentinel-2/HLS）校验：有有效像元视作处于生长季/物候期内；遥感判为非生长期而候选阶段为生长期的，按遥感修正为非生长期。</p>' +
-          '<p class="nq-note">2. 严格时段无有效晴空像元、或县级遥感统计无该作物记录时，不判定为正常物候期，标注为遥感缺测或无记录并列入待复核；P<−0.10 仅表示长势偏弱，不等同于物候期异常。</p>' +
-          '<p class="nq-note">3. 地图颜色为当前层级遥感校验后的主导物候阶段；点击地图逐级下钻省→市→县，面包屑或“↑ 返回上级”可返回上一级。</p></div></details>';
+        "</div>";
 
       var leftSummary =
         '<div class="stat-bar">' +
@@ -1043,7 +1038,7 @@
       el.innerHTML = growthSplitHtml({
         controls: '<label class="nq-field">作物 <select id="nqPhCrop">' + cropSelect + '</select></label>' +
           '<label class="nq-field">省份 <select id="nqPhProv">' + provOptions + "</select></label>" +
-          '<span class="nq-toolbar-note">遥感期次：' + remoteDesc + " · 250 m 分作物像元</span>",
+          '<span class="nq-toolbar-note">遥感期次：' + remoteDesc + "</span>",
         crumbs: drillCrumbsHtml(drill, "nqPhBack"),
         summary: leftSummary,
         legend: legend,
@@ -1211,9 +1206,6 @@
       });
       var barItems = drill.level === "country" ? provBars : localBadBars;
       var barTitle = drill.level === "country" ? "分省弱苗县数量 TOP 12" : drillScopeTitle(drill) + " 弱苗县监测面积 TOP 12";
-      var barNote = drill.level === "country"
-        ? "弱苗县按县级 P < −0.1 计；同一作物在部分县可能属于非生长期而不参与计算。无有效 S2/HLS 像元的县不纳入“好/持平/差”，避免把缺测误判为弱苗。"
-        : "当前范围差 / 弱苗县按县级监测覆盖面积降序；若无差 / 弱苗县则显示暂无数据。";
 
       var cropOptions = cropKeys.map(function (k) {
         return '<option value="' + esc(k) + '"' + (k === cropKey ? " selected" : "") + ">" + esc(data.crops[k].name || k) + "</option>";
@@ -1237,11 +1229,11 @@
       var windowTxt = esc((data.index && data.index.window) || "");
       var scopeTxt = drillScopeTitle(drill);
       var rightTitle = scopeTxt + " · 苗情分级";
-      var rightSub = "当前作物：" + esc(crop.name) + " · 期次：" + periodTxt + (windowTxt ? " · " + windowTxt : "") + " · 250 m 分作物像元 P 同比";
+      var rightSub = esc(crop.name) + " · " + periodTxt + (windowTxt ? " · " + windowTxt : "");
       var rightMeta = '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>";
-      var topWeakProv = provBars.slice(0, 3).map(function (x) { return x.label + "（" + x.value + "）"; }).join("、");
-      var sdInsight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(scopeTxt) + " " + esc(crop.name) + "有效县 " + valid.length + " 个，差/弱苗 " + bad.length + " 个（占 " + (valid.length ? pct(bad.length / valid.length) : "—") + "），弱苗监测面积 " + fmt(sumArea(bad), 1) + " 万亩" +
-        (drill.level === "country" && topWeakProv ? "；弱苗县最多的省份：" + esc(topWeakProv) : "") + "。<span>点击左侧地图可下钻省→市→县，右侧统计与明细同步更新。</span></div>";
+      var topWeakProv = provBars.slice(0, 2).map(function (x) { return x.label + "（" + x.value + "）"; }).join("、");
+      var sdInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop.name) + "有效县 " + valid.length + " 个，差/弱苗 " + bad.length + " 个（占 " + (valid.length ? pct(bad.length / valid.length) : "—") + "），弱苗监测面积 " + fmt(sumArea(bad), 1) + " 万亩" +
+        (drill.level === "country" && topWeakProv ? "；弱苗县最多的省份：" + esc(topWeakProv) : "") + "。</div>";
 
       var rightBody = sdInsight +
         '<div class="nq-card"><div class="nq-card-head"><h3>苗情等级构成</h3><span>' + esc(crop.name) + " · " + esc(scopeTxt) + "</span></div>" +
@@ -1250,13 +1242,11 @@
             { label: "持平", value: flat.length, color: "#8da99a" },
             { label: "差 / 弱苗（P<−0.1）", value: bad.length, color: "#c44a3a" },
             { label: "无有效像元", value: nodata.length, color: "#cbd5d0" }
-          ]) +
-          '<p class="nq-note">面积口径：县级 <b>area_wanmu</b> 为稳定种植区先验内有效像元按纬度校正后的监测覆盖面积估算，不是统计部门播种面积；多作物可能重叠。</p></div>' +
+          ]) + "</div>" +
         '<div class="nq-card"><div class="nq-card-head"><h3>' + barTitle + "</h3><span>" + esc(crop.name) + " · " + esc(scopeTxt) + "</span></div>" +
-          (barItems.length ? bars(barItems, { digits: drill.level === "country" ? 0 : 1, cls: "bad" }) : '<div class="nq-empty">当前范围无差 / 弱苗县</div>') +
-          '<p class="nq-note">' + barNote + "</p></div>" +
-        '<div class="nq-card"><div class="nq-card-head"><h3>县级苗情明细</h3><span>' + esc(crop.name) + " · 按 P 升序 · 显示 " + tableRows.length + " / " + tableSrc.length + " 条</span></div>" +
-          '<div class="nq-g-table-tools"><div class="nq-seg" id="nqSeedGrade">' + gradeBtns + '</div><span class="nq-toolbar-note">P = 严格时段 NDVI 最大值 / 上年同期最大值 − 1</span></div>' +
+          (barItems.length ? bars(barItems, { digits: drill.level === "country" ? 0 : 1, cls: "bad" }) : '<div class="nq-empty">当前范围无差 / 弱苗县</div>') + "</div>" +
+        '<div class="nq-card"><div class="nq-card-head"><h3>县级苗情明细</h3><span>' + esc(crop.name) + " · 共 " + tableSrc.length + " 条（显示前 " + tableRows.length + "）</span></div>" +
+          '<div class="nq-g-table-tools"><div class="nq-seg" id="nqSeedGrade">' + gradeBtns + "</div></div>" +
           table([{ label: "省份" }, { label: "县名" }, { label: "长势 P", num: true }, { label: "等级" }, { label: "有效像元", num: true }, { label: "监测面积（万亩）", num: true }, { label: "备注" }], tableRows, { maxHeight: 300, empty: "当前筛选无记录" }) +
         "</div>";
 
@@ -1266,7 +1256,7 @@
           '<div class="stat-kpi"><span>差 / 弱苗县</span><b class="bad">' + bad.length + '</b><span>占比 ' + (valid.length ? pct(bad.length / valid.length) : "—") + "</span></div>" +
           '<div class="stat-kpi"><span>弱苗监测面积</span><b class="warn">' + fmt(sumArea(bad), 1) + '</b><span>万亩 · 监测覆盖估算</span></div>' +
           '<div class="stat-kpi"><span>好 / 持平县</span><b>' + good.length + " / " + flat.length + '</b><span>P&gt;0.1 / −0.1~0.1</span></div>' +
-          '<div class="stat-kpi"><span>无有效像元县</span><b class="gray">' + nodata.length + '</b><span>云雪或缺景，单独标注</span></div>' +
+          '<div class="stat-kpi"><span>无有效像元县</span><b class="gray">' + nodata.length + '</b><span>云雪或缺景</span></div>' +
         "</div>";
       el.innerHTML = growthSplitHtml({
         controls: '<label class="nq-field">作物 <select id="nqSeedCrop">' + cropOptions + "</select></label>" +
@@ -2288,27 +2278,20 @@
         return '<option value="' + p + '"' + (drill.level !== "country" && drill.prov === p ? " selected" : "") + ">" + esc(PROV_NAME[p] || p) + "</option>";
       }).join("");
       var driest = rows.slice().sort(function (a, b) { return Number(a.z) - Number(b.z); })[0];
-      var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '共覆盖 <b>' + rows.length + '</b> 个县，平均 zSM <b>' + signed(meanZ, 2) + '</b>（' + esc(soilClass(meanZ).label) + '）；缺墒县 <b>' + dry.length + '</b> 个、偏干县 <b>' + low.length + '</b> 个、过湿县 <b>' + wet.length + '</b> 个' + (driest ? "，最偏干：<b>" + esc(driest.name) + "</b>（" + signed(driest.z, 2) + "）" : "") + '。<span>点击左侧地图可下钻省→市→县，右侧明细同步更新。</span></div>';
+      var insight = '<div class="nq-insight">' + esc(drillScopeTitle(drill)) + '共覆盖 <b>' + rows.length + '</b> 个县，平均 zSM <b>' + signed(meanZ, 2) + '</b>（' + esc(soilClass(meanZ).label) + '）；缺墒县 <b>' + dry.length + '</b> 个、偏干县 <b>' + low.length + '</b> 个、过湿县 <b>' + wet.length + '</b> 个' + (driest ? "，最偏干：<b>" + esc(driest.name) + "</b>（" + signed(driest.z, 2) + "）" : "") + "。</div>";
       var rightBody = insight +
-        '<div class="nq-card"><div class="nq-card-head"><h3>' + (drill.level === "country" ? "分省平均 zSM（偏干 TOP 12）" : "县级 zSM（最偏干 TOP 12）") + '</h3><span>' + (drill.level === "country" ? "越靠左越偏干" : "按 zSM 升序") + "</span></div>" + barRows +
-          '<p class="nq-note">zSM =（近5天土壤湿度 − 前10年同期均值）/ 前10年同期标准差；负值表示较常年偏干。</p></div>' +
+        '<div class="nq-card"><div class="nq-card-head"><h3>' + (drill.level === "country" ? "分省平均 zSM（偏干 TOP 12）" : "县级 zSM（最偏干 TOP 12）") + '</h3><span>' + (drill.level === "country" ? "越靠左越偏干" : "按 zSM 升序") + "</span></div>" + barRows + "</div>" +
         '<div class="nq-card"><div class="nq-card-head"><h3>县级墒情明细</h3><span>按 zSM 升序 · 显示 ' + tableRows.length + " / " + rows.length + " 条</span></div>" +
-          table([{ label: "省份" }, { label: "县名" }, { label: "湿度 m³/m³", num: true }, { label: "近10年同期", num: true }, { label: "zSM", num: true }, { label: "墒情" }, { label: "灌溉/排渍提示" }], tableRows, { maxHeight: 320, empty: "当前范围暂无墒情记录" }) + "</div>" +
-        '<details class="nq-details"><summary>分级标准与口径</summary><div class="nq-details-body">' +
-          table([{ label: "分级" }, { label: "zSM" }, { label: "灌溉/排渍提示" }], [
-            [badge("缺墒", "bad"), "z ≤ −1.5", "建议灌溉 / 造墒"], [badge("偏干", "warn"), "−1.5 < z ≤ −0.5", "关注墒情，适时补墒"],
-            [badge("正常", "ok"), "−0.5 < z < 0.5", "墒情适宜"], [badge("偏湿", "mid"), "0.5 ≤ z < 1.5", "注意排渍降湿"], [badge("过湿", "bad"), "z ≥ 1.5", "及时排渍"]
-          ]) +
-          '<p class="nq-note">基于 ECMWF ERA5-Land 0–7 cm 表层土壤湿度近 5 天均值，对比前 10 年同期计算 zSM；<b>再分析产品，不是田间实测墒情</b>，灌溉建议仅按土壤湿度距平给出提示。</p></div></details>';
+          table([{ label: "省份" }, { label: "县名" }, { label: "湿度 m³/m³", num: true }, { label: "近10年同期", num: true }, { label: "zSM", num: true }, { label: "墒情" }, { label: "灌溉/排渍提示" }], tableRows, { maxHeight: 320, empty: "当前范围暂无墒情记录" }) + "</div>";
       el.innerHTML = linkedSplitHtml({
         tabsId: "nqAgrometTabsSub", tabsHtml: linkedTabsHtml("agromet"),
         mapId: "nqMapA", insetId: "nqSouthInsetA",
         crumbs: drillCrumbsHtml(drill, "nqAgroBack"),
         summary: summary,
-        controls: '<label class="nq-field">省份 <select id="nqSoilProvSel">' + provOptions + '</select></label><span class="nq-toolbar-note">数据截至：' + esc(soil.cutoff || "—") + " · 近5天均值 · " + esc(soil.window || "") + "</span>",
+        controls: '<label class="nq-field">省份 <select id="nqSoilProvSel">' + provOptions + '</select></label><span class="nq-toolbar-note">数据截至：' + esc(soil.cutoff || "—") + " · 近5天均值</span>",
         legend: legendItems([{ label: "缺墒 ≤−1.5", color: zcol(-2) }, { label: "偏干 −1.5~−0.5", color: zcol(-1) }, { label: "正常 −0.5~0.5", color: zcol(0) }, { label: "偏湿 0.5~1.5", color: zcol(1) }, { label: "过湿 ≥1.5", color: zcol(2) }]),
         rightTitle: esc(drillScopeTitle(drill)) + " · 墒情与灌溉",
-        rightSub: "当前指标：0–7 cm 表层土壤湿度 zSM · 数据截至 " + esc(soil.cutoff || "—") + " · 近5天均值",
+        rightSub: "0–7 cm 土壤湿度 · 截至 " + esc(soil.cutoff || "—"),
         rightMeta: '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>",
         rightBody: rightBody
       });
@@ -2384,16 +2367,12 @@
           statKpi("较上年偏冷省", cooler, "GDD 变幅 < −1%", "cool") + "</div>");
       var visualDrill = selP ? { level: "province", prov: prov, city: "", cityName: "", county: "", countyName: "" } : initDrill();
       var hot = sorted[0] || {}, cold = sorted[sorted.length - 1] || {};
-      var insight = '<div class="nq-insight"><b>一句话结论：</b>' + (selP ? esc(selP.name) + ' 2026 年 ≥10℃ 积温 <b>' + fmt(selP.gdd10, 0) + '</b> ℃·d（较上年 ' + signed(selP.gdd_anomaly_pct, 1) + '%），无霜期 <b>' + (selP.frost_free_days != null ? selP.frost_free_days : "—") + '</b> 天，年降水 <b>' + fmt(selP.precip_total, 0) + '</b> mm。' : '全国 31 个省级代表点平均 ≥10℃ 积温 <b>' + fmt(avgGdd, 0) + '</b> ℃·d、平均无霜期 <b>' + fmt(avgFrost, 0) + '</b> 天；积温最高 <b>' + esc(hot.name || "—") + '</b>（' + fmt(hot.gdd10, 0) + ' ℃·d），最低 <b>' + esc(cold.name || "—") + '</b>（' + fmt(cold.gdd10, 0) + ' ℃·d）。') + '<span>点击左侧地图省份，右侧明细同步更新。</span></div>';
+      var insight = '<div class="nq-insight">' + (selP ? esc(selP.name) + ' 2026 年 ≥10℃ 积温 <b>' + fmt(selP.gdd10, 0) + '</b> ℃·d（较上年 ' + signed(selP.gdd_anomaly_pct, 1) + '%），无霜期 <b>' + (selP.frost_free_days != null ? selP.frost_free_days : "—") + '</b> 天，年降水 <b>' + fmt(selP.precip_total, 0) + '</b> mm。' : '全国 31 个省级代表点平均 ≥10℃ 积温 <b>' + fmt(avgGdd, 0) + '</b> ℃·d、平均无霜期 <b>' + fmt(avgFrost, 0) + '</b> 天；积温最高 <b>' + esc(hot.name || "—") + '</b>（' + fmt(hot.gdd10, 0) + ' ℃·d），最低 <b>' + esc(cold.name || "—") + '</b>（' + fmt(cold.gdd10, 0) + ' ℃·d）。') + "</div>";
       var metricSel = [["gdd10", "≥10℃ 积温"], ["frost", "无霜期"], ["anomaly", "积温距平"]].map(function (m) { return '<option value="' + m[0] + '"' + (metric === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
       var rightBody = insight +
-        '<div class="nq-card"><div class="nq-card-head"><h3>≥10℃ 积温 TOP 12</h3><span>℃·d · 省级代表点</span></div>' + bars(top, { digits: 0 }) +
-          '<p class="nq-note">GDD10 = 日平均气温高于 10℃ 部分逐日累加；2026 年为截至 ' + esc(doc.period.end_date) + " 的年内累计值，年末解读注意与上年同期可比性。</p></div>" +
+        '<div class="nq-card"><div class="nq-card-head"><h3>≥10℃ 积温 TOP 12</h3><span>℃·d · 省级代表点</span></div>' + bars(top, { digits: 0 }) + "</div>" +
         '<div class="nq-card"><div class="nq-card-head"><h3>省级积温与无霜期明细</h3><span>' + (selP ? selP.name : "按 ≥10℃ 积温降序 · 31 省") + "</span></div>" +
-          table([{ label: "省份" }, { label: "积温 ℃·d", num: true }, { label: "较上年", num: true }, { label: "无霜期天", num: true }, { label: "终霜日" }, { label: "初霜日" }, { label: "年降水 mm", num: true }], tableRows, { maxHeight: 300 }) + "</div>" +
-        '<details class="nq-details"><summary>口径与限制</summary><div class="nq-details-body">' +
-          '<p class="nq-note">基于 Open-Meteo ERA5 日值（省会/首府代表点，<b>非全省面积加权</b>）；时段：' + esc(doc.period.year) + " 年截至 " + esc(doc.period.end_date) + " · 对比 " + esc(doc.period.prev_year) + " 年 · " + esc(doc.source || "") + "。</p>" +
-          '<p class="nq-note">无霜期 = 春季最后一次日最低气温 &lt;0℃ 的日期至秋季第一次日最低气温 &lt;0℃ 的日期之间的天数；全年未出现 ≤0℃ 时显示“未见≤0℃”，仅反映温度条件，不含地形、品种抗寒性与实际农事安排。</p></div></details>';
+          table([{ label: "省份" }, { label: "积温 ℃·d", num: true }, { label: "较上年", num: true }, { label: "无霜期天", num: true }, { label: "终霜日" }, { label: "初霜日" }, { label: "年降水 mm", num: true }], tableRows, { maxHeight: 300 }) + "</div>";
       el.innerHTML = linkedSplitHtml({
         tabsId: "nqAgrometTabsSub", tabsHtml: linkedTabsHtml("agromet"),
         mapId: "nqMapA", insetId: "nqSouthInsetA",
@@ -2402,7 +2381,7 @@
         controls: '<label class="nq-field">地图指标 <select id="nqThMetricSel">' + metricSel + '</select></label><span class="nq-toolbar-note">时段：' + esc(doc.period.year) + " 年截至 " + esc(doc.period.end_date) + " · 对比 " + esc(doc.period.prev_year) + " 年</span>",
         legend: legendItems(cfgT.legend),
         rightTitle: esc(selP ? selP.name : "全国") + " · 积温与无霜期",
-        rightSub: "地图指标：" + cfgT.label + " · 省会/首府代表点（非全省面积加权） · " + esc(doc.period.year) + " 年截至 " + esc(doc.period.end_date),
+        rightSub: cfgT.label + " · " + esc(doc.period.year) + " 年截至 " + esc(doc.period.end_date),
         rightMeta: '<span class="nq-g-pill">' + (selP ? "省级明细" : "全国范围") + "</span>",
         rightBody: rightBody
       });

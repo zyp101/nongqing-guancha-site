@@ -916,7 +916,7 @@
     el.innerHTML =
       '<div class="pk-head">' +
         '<div class="pk-title">物候期 <span id="pkRegion" class="pk-region">全国</span></div>' +
-        '<div class="pk-sub">主要农作物 · 县级农事历 · <span id="pkAsOf"></span> · 点击卡片联动地图</div>' +
+        '<div class="pk-sub">主要农作物 · 县级农事历（非遥感反演） · <span id="pkAsOf"></span></div>' +
       '</div>' +
       '<div class="kpis kpi-strip pk-kpis" id="pkCrops"></div>' +
       '<div class="pk-gap" id="pkGap" hidden></div>' +
@@ -1111,8 +1111,8 @@
     var unit = state.view.level === "country" ? "省" : (state.view.level === "province" ? "市" : "县");
     if (!state.selected.size) {
       var conflict = state.local && state.local.data && state.local.data.conflicts;
-      foot.innerHTML = '点击作物卡片，地图以亮蓝色标出匹配区域 · 再次点击取消 · <span class="pk-note">县级农事历' +
-        (conflict ? "；数据冲突 " + conflict.internal_cell_count + " 项" : "") + "，非遥感反演</span>";
+      foot.innerHTML = '点击卡片筛选地图 · 再次点击取消' +
+        (conflict ? ' · 内部冲突 ' + conflict.internal_cell_count + " 项" : "");
       foot.title = conflict ? "物候样本内部冲突单元格：" + conflict.internal_cell_count + " 个；详见物候数据冲突清单.csv" : "";
       return;
     }
@@ -1129,8 +1129,7 @@
       });
     }
     foot.innerHTML = '已选 <b>' + state.selected.size + '</b> 项' + (hasScope ? '（含非生长期）' : '') +
-      ' · 蓝色标记 <b>' + matches.length + '</b> 个' + unit + minor +
-      ' · 点击卡片可取消 · <span class="pk-note">县级农事历，非遥感反演</span>';
+      ' · 蓝色标记 <b>' + matches.length + '</b> 个' + unit + minor + ' · 点击卡片取消';
   }
 
   var CAL_PALETTE = ["#0f766e", "#15803d", "#1d4ed8", "#7c3aed", "#b45309", "#be123c", "#0369a1", "#4d7c0f", "#a16207", "#0e7490"];
@@ -1703,7 +1702,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=20261218e0b607a2", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=2026121814bd037f", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1798,7 +1797,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "20261218e0b607a2",
+    version: "2026121814bd037f",
     local: function () { return state.local; }
   };
 })();

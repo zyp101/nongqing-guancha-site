@@ -718,11 +718,11 @@
       if (r.n_valid != null) countyUnits += r.n_valid;
     });
     var mean = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
-    var meanTip = "每省先取省内县级算术平均，再对省等权平均；不按面积或像元数加权，不代表全国像元面积均值";
+    var meanTip = "每省先取县级算术平均，再按省等权平均；详见“口径与方法说明”";
     box.innerHTML =
       '<div class="cm-item"><span>作物</span><b>' + GROWTH_CROP_NAME + "</b></div>" +
-      '<div class="cm-item"><span title="' + meanTip + '">省级等权均值 P（' + vals.length + ' 个有值省）</span><b title="' + meanTip + '">' + (mean == null ? "—" : fmtDiff(mean)) + "</b></div>" +
-      '<div class="cm-item"><span title="按有值省的省级等级计数，不是县级或像元占比">省级等级（好·持平·差）</span><b>' + good + "·" + flat + "·" + bad + "</b></div>" +
+      '<div class="cm-item"><span title="' + meanTip + '">省级均值 P（' + vals.length + ' 省）</span><b title="' + meanTip + '">' + (mean == null ? "—" : fmtDiff(mean)) + "</b></div>" +
+      '<div class="cm-item"><span title="' + meanTip + '">省级等级</span><b>' + good + "·" + flat + "·" + bad + "</b></div>" +
       '<div class="cm-item"><span>省级单元 / 县级单元</span><b>' + observed + " / " + total + " 省 · " + countyUnits + " 县</b></div>";
   }
 
@@ -742,8 +742,7 @@
     }
 
     if (wxBox) wxBox.innerHTML = wxStripHtml(cur, thisMonth, lyMonth);
-    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") +
-      " 个省级样本按省界面积加权平均（而非算术平均），更贴近国土实际；省级详情请点击下方列表或地图。";
+    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级样本面积加权平均。";
 
     var d3 = (nat.this && nat.this.daily3m && nat.last && nat.last.daily3m &&
       nat.this.daily3m.length && nat.last.daily3m.length)
@@ -814,7 +813,7 @@
         : (rw ? String(rw) : "");
       var year = ADMIN_INDEX.year || "";
       $("rpRegion").textContent = "全国 · " + GROWTH_CROP_NAME + " · " + total +
-        " 个省级单元" + (range ? " · " + year + " " + range : "") + " · 市/省为县级算术平均（不加权）";
+        " 个省级单元" + (range ? " · " + year + " " + range : "");
       $("rpUpdated").textContent = String((ADMIN_INDEX.crop_pixel_generated_at || ADMIN_INDEX.generated_at) || "").replace("T", " ").slice(0, 16);
       $("rpUpdated").title = "分作物像元级长势数据生成时间，不是实时流";
 

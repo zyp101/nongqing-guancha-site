@@ -535,7 +535,7 @@ function renderLegend(data) {
     if (!box) return;
     if (!metaReady) { box.innerHTML = '<div class="lg-note">图例加载中…</div>'; return; }
     if (!hasActiveCropInView()) {
-      box.innerHTML = '<div class="lg-note">当前地图区域本旬暂无处于生长期的作物；可切换旬期或返回上级区域查看。</div>';
+      box.innerHTML = '<div class="lg-note">当前区域本旬无生长期作物</div>';
       box.style.display = "";
       var belowEmpty = document.getElementById("mapLegendBelow");
       if (belowEmpty) { belowEmpty.hidden = true; belowEmpty.innerHTML = ""; }
@@ -573,7 +573,7 @@ function renderLegend(data) {
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
       '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2/HLS像元 ' + noS2 + "</span>" +
       "</div>";
-    html += '<div class="lg-note">P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
+    html += '<div class="lg-note">灰：无有效 S2/HLS 像元 · 透明：非生长期 / 无分布</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -1620,9 +1620,9 @@ function renderLegend(data) {
           if (d.value == null) {
             var ek = emptyKind(d);
             var noDataMsg = ek === "off"
-              ? "所选旬该作物处于非生长期，不进行长势同比计算"
+              ? "该作物处于非生长期"
               : (ek === "s2"
-                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云/雪遮挡或缺景），不参与长势统计"
+                ? "无有效 S2/HLS 像元（云/雪遮挡或缺景）"
                 : "无该作物稳定种植分布");
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
               "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +
@@ -1630,16 +1630,12 @@ function renderLegend(data) {
           }
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
           var extra = d.level === "county"
-            ? "（县界内有值像元 " + d.valid_px + " 个）"
-            : "（下辖 " + d.n_valid + " 个有值县级单元，算术平均）";
-          var caliber = d.level === "county"
-            ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
-            : "下辖有值县级单元算术平均，不按像元数/面积加权";
+            ? "（有值像元 " + d.valid_px + " 个）"
+            : "（" + d.n_valid + " 个有值县均值）";
           return "<b>" + p.name + "</b>（" + regionLevelName(d.level) + "）" +
             "<br/>作物：" + escapeHtml(curCropName) +
             "<br/>长势等级：<span style='color:" + g.color + "'>" + g.key + "</span>" +
             "<br/>均值 P：<b>" + fmtDiff(d.value) + "</b> " + extra +
-            "<br/>口径：" + caliber +
             "<br/>" + adminCodeLine(d.gb, d.level);
         }
       },

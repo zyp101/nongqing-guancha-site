@@ -623,3 +623,58 @@ body {
   .period-hint { left: 0; right: auto; max-width: calc(100vw - 56px); }
   .map-search { width: 100%; }
 }
+
+/* 页脚精简与统一“口径与方法说明”弹窗 */
+.nq-footer {
+  max-width: 1600px; margin: 8px auto 12px; padding: 8px 18px 0;
+  font-size: 11px; line-height: 1.6; color: #7a857e;
+  border-top: 1px solid #e5e7eb;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+}
+.nq-footer b { color: #4b5a51; font-weight: 600; }
+.nq-footer .nq-foot-sep { color: #c3cdc6; }
+.nq-method-link {
+  border: 0; background: transparent; padding: 0; color: #1f7a4d;
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 2px; white-space: nowrap;
+}
+.nq-method-link:hover { color: #165c39; }
+.dm-method-hint { margin: 10px 0 0; font-size: 11px; }
+.nq-method-modal { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.nq-method-modal[hidden] { display: none; }
+.nq-method-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); }
+.nq-method-dialog {
+  position: relative; width: min(920px, 94vw); max-height: 86vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border-radius: 16px; border: 1px solid rgba(15, 23, 42, .08);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, .24);
+}
+.nq-method-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 22px 12px; border-bottom: 1px solid #e8efea; }
+.nq-method-head h3 { margin: 0; font-size: 17px; color: #14251b; letter-spacing: .2px; }
+.nq-method-head p { margin: 4px 0 0; font-size: 12px; color: #7a857e; }
+.nq-method-close { width: 30px; height: 30px; border: 1px solid #dce6df; border-radius: 50%; background: #f7faf7; color: #4b5a51; font-size: 19px; line-height: 1; cursor: pointer; }
+.nq-method-close:hover { background: #eaf3ed; color: #14251b; }
+.nq-method-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 22px 0; }
+.nq-method-tabs button { border: 1px solid #dce6df; background: #f7faf7; color: #52655a; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.nq-method-tabs button.on { background: #1f7a4d; border-color: #1f7a4d; color: #fff; }
+.nq-method-body { padding: 14px 22px 22px; overflow-y: auto; color: #33443a; font-size: 12.5px; line-height: 1.72; }
+.nq-method-panel[hidden] { display: none; }
+.nq-method-panel h4 { margin: 14px 0 6px; font-size: 13px; color: #14251b; padding-left: 8px; border-left: 3px solid #1f7a4d; line-height: 1.25; }
+.nq-method-panel h4:first-child { margin-top: 2px; }
+.nq-method-panel ul { margin: 0 0 4px; padding-left: 18px; }
+.nq-method-panel li { margin: 3px 0; }
+.nq-method-panel p { margin: 4px 0; }
+.nq-method-panel b { color: #1d3327; }
+body.nq-method-open { overflow: hidden; }
+@media (max-width: 720px) {
+  .nq-method-modal { padding: 12px; }
+  .nq-method-dialog { width: 100%; max-height: 92vh; border-radius: 12px; }
+  .nq-method-head { padding: 14px 16px 10px; }
+  .nq-method-tabs { padding: 10px 16px 0; }
+  .nq-method-body { padding: 12px 16px 18px; }
+}
+
+.nq-method-dialog.nq-method-dialog-sm { width: min(520px, 94vw); }
+.nq-method-contact { padding: 22px 22px 24px; text-align: center; font-size: 14px; }
+.nq-method-contact strong { display: block; font-size: 20px; color: #1f7a4d; margin-bottom: 8px; letter-spacing: 1px; }
+.nq-method-contact p { margin: 0; color: #5b6c61; font-size: 12.5px; }

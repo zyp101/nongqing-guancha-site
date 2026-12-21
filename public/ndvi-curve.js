@@ -174,10 +174,8 @@
     }
     elStats.innerHTML = stats;
     elNote.innerHTML =
-      "数据：MODIS MOD13Q1 16 天合成（Terra，250 m 源；在 2 km 概览网格上按同一 250 m 作物先验掩膜面积加权统计，非 250 m/10 m 像元级曲线）；" +
-      "NDVI<0 视为云/雪/水体等无效值，缺测期在曲线上留空。传感器一致性：S2/HLS 与 MODIS 的时相、空间尺度、云筛方式不同，本曲线与长势模块的 S2/HLS 严格时段 P 产品独立，不混用。" +
-      "物候窗口：县级物候表「全生长期」= 该作物全年全部活跃物候旬（排除非生长期/休耕/休眠/收获后清理等；本县缺记录时按同省同作物县级物候并集回退，当前口径来源：<b>" + esc(c.window_source || "—") + "</b>）。" +
-      "历史基准：2021–2025 年按每年第 k 个 16 天合成期同期对齐，给出 5 年均值与 ±1σ 波动带；距平 = 当前 − 5 年均值；分位/排名按近 5 年有值年数计算。";
+      "数据：MODIS MOD13Q1 16 天合成（250 m 源，2 km 概览网格按作物先验掩膜面积加权），与 S2/HLS 长势 P 产品独立。" +
+      '<button type="button" class="nq-method-link" data-method-open="growth">口径说明</button>';
 
     if (!chart) ensureChart();
     if (!chart) return;

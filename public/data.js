@@ -146,10 +146,10 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=20261218e0b607a2", "phenology-kpi"],
-      ["ndvi-curve.css?v=20261218e0b607a2", "ndvi-curve"],
-      ["disaster-monitor.css?v=20261218e0b607a2", "disaster-monitor"],
-      ["monitoring-views.css?v=20261218e0b607a2", "monitoring-views"]
+      ["phenology-kpi.css?v=2026121814bd037f", "phenology-kpi"],
+      ["ndvi-curve.css?v=2026121814bd037f", "ndvi-curve"],
+      ["disaster-monitor.css?v=2026121814bd037f", "disaster-monitor"],
+      ["monitoring-views.css?v=2026121814bd037f", "monitoring-views"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -158,11 +158,11 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=20261218e0b607a2",
-      "ndvi-curve.js?v=20261218e0b607a2",
-      "disaster-monitor.js?v=20261218e0b607a2",
-      "monitoring-views.js?v=20261218e0b607a2",
-      "pixel-pilot.js?v=20261218e0b607a2"
+      "phenology-kpi.js?v=2026121814bd037f",
+      "ndvi-curve.js?v=2026121814bd037f",
+      "disaster-monitor.js?v=2026121814bd037f",
+      "monitoring-views.js?v=2026121814bd037f",
+      "pixel-pilot.js?v=2026121814bd037f"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");
@@ -183,4 +183,37 @@
   window.addEventListener("mapready", kick, { once: true });
   if (document.readyState === "complete") setTimeout(kick, 1200);
   else window.addEventListener("load", function () { setTimeout(kick, 1200); }, { once: true });
+})();
+
+/* 统一“口径与方法说明”弹窗：公开端仅提示“请联系开发者”，详细内容见数据维护后台内部 */
+(function () {
+  var modal = document.getElementById("nqMethodModal");
+  if (!modal) return;
+  function open() {
+    modal.hidden = false;
+    document.body.classList.add("nq-method-open");
+    var c = modal.querySelector(".nq-method-close");
+    if (c && c.focus) c.focus();
+  }
+  function close() {
+    modal.hidden = true;
+    document.body.classList.remove("nq-method-open");
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("[data-method-open]")) {
+      e.preventDefault();
+      open();
+      return;
+    }
+    if (t.closest("[data-method-close]")) {
+      e.preventDefault();
+      close();
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modal.hidden) close();
+  });
+  window.NQOpenMethod = open;
 })();

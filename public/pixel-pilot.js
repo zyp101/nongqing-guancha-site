@@ -127,10 +127,10 @@
   }
 
   function emptyMessage(ctx) {
-    if (isOffSeason(ctx)) return "所选旬该作物处于非生长期，不进行长势同比计算";
+    if (isOffSeason(ctx)) return "该作物处于非生长期";
     var rec = ctx && ctx.record;
     if (rec && (rec.reason === "no_valid_s2_pixel" || rec.no_data || rec.prior_px > 0)) {
-      return "当前旬该区域有稳定种植区先验，但无有效 Sentinel-2 像元（云/雪遮挡或缺景），暂不能计算长势";
+      return "当前区域无有效 S2/HLS 像元（云/雪遮挡或缺景）";
     }
     if (ctx && ctx.level === "country") {
       var provs = countryProvRecords(ctx);
@@ -142,8 +142,8 @@
         else if (p.reason === "no_valid_s2_pixel" || p.no_data || p.prior_px > 0) hasS2 = true;
         if (p.prior_px > 0 || p.n_counties > 0) hasPrior = true;
       });
-      if (hasOff && hasS2) return "所选旬部分地区处于非生长期，其余有先验区域无有效 Sentinel-2 像元（云/雪遮挡或缺景），暂无长势结果";
-      if (hasS2 && (hasPrior || keys.length)) return "当前旬有稳定种植区先验的区域无有效 Sentinel-2 像元（云/雪遮挡或缺景），暂不能计算长势";
+      if (hasOff && hasS2) return "部分地区处于非生长期，其余无有效 S2/HLS 像元";
+      if (hasS2 && (hasPrior || keys.length)) return "当前区域无有效 S2/HLS 像元（云/雪遮挡或缺景）";
     }
     return "当前区域无该作物稳定种植分布";
   }
@@ -164,8 +164,7 @@
   }
 
   function sourceText() {
-    return "数据来源：本平台 250 m 分作物长势指数 P 栅格（Sentinel-2 L2A 为主，所选严格时段 NDVI 最大值合成，不外扩；云雪缺口同窗口用 HLS L30/S30 晴空像元补测；默认当前日期上一旬，对比上年同期），叠加作物稳定种植区先验（CN_Wheat10 10 m 冬小麦按 250 m 块内像元占比重聚合、NESDC 10 m 水稻、清华 CCOM、XJ_COTTON10 新疆棉花、甘蔗多源一致性，250 m 占比≥1%）。" +
-      "口径：P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 NDVI 最大值 − 1，仅作物生长周期内阶段参与计算（按县级物候表，缺月回退农事历；越冬期属于生长周期、正常参与计算；仅休耕/非生长期等全周期外阶段不计算且不计入均值；仅低纬晚稻/玉米/大豆保留成熟期晚熟例外），逐县按县均值±2σ 缩尾（winsorize，保留像元，改变边界附近像元分级）；县=县界内有值像元 P 均值；市/省/全国=下辖有值单元算术平均（不加权）；三级：P>+0.1 好、P<-0.1 差、其余持平，仅反映长势相对变化，不直接等同增产/减产；监测覆盖面积为估算值：Σ(有效像元 × 作物先验占比 × 纬度校正像元面积)，不是统计播种面积；严格时段内无有效S2/HLS像元（云/雪遮挡或缺景）的县明确标注且不纳入统计。";
+    return "数据来源：Sentinel-2 / HLS（250 m 分作物像元 P 同比）、Sentinel-1；完整口径见「口径与方法说明」。";
   }
 
   function classesTable(counts, total, ctx, areaTotal) {
