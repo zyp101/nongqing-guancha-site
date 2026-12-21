@@ -723,6 +723,17 @@
     var mapSize = mapAspect >= 1
       ? Math.min(stageW, stageH * mapAspect)
       : Math.min(stageH, stageW / mapAspect);
+    var mapCenter = ["50%", "50%"];
+    if (window.NQMapFit) {
+      var card = dom.closest ? dom.closest(".nq-g-map-card") : dom.parentNode;
+      var fit = window.NQMapFit.layout({
+        W: stageW, H: stageH, aspect: mapAspect, bbox: bbox, features: geo.features,
+        overlays: window.NQMapFit.overlays(dom, [".nq-g-legend", ".nq-g-inset"], card || document, 4),
+        pad: 4
+      });
+      mapSize = fit.size;
+      mapCenter = fit.center;
+    }
     growthChart = echarts.init(dom);
     growthChart.setOption({
       tooltip: {
@@ -737,7 +748,7 @@
       },
       series: [{
         type: "map", map: mapName, roam: false, selectedMode: false,
-        layoutCenter: ["50%", "50%"],
+        layoutCenter: mapCenter,
         layoutSize: Math.round(mapSize),
         aspectScale: 0.75,
         boundingCoords: bbox,
