@@ -34,6 +34,33 @@ DEFAULT_WORKERS_URL = "https://nongqing-guancha.zyp101nongqing.workers.dev/"
 DEFAULT_PAGES_URL = "https://zyp101.github.io/nongqing-guancha-site/"
 META_NAME = ".publish_meta.json"
 
+POST_PUBLISH_WORKFLOW = """name: 发布后线上一致性检查（gh-pages 自动触发）
+
+on:
+  push:
+    branches: [gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gh-pages-health
+  cancel-in-progress: false
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出公开仓库 main 获取校验脚本
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 校验 Workers 与 GitHub Pages 数据一致
+        run: python3 publish_guard.py check-health --timeout 300 --interval 10
+"""
+
 
 def log(msg: str) -> None:
     print(f"[publish-guard] {msg}", flush=True)
@@ -146,6 +173,10 @@ def publish_gh_pages(args: argparse.Namespace) -> int:
             clean_worktree(work)
             shutil.copytree(public_dir, work, dirs_exist_ok=True)
             open(os.path.join(work, ".nojekyll"), "a", encoding="utf-8").close()
+            wf_dir = os.path.join(work, ".github", "workflows")
+            os.makedirs(wf_dir, exist_ok=True)
+            with open(os.path.join(wf_dir, "post-publish-health.yml"), "w", encoding="utf-8") as f:
+                f.write(POST_PUBLISH_WORKFLOW)
             meta = {
                 "schema": 1,
                 "source_commit": source_sha,
