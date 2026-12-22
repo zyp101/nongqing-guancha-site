@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 publish_guard.py push-gh-pages \
-            --public-dir public \
+            --public-dir /tmp/cnb-site/public \
             --source-sha "$CNB_SHA" \
             --publisher github-public-sync \
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
