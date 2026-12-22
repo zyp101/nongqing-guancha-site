@@ -479,6 +479,7 @@
 
   // ---------- 长势：左右联动视图通用 ----------
   var growthChart = null;
+  var growthDemState = null;
   var geoPromise = null;
   var southSeaPromise = null;
   var INSET_BBOX = { lonMin: 104, lonMax: 123.5, latMin: 2, latMax: 23 };
@@ -489,7 +490,52 @@
       try { growthChart.dispose(); } catch (e) {}
       growthChart = null;
     }
+    growthDemState = null;
   }
+  function fadeHex(hex, alpha) {
+    if (!hex || hex.charAt(0) !== "#") return "rgba(243,246,242," + alpha + ")";
+    var h = hex.slice(1);
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (h.length !== 6) return "rgba(243,246,242," + alpha + ")";
+    return "rgba(" + parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16) + "," + alpha + ")";
+  }
+  function syncGrowthDem(dom, chart, features) {
+    if (!dom || !chart || !features || !features.length) return;
+    growthDemState = { dom: dom, chart: chart, features: features };
+    if (!window.NQDem) return;
+    var W = dom.clientWidth || 0, H = dom.clientHeight || 0;
+    if (!W || !H) return;
+    var cv = dom.querySelector("canvas.nq-dem-canvas");
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.className = "nq-dem-canvas";
+      cv.setAttribute("aria-hidden", "true");
+      cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;border-radius:11px";
+      dom.insertBefore(cv, dom.firstChild);
+    }
+    var scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    var bw = Math.round(W * scale), bh = Math.round(H * scale);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    cv.style.width = W + "px";
+    cv.style.height = H + "px";
+    var ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    window.NQDem.paint(ctx, {
+      W: W, H: H, features: features,
+      geoToPixel: function (lon, lat) {
+        try { return chart.convertToPixel({ seriesIndex: 0 }, [lon, lat]); } catch (e) { return null; }
+      },
+      blend: "source-over", opacity: 0.62
+    });
+  }
+  function redrawGrowthDem() {
+    if (!growthDemState || !growthChart || growthDemState.chart !== growthChart) return;
+    if (!growthDemState.dom || !document.body.contains(growthDemState.dom)) return;
+    syncGrowthDem(growthDemState.dom, growthDemState.chart, growthDemState.features);
+  }
+  if (window.NQDem) window.NQDem.onReady(redrawGrowthDem);
   function provCodeByName(name) {
     for (var k in PROV_NAME) if (PROV_NAME[k] === name) return k;
     return "";
@@ -705,7 +751,7 @@
         name: p.name,
         value: r ? Number(r.value || 0) : 0,
         itemStyle: {
-          areaColor: r ? r.color : "#f3f6f2",
+          areaColor: r ? fadeHex(r.color, 0.72) : "rgba(243,246,242,0.80)",
           borderColor: borderColor,
           borderWidth: borderWidth
         }
@@ -768,18 +814,24 @@
         },
         emphasis: { label: { show: true, color: "#020617", fontWeight: "bold" }, itemStyle: { borderColor: "#020617", borderWidth: 1.4 } },
         labelLayout: { hideOverlap: true },
-        itemStyle: { areaColor: "#f3f6f2", borderColor: "#0f172a", borderWidth: 0.7 },
+        itemStyle: { areaColor: "rgba(243,246,242,0.84)", borderColor: "#0f172a", borderWidth: 0.7 },
         data: data
       }]
     });
+    syncGrowthDem(dom, growthChart, geo.features || []);
     growthChart.on("click", function (params) {
       if (!params || !params.name) return;
       var code = gbByName[params.name];
       if (code && cfg.onPick) cfg.onPick(code, params.name);
     });
-    setTimeout(function () { if (growthChart) growthChart.resize(); }, 80);
+    setTimeout(function () { if (growthChart) { growthChart.resize(); redrawGrowthDem(); } }, 80);
   }
-  window.addEventListener("resize", function () { if (growthChart) growthChart.resize(); });
+  window.addEventListener("resize", function () {
+    if (growthChart) {
+      growthChart.resize();
+      setTimeout(redrawGrowthDem, 60);
+    }
+  });
 
   function linkedSplitHtml(o) {
     var mapId = o.mapId || "nqMap";

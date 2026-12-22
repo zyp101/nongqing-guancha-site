@@ -1492,6 +1492,22 @@ function renderLegend(data) {
     });
   }
 
+  // DEM 山体阴影：底图（无数据区浅色地形）与专题填色上的低对比纹理
+  function drawDemBase() {
+    if (!window.NQDem || !overlayCtx || !overlayW || !overlayH) return false;
+    return window.NQDem.paint(overlayCtx, {
+      W: overlayW, H: overlayH, features: lastFeatures, geoToPixel: geoToPixel,
+      blend: "source-over", opacity: 0.52
+    });
+  }
+  function drawDemRelief() {
+    if (!window.NQDem || !overlayCtx || !overlayW || !overlayH) return false;
+    return window.NQDem.paint(overlayCtx, {
+      W: overlayW, H: overlayH, features: lastFeatures, geoToPixel: geoToPixel,
+      blend: "multiply", opacity: 0.24
+    });
+  }
+
   function drawPixelOverlay() {
     ensureOverlayCanvas();
     if (!overlayCanvas || !overlayCtx) return;
@@ -1517,6 +1533,7 @@ function renderLegend(data) {
     overlayH = H;
     overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
     overlayCtx.clearRect(0, 0, W, H);
+    drawDemBase();
     drawBoundaryOverlay();
     if (!hasActiveCropInView()) return;
     var spec = getRasterSpec();
@@ -1529,6 +1546,7 @@ function renderLegend(data) {
       var p1 = geoToPixel(spec.bbox[2], spec.bbox[1]);
       if (!p0 || !p1) { drawBoundaryOverlay(); return; }
       overlayCtx.clearRect(0, 0, W, H);
+      drawDemBase();
       var dw = p1[0] - p0[0], dh = p1[1] - p0[1];
       // 缩小时保留平滑过滤；放大显示像元时关闭插值，避免边缘糊成一片
       var upscaling = dw * overlayScale >= colored.width || dh * overlayScale >= colored.height;
@@ -1536,8 +1554,10 @@ function renderLegend(data) {
       overlayCtx.imageSmoothingQuality = "high";
       overlayCtx.drawImage(colored, p0[0], p0[1], dw, dh);
       clipOverlayToFeatures(lastFeatures);
+      drawDemRelief();
       drawBoundaryOverlay();
     }).catch(function (e) {
+      drawDemBase();
       drawBoundaryOverlay();
       console.warn("像元长势栅格加载失败：", e && e.message);
     });
@@ -1984,6 +2004,7 @@ function renderLegend(data) {
 
   // 缩放/拖动地图后，名称与指引线跟随重排
   chart.on("georoam", function () { scheduleLabels(); schedulePixelOverlay(); });
+  if (window.NQDem) window.NQDem.onReady(function () { schedulePixelOverlay(); });
 
   document.getElementById("btnUp").addEventListener("click", function () {
     if (btDrill) { resetTo("country"); return; }
