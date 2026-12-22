@@ -486,6 +486,7 @@
       }
     });
     state.chart.on("georoam", function () { scheduleLabels(); renderMarkers(); scheduleGrid(); });
+    if (window.NQDem) window.NQDem.onReady(function () { scheduleGrid(); });
     return state.chart;
   }
   function resizeChart() {
@@ -963,6 +964,13 @@
     ctx.stroke();
     ctx.restore();
   }
+  function paintDem(ctx, W, H) {
+    if (!window.NQDem || !state.chart || !state.lastFeatures || !state.lastFeatures.length) return false;
+    return window.NQDem.paint(ctx, {
+      W: W, H: H, features: state.lastFeatures, geoToPixel: geoToPixel,
+      blend: "multiply", opacity: 0.24
+    });
+  }
   function renderGrid() {
     var cvs = document.getElementById("dmGridCanvas");
     var stage = document.getElementById("dmMapStage");
@@ -973,12 +981,16 @@
     var ctx = cvs.getContext("2d");
     ctx.clearRect(0, 0, W, H);
     if (state.mode === "disaster" && state.layer === "pixel" && pixelMeta()) {
-      if (state.chart && state.lastFeatures.length) renderPixelLayer(ctx, W, H);
+      if (state.chart && state.lastFeatures.length) {
+        renderPixelLayer(ctx, W, H);
+        paintDem(ctx, W, H);
+      }
       drawBoundaryOverlay(ctx);
       return;
     }
     var gm = gridMeta(), g = state.gridCache[state.type];
-    if (state.mode !== "disaster" || !gm || !g || !state.chart || !state.lastFeatures.length) return;
+    if (state.mode !== "disaster" || !state.chart || !state.lastFeatures.length) return;
+    if (!gm || !g) { paintDem(ctx, W, H); drawBoundaryOverlay(ctx); return; }
     var p0 = geoToPixel(gm.lon_min, gm.lat_max), p1 = geoToPixel(gm.lon_max, gm.lat_min);
     if (!p0 || !p1) return;
     var cw = (p1[0] - p0[0]) * Number(gm.scale_deg) / (gm.lon_max - gm.lon_min);
@@ -1029,6 +1041,7 @@
       ctx.stroke();
     }
     ctx.restore();
+    paintDem(ctx, W, H);
     drawBoundaryOverlay(ctx);
   }
   // 县内最高等级格点的中心坐标（县级视图“灾害位置”标记定位用）；无告警返回 null
