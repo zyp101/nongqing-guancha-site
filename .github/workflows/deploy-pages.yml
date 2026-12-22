@@ -1,8 +1,8 @@
-name: 发布站点到 GitHub Pages（gh-pages 分支）
+name: 发布后一致性健康检查（Workers / GitHub Pages）
 
-# 公开仓库仅保留构建产物 public/ 与展示数据；源码、算法与刷新工作流在私有仓库。
-# GitHub Pages 现改为从 gh-pages 分支直接发布：本工作流把 public/ 推到 gh-pages，
-# 不再依赖 Pages Actions 部署队列（避免 Actions 额度受限时无法更新）。
+# 公开仓库 main 只作为公开构建产物镜像；真正的 gh-pages 发布由 CNB push 流水线
+# 或私有源码仓 GitHub Actions 通过 publish_guard.py 完成（均带 CNB main 最新提交守卫）。
+# 本工作流不再 force push gh-pages，只做发布后的双站点健康检查，避免旧快照覆盖 gh-pages。
 
 on:
   push:
@@ -10,33 +10,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: pages
+  group: pages-health
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  health-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - name: 检出公开构建产物
+      - name: 检出公开仓库
         uses: actions/checkout@v4
 
-      - name: 推送 public/ 到 gh-pages 分支
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          rm -rf /tmp/nq-gh-pages
-          mkdir -p /tmp/nq-gh-pages
-          cp -a public/. /tmp/nq-gh-pages/
-          touch /tmp/nq-gh-pages/.nojekyll
-          cd /tmp/nq-gh-pages
-          git init -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "deploy: 发布公开站点构建产物"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
+      - name: 校验 Workers 与 GitHub Pages 数据一致
+        run: python3 publish_guard.py check-health --timeout 300 --interval 10

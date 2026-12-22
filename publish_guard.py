@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""CNB / GitHub Actions 双发布守卫。
+
+功能：
+  1. push-gh-pages：以 CNB main 最新提交为发布序号，向 GitHub gh-pages 发布；
+     不 force push，先比较远端 .publish_meta.json，旧提交不会覆盖新提交；
+  2. check-health：比较 Cloudflare Workers 与 GitHub Pages 的长势/灾害健康数据，
+     发现两个站点数据不一致时返回非零；
+  3. cnb-head：查询 CNB main 当前 HEAD，用于发布前判断当前构建是否过期。
+
+仅依赖 Python 标准库和 git 命令。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+DEFAULT_CNB_URL = "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
+DEFAULT_WORKERS_URL = "https://nongqing-guancha.zyp101nongqing.workers.dev/"
+DEFAULT_PAGES_URL = "https://zyp101.github.io/nongqing-guancha-site/"
+META_NAME = ".publish_meta.json"
+
+
+def log(msg: str) -> None:
+    print(f"[publish-guard] {msg}", flush=True)
+
+
+def sanitize(text: str) -> str:
+    return re.sub(r"(https?://)[^/@\s]+@", r"\1***@", text or "")
+
+
+def run(cmd: list[str], cwd: str | None = None, check: bool = True) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    p = subprocess.run(cmd, cwd=cwd, env=env, text=True, capture_output=True)
+    if check and p.returncode != 0:
+        raise RuntimeError(f"命令失败：{sanitize(' '.join(cmd))}\n{sanitize(p.stdout)}{sanitize(p.stderr)}")
+    return p
+
+
+def ls_remote_head(repo_url: str, ref: str = "refs/heads/main") -> str:
+    p = run(["git", "ls-remote", repo_url, ref], check=False)
+    if p.returncode != 0:
+        raise RuntimeError(f"无法查询远端 {ref}：{sanitize(p.stderr)}")
+    for line in p.stdout.splitlines():
+        parts = line.strip().split()
+        if len(parts) >= 2 and parts[1] == ref:
+            return parts[0]
+    return ""
+
+
+def tree_sha256(public_dir: str) -> tuple[str, int]:
+    h = hashlib.sha256()
+    count = 0
+    for root, dirs, files in os.walk(public_dir):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for name in sorted(files):
+            if name == ".git":
+                continue
+            path = os.path.join(root, name)
+            if not os.path.isfile(path):
+                continue
+            rel = os.path.relpath(path, public_dir).replace(os.sep, "/")
+            h.update(rel.encode("utf-8"))
+            h.update(b"\0")
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            h.update(b"\0")
+            count += 1
+    return h.hexdigest(), count
+
+
+def read_remote_meta(work: str) -> dict:
+    p = run(["git", "show", f"FETCH_HEAD:{META_NAME}"], cwd=work, check=False)
+    if p.returncode != 0 or not p.stdout.strip():
+        return {}
+    try:
+        doc = json.loads(p.stdout)
+        return doc if isinstance(doc, dict) else {}
+    except Exception:
+        return {}
+
+
+def clean_worktree(work: str) -> None:
+    for name in os.listdir(work):
+        if name == ".git":
+            continue
+        path = os.path.join(work, name)
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
+
+
+def publish_gh_pages(args: argparse.Namespace) -> int:
+    public_dir = os.path.abspath(args.public_dir)
+    source_sha = str(args.source_sha or "").strip()
+    if not source_sha:
+        raise RuntimeError("缺少 --source-sha")
+    if not os.path.isfile(os.path.join(public_dir, "index.html")):
+        raise RuntimeError(f"public 目录不完整：{public_dir}/index.html 缺失")
+    digest, file_count = tree_sha256(public_dir)
+    log(f"public 内容指纹：{digest[:16]}（{file_count} 个文件）")
+
+    work = tempfile.mkdtemp(prefix="nq-publish-", dir=tempfile.gettempdir())
+    try:
+        run(["git", "init", "-q", "-b", args.branch], cwd=work)
+        run(["git", "remote", "add", "origin", args.remote_url], cwd=work)
+        run(["git", "config", "user.name", args.publisher], cwd=work)
+        run(["git", "config", "user.email", f"{args.publisher}@users.noreply.github.com"], cwd=work)
+
+        last_err = ""
+        for attempt in range(1, max(1, args.max_attempts) + 1):
+            if args.cnb_url:
+                remote_main = ls_remote_head(args.cnb_url, "refs/heads/main")
+                if remote_main != source_sha:
+                    log(f"CNB main 已是更新提交（{source_sha[:8]} -> {remote_main[:8] or 'unknown'}），跳过本次 gh-pages 发布")
+                    return 0
+
+            run(["git", "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", args.branch], cwd=work, check=False)
+            has_remote = run(["git", "rev-parse", "-q", "--verify", "FETCH_HEAD"], cwd=work, check=False).returncode == 0
+            if has_remote:
+                run(["git", "reset", "-q", "--mixed", "FETCH_HEAD"], cwd=work)
+                meta = read_remote_meta(work)
+                if str(meta.get("source_commit") or "") == source_sha and str(meta.get("content_sha256") or "") == digest:
+                    log(f"gh-pages 已是最新（source={source_sha[:8]}, content={digest[:16]}），无需发布")
+                    return 0
+                if meta:
+                    log(f"远端 gh-pages 发布序号：source={str(meta.get('source_commit') or '')[:8]} publisher={meta.get('publisher')} content={str(meta.get('content_sha256') or '')[:16]}")
+
+            clean_worktree(work)
+            shutil.copytree(public_dir, work, dirs_exist_ok=True)
+            open(os.path.join(work, ".nojekyll"), "a", encoding="utf-8").close()
+            meta = {
+                "schema": 1,
+                "source_commit": source_sha,
+                "publisher": args.publisher,
+                "published_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                "content_sha256": digest,
+                "file_count": file_count,
+            }
+            with open(os.path.join(work, META_NAME), "w", encoding="utf-8") as f:
+                json.dump(meta, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+
+            run(["git", "add", "-A"], cwd=work)
+            if run(["git", "diff", "--cached", "--quiet"], cwd=work, check=False).returncode == 0:
+                log("gh-pages 树内容无变化，无需提交")
+                return 0
+            run(["git", "commit", "-q", "-m", f"deploy: {args.publisher} 发布站点（{source_sha[:8]}）"], cwd=work)
+            commit_sha = run(["git", "rev-parse", "HEAD"], cwd=work).stdout.strip()
+            p = run(["git", "push", "-q", "origin", f"HEAD:{args.branch}"], cwd=work, check=False)
+            if p.returncode == 0:
+                log(f"gh-pages 已发布：commit={commit_sha[:8]} source={source_sha[:8]} content={digest[:16]}")
+                return 0
+            last_err = sanitize((p.stderr or "") + (p.stdout or ""))
+            log(f"第 {attempt} 次推送被拒绝/失败，将拉取远端后重试：{last_err.strip()[:300]}")
+            time.sleep(min(5, 2 * attempt))
+        raise RuntimeError(f"gh-pages 发布失败（已重试 {args.max_attempts} 次）：{last_err.strip()[:500]}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def fetch_text(url: str, timeout: int = 20) -> str:
+    sep = "&" if "?" in url else "?"
+    full = f"{url}{sep}_nq={int(time.time() * 1000)}"
+    req = urllib.request.Request(full, headers={"User-Agent": "nq-publish-guard/1.0", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def fetch_json(url: str, timeout: int = 20) -> dict:
+    return json.loads(fetch_text(url, timeout))
+
+
+def site_snapshot(base: str) -> dict:
+    base = base.rstrip("/") + "/"
+    health = fetch_json(base + "data/health.json")
+    pixel = fetch_json(base + "data/pixel-growth/meta.json")
+    alerts = fetch_json(base + "data/disaster/alerts.json")
+    sw_text = fetch_text(base + "sw.js")
+    m = re.search(r'const\s+CACHE_VERSION\s*=\s*"([^"]*)"', sw_text)
+    sw_version = m.group(1) if m else ""
+    return {
+        "health": health,
+        "pixel": {
+            "period": pixel.get("period"),
+            "generated_at": pixel.get("generated_at"),
+            "source_provider": pixel.get("source_provider"),
+        },
+        "disaster": {
+            "generated_at": alerts.get("generated_at") or alerts.get("built_at"),
+            "provider_class": alerts.get("provider_class"),
+        },
+        "sw_version": sw_version,
+    }
+
+
+def canonical(doc: dict) -> str:
+    return json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def diff_keys(a: dict, b: dict, prefix: str = "") -> list[str]:
+    out: list[str] = []
+    keys = sorted(set(a.keys()) | set(b.keys()))
+    for k in keys:
+        va, vb = a.get(k), b.get(k)
+        path = f"{prefix}.{k}" if prefix else str(k)
+        if isinstance(va, dict) and isinstance(vb, dict):
+            out.extend(diff_keys(va, vb, path))
+        elif canonical({"v": va}) != canonical({"v": vb}):
+            out.append(f"{path}: Workers={va!r} / Pages={vb!r}")
+    return out
+
+
+def check_health(args: argparse.Namespace) -> int:
+    deadline = time.time() + max(10, args.timeout)
+    last_workers = last_pages = None
+    last_err = ""
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            w = site_snapshot(args.workers_url)
+            p = site_snapshot(args.pages_url)
+            last_workers, last_pages = w, p
+            if canonical(w) == canonical(p):
+                log(
+                    "健康检查通过：两站点一致 "
+                    f"pixel={w['pixel'].get('period')}/{w['pixel'].get('generated_at')} "
+                    f"disaster={w['disaster'].get('generated_at')} sw={w['sw_version']}"
+                )
+                return 0
+            diffs = diff_keys(w, p)
+            log("两站点暂不一致：" + "；".join(diffs[:8]))
+        except Exception as exc:  # noqa: BLE001
+            last_err = str(exc)
+            log(f"第 {attempt} 次健康检查请求失败：{last_err[:300]}")
+        if time.time() >= deadline:
+            break
+        time.sleep(max(1, args.interval))
+
+    log("健康检查未通过（等待超时）")
+    if last_workers is not None and last_pages is not None:
+        for line in diff_keys(last_workers, last_pages)[:30]:
+            log("  DIFF " + line)
+    elif last_err:
+        log("  最后错误：" + last_err[:500])
+    return 1
+
+
+def cnb_head(args: argparse.Namespace) -> int:
+    remote = ls_remote_head(args.cnb_url, args.ref)
+    print(remote)
+    if args.expected and remote != args.expected:
+        log(f"当前 {args.expected[:8]} 不是远端最新 {remote[:8] or 'unknown'}")
+        return 75
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p1 = sub.add_parser("push-gh-pages")
+    p1.add_argument("--public-dir", required=True)
+    p1.add_argument("--source-sha", required=True)
+    p1.add_argument("--publisher", required=True)
+    p1.add_argument("--remote-url", required=True)
+    p1.add_argument("--branch", default="gh-pages")
+    p1.add_argument("--cnb-url", default=DEFAULT_CNB_URL)
+    p1.add_argument("--max-attempts", type=int, default=3)
+    p1.set_defaults(func=publish_gh_pages)
+
+    p2 = sub.add_parser("check-health")
+    p2.add_argument("--workers-url", default=DEFAULT_WORKERS_URL)
+    p2.add_argument("--pages-url", default=DEFAULT_PAGES_URL)
+    p2.add_argument("--timeout", type=int, default=300)
+    p2.add_argument("--interval", type=int, default=10)
+    p2.set_defaults(func=check_health)
+
+    p3 = sub.add_parser("cnb-head")
+    p3.add_argument("--cnb-url", default=DEFAULT_CNB_URL)
+    p3.add_argument("--ref", default="refs/heads/main")
+    p3.add_argument("--expected", default="")
+    p3.set_defaults(func=cnb_head)
+
+    args = ap.parse_args()
+    try:
+        return int(args.func(args))
+    except Exception as exc:  # noqa: BLE001
+        log("ERROR: " + sanitize(str(exc)))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
