@@ -36,6 +36,76 @@
   function $(id) { return document.getElementById(id); }
   function fmt(n, d) { if (n == null || isNaN(n)) return "—"; return Number(n).toFixed(d == null ? 1 : d); }
 
+  // 时间展示统一走北京时间；长势生成时间与气象更新时间分两个独立 span，不再共用一个 #rpUpdated。
+  var wxCtx = { live: false, snapshot: "", stale: false };
+  function growthStamp() {
+    return (ADMIN_INDEX && (ADMIN_INDEX.crop_pixel_generated_at || ADMIN_INDEX.generated_at)) || "";
+  }
+  function isStaleSnapshot(value) {
+    var h = (window.NQTime && NQTime.ageHours(value));
+    return h != null && h > 36;
+  }
+  function setGrowthTime(value) {
+    var el = $("rpGrowthTime");
+    if (!el) return;
+    var cls = "rp-updated rp-growth-time";
+    if (value === "loading") {
+      el.textContent = "长势数据：加载中…";
+      el.className = cls;
+      el.title = "正在加载分作物像元级长势数据（北京时间）";
+      return;
+    }
+    var s = (window.NQTime && NQTime.fmtDateTime(value)) || "";
+    if (!s || s === "—") {
+      el.textContent = "长势数据：—";
+      el.className = cls;
+      el.title = "分作物像元级长势数据生成时间未知";
+      return;
+    }
+    el.textContent = "长势数据：" + s;
+    el.className = cls;
+    el.title = "分作物像元级长势数据生成时间（北京时间），不是实时流";
+  }
+  function setWxTime(value, opts) {
+    var el = $("rpWxTime");
+    if (!el) return;
+    opts = opts || {};
+    var cls = "rp-updated rp-wx-time";
+    if (value === "loading") {
+      el.textContent = "气象数据：加载中…";
+      el.className = cls;
+      el.title = "正在加载气象数据（北京时间）";
+      return;
+    }
+    if (value === "empty") {
+      el.textContent = "气象数据：暂无";
+      el.className = cls;
+      el.title = "该区域暂无气象数据";
+      return;
+    }
+    if (value === "error") {
+      el.textContent = "气象数据：获取失败";
+      el.className = cls + " stale";
+      el.title = "气象数据获取失败，请刷新重试";
+      return;
+    }
+    var s = (window.NQTime && NQTime.fmtDateTime(value)) || "";
+    if (!s || s === "—") {
+      el.textContent = "气象数据：—";
+      el.className = cls;
+      el.title = "气象数据时间未知";
+      return;
+    }
+    var txt = (opts.live ? "气象数据（实时）：" : "气象数据：") + s;
+    if (opts.stale) txt += "（快照偏旧）";
+    el.textContent = txt;
+    el.className = cls + (opts.stale ? " stale" : "");
+    el.title = (opts.live
+      ? "Open-Meteo 实时回退数据，非每日快照"
+      : "气象快照的观测/生成时间（北京时间）" + (opts.snapshotAt ? "；生成于 " + NQTime.fmtDateTime(opts.snapshotAt) : "")) +
+      "；与长势数据时间相互独立";
+  }
+
   var WMO = {
     0: "晴", 1: "晴间多云", 2: "多云", 3: "阴", 45: "雾", 48: "雾凇",
     51: "毛毛雨", 53: "毛毛雨", 55: "毛毛雨", 56: "冻毛毛雨", 57: "冻毛毛雨",
@@ -202,13 +272,18 @@
     var seq = ++regionSeq;
     countrySeq++;   // 使尚未返回的全国概览请求失效，避免覆盖已选省份
     setMode("region");
+    setWxTime("loading");
+    if (!ADMIN_INDEX) setGrowthTime("loading");
     Promise.all([
       NQData.climateProv(prov).catch(function () { return null; }),
-      NQData.pixelAdminProv(prov).catch(function () { return null; })
+      NQData.pixelAdminProv(prov).catch(function () { return null; }),
+      NQData.pixelAdminIndex().catch(function () { return null; })
     ]).then(function (res) {
       if (seq !== regionSeq) return;
       var clim = res[0] || {};
       var doc = res[1] || {};
+      if (res[2]) ADMIN_INDEX = res[2];
+      setGrowthTime(growthStamp());
       if (!mergedProv[prov]) {
         for (var k in clim.regions || {}) {
           if (Object.prototype.hasOwnProperty.call(clim.regions, k)) CLIMATE_REGIONS[k] = clim.regions[k];
@@ -237,13 +312,13 @@
         loadRegionLive(gb, c, seq);
       } else {
         $("rpRegion").textContent = "暂无数据";
-        $("rpUpdated").textContent = "";
+        setWxTime("empty");
       }
       renderMaoqing(gb);
     }).catch(function (e) {
       if (seq !== regionSeq) return;
       console.warn("区域数据加载失败：", e);
-      $("rpUpdated").textContent = "获取失败";
+      setWxTime("error");
       $("analysis").textContent = "区域数据加载失败，请切换区域重试。";
       renderMaoqing(gb);
     });
@@ -255,8 +330,8 @@
     var name = (c && c.name) || gb;
     var lvl = (c && c.level) || "";
     $("rpRegion").textContent = regionTitle(gb, name, lvl);
-    $("rpUpdated").textContent = String(doc.generated_at || "").replace("T", " ").slice(0, 16);
-    $("rpUpdated").title = "页面生成时的数据快照，不是实时流";
+    wxCtx = { live: false, snapshot: doc.generated_at || "", stale: isStaleSnapshot(doc.generated_at) };
+    setWxTime(doc.generated_at, { snapshotAt: doc.generated_at, stale: wxCtx.stale });
 
     var thisTens = (rec.this && rec.this.tens) || [null, null, null];
     var lyTens = (rec.last && rec.last.tens) || [null, null, null];
@@ -278,17 +353,18 @@
           if (z && z.lat != null && z.lon != null) {
             loadRegionLive(gb, Object.assign({}, c, { lat: z.lat, lon: z.lon }), seq);
           } else {
-            $("rpUpdated").textContent = "暂无气象数据";
+            setWxTime("empty");
           }
-        }).catch(function () { $("rpUpdated").textContent = "暂无气象数据"; });
+        }).catch(function () { setWxTime("empty"); });
       } else {
-        $("rpUpdated").textContent = "暂无气象数据";
+        setWxTime("empty");
       }
       return;
     }
 
     $("rpRegion").textContent = regionTitle(gb, c.name, c.level);
-    $("rpUpdated").textContent = "加载中…";
+    wxCtx = { live: true, snapshot: "", stale: false };
+    setWxTime("loading");
     $("analysis").textContent = "正在获取气象数据…";
 
     var lat = Number(c.lat).toFixed(4), lon = Number(c.lon).toFixed(4);
@@ -330,9 +406,21 @@
       return fetchJSON(aUrl).then(function (a) {
         if (seq !== regionSeq) return;
         var ad = a.daily || { time: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_sum: [] };
-        var lyTens = aggTenDays(ad.time, ad.temperature_2m_max, ad.temperature_2m_min, ad.precipitation_sum);
-        var lyMon = monthAgg(ad.time, ad.temperature_2m_max, ad.temperature_2m_min, ad.precipitation_sum);
-        var lyDaily = toDaily(ad.time, ad.temperature_2m_max, ad.temperature_2m_min, ad.precipitation_sum);
+        // 上年同期只聚合“上年同月 1 日至当天”，与本月口径一致；上年 92 天窗口只用于 3 个月曲线
+        var lyMonthStart = lyYear + "-" + curMonth.slice(5, 7) + "-01";
+        var lsel = { time: [], tmax: [], tmin: [], prec: [] };
+        for (var mi = 0; mi < ad.time.length; mi++) {
+          var mt = ad.time[mi];
+          if (mt >= lyMonthStart && mt <= lyToday) {
+            lsel.time.push(mt);
+            lsel.tmax.push(ad.temperature_2m_max[mi]);
+            lsel.tmin.push(ad.temperature_2m_min[mi]);
+            lsel.prec.push(ad.precipitation_sum[mi]);
+          }
+        }
+        var lyTens = aggTenDays(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
+        var lyMon = monthAgg(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
+        var lyDaily = toDaily(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
         var lyDaily3m = toDaily3m(ad.time, ad.temperature_2m_max, ad.temperature_2m_min, ad.precipitation_sum, lyWinStart, lyToday);
         render(cur, thisTens, thisMonth, lyTens, lyMon, curMonth, curDay, lyYear,
           thisDaily, lyDaily, thisDaily3m, lyDaily3m);
@@ -343,7 +431,7 @@
       });
     }).catch(function (err) {
       if (seq !== regionSeq) return;
-      $("rpUpdated").textContent = "获取失败";
+      setWxTime("error");
       $("analysis").textContent = "气象数据获取失败，请稍后重试或切换区域。";
     });
   }
@@ -351,11 +439,12 @@
   var liveFallback = false; // 当前区域是否为 Open-Meteo 实时回退（非管线快照）
 
   function render(cur, thisTens, thisMonth, lyTens, lyMonth, curMonth, curDay, lyYear, thisDaily, lyDaily, thisDaily3m, lyDaily3m) {
-    // 实况与本月气候：直接在气温与降水图上方一行标注（不再单独板块）
-    $("rpUpdated").textContent = cur.time ? cur.time.replace("T", " ") : "";
-    $("rpUpdated").title = liveFallback
-      ? "Open-Meteo 实时回退数据，非管线快照"
-      : "页面生成时的数据快照，不是实时流";
+    // 气象更新时间与长势数据生成时间分开显示：实时回退标“实时”，快照过旧标“快照偏旧”
+    if (wxCtx.live) {
+      setWxTime(cur.time || wxCtx.snapshot, { live: true });
+    } else {
+      setWxTime(wxCtx.snapshot || cur.time, { stale: wxCtx.stale, snapshotAt: wxCtx.snapshot });
+    }
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     $("wxStats").innerHTML =
@@ -737,9 +826,15 @@
     if (!nat) {
       if (wxBox) wxBox.innerHTML = "";
       if (charts.countryWeather) charts.countryWeather.clear();
+      setWxTime("empty");
       $("countryWxNote").textContent = "全国气象摘要生成中，稍后刷新或查看具体省份。";
       return;
     }
+    var wxAt = (nat.current && nat.current.time) || nat.generated_at;
+    setWxTime(wxAt, {
+      stale: isStaleSnapshot(nat.generated_at || wxAt),
+      snapshotAt: nat.generated_at
+    });
 
     if (wxBox) wxBox.innerHTML = wxStripHtml(cur, thisMonth, lyMonth);
     $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级样本面积加权平均。";
@@ -777,6 +872,8 @@
     var seq = ++countrySeq;
     regionSeq++;
     setMode("country");
+    setWxTime("loading");
+    if (!ADMIN_INDEX) setGrowthTime("loading");
     Promise.all([
       NQData.pixelAdminIndex().catch(function () { return null; }),
       NQData.nationalClimate().catch(function () { return null; })
@@ -814,14 +911,14 @@
       var year = ADMIN_INDEX.year || "";
       $("rpRegion").textContent = "全国 · " + GROWTH_CROP_NAME + " · " + total +
         " 个省级单元" + (range ? " · " + year + " " + range : "");
-      $("rpUpdated").textContent = String((ADMIN_INDEX.crop_pixel_generated_at || ADMIN_INDEX.generated_at) || "").replace("T", " ").slice(0, 16);
-      $("rpUpdated").title = "分作物像元级长势数据生成时间，不是实时流";
+      setGrowthTime(growthStamp());
 
       renderCountryMetrics(list, observed, total);
       renderCountryWeather(nat, ADMIN_INDEX);
     }).catch(function (e) {
       if (seq !== countrySeq) return;
       $("rpRegion").textContent = "全国分作物长势加载失败";
+      setWxTime("error");
       console.warn("全国分作物长势加载失败：", e);
     });
   }
@@ -854,7 +951,8 @@
     // 先给出区域标题，避免边界/数据仍在加载时右侧仍显示上一个区域或“全国”
     var lvText = currentLevel === "city" ? "（市级）" : (currentLevel === "county" ? "（县级）" : (currentLevel === "province" ? "（省级）" : ""));
     $("rpRegion").textContent = (d.name || d.gb) + lvText;
-    $("rpUpdated").textContent = "加载中…";
+    setWxTime("loading");
+    if (ADMIN_INDEX) setGrowthTime(growthStamp());
     // 行政区图沿用全国图当前选中的时间范围，保证图表与高亮一致
     if (wxRange.countryWeather) wxRange.weather = wxRange.countryWeather;
     loadRegion(d.gb);

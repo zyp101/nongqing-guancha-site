@@ -2265,11 +2265,13 @@ function renderLegend(data) {
       freshEl.className = "data-fresh warn";
       return;
     }
-    var t = new Date(gen);
-    var days = isNaN(t.getTime()) ? null : Math.floor((Date.now() - t.getTime()) / 86400000);
-    freshEl.textContent = String(gen).slice(5, 10) +
+    var T = window.NQTime;
+    var t = T ? T.parse(gen) : new Date(gen);
+    var days = t ? Math.floor((Date.now() - t.getTime()) / 86400000) : null;
+    var dateStr = (T && T.fmtDate(gen)) || String(gen).slice(0, 10);
+    freshEl.textContent = (dateStr && dateStr !== "—" ? dateStr.slice(5) : String(gen).slice(5, 10)) +
       (days == null ? "" : (days > 0 ? "（" + days + " 天前）" : "（今日）"));
-    freshEl.title = "分作物像元级长势数据生成时间，不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
+    freshEl.title = "分作物像元级长势数据生成时间（北京时间），不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
     freshEl.className = "data-fresh" + (days != null && days >= 2 ? " warn" : "");
     if (days != null && days >= 2) freshEl.textContent += " · 每6小时自动检查";
   }
