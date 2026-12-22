@@ -84,7 +84,7 @@ jobs:
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             --cnb-url "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
 
-      - name: 部署/兜底同步 Cloudflare Workers（带最新提交守卫）
+      - name: 部署/兜底同步 Cloudflare Workers（部署后收敛校验）
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -100,7 +100,30 @@ jobs:
             echo "CNB main 已前进到 $REMOTE，跳过旧快照 Workers 部署"
             exit 0
           fi
-          npx --yes wrangler@latest deploy /tmp/cnb-site/public --name nongqing-guancha --compatibility-date 2026-12-19
+          CURRENT_SHA="$CNB_SHA"
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            OUT="$(npx --yes wrangler@latest deploy /tmp/cnb-site/public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
+            printf '%s\n' "$OUT"
+            VER="$(printf '%s\n' "$OUT" | sed -n 's/.*Current Version ID: *\([A-Za-z0-9-]*\).*/\1/p' | tail -1)"
+            AFTER="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
+            if [ "$AFTER" = "$CURRENT_SHA" ]; then
+              if [ -z "$VER" ]; then echo "未能解析 Current Version ID" >&2; exit 1; fi
+              npx --yes wrangler@latest deployments status --name nongqing-guancha --json > /tmp/nq-deploy-status.json
+              VER="$VER" node -e 'const fs=require("fs"); const txt=fs.readFileSync("/tmp/nq-deploy-status.json","utf8"); const s=txt.indexOf("{"); const e=txt.lastIndexOf("}"); if(s<0||e<s){console.error("部署状态不是 JSON");process.exit(1)} const d=JSON.parse(txt.slice(s,e+1)); const arr=d.versions||(d.result&&d.result.versions)||[]; const live=arr.filter(v=>v&&v.percentage===100).map(v=>v.version_id); if(!live.includes(process.env.VER)){console.error("线上生效版本不匹配: live="+JSON.stringify(live)+" expected="+process.env.VER);process.exit(1)} console.log("Workers 发布校验通过：version="+process.env.VER+" commit="+process.argv[1])' "$CURRENT_SHA"
+              echo "Workers 部署已收敛：commit=$CURRENT_SHA version=$VER"
+              break
+            fi
+            echo "!! Workers 部署期间 CNB main 已前进到 $AFTER，第 $attempt 次拉取最新快照重新部署" >&2
+            git -C /tmp/cnb-site fetch -q origin main
+            git -C /tmp/cnb-site reset --hard -q FETCH_HEAD
+            CURRENT_SHA="$(git -C /tmp/cnb-site rev-parse HEAD)"
+            attempt=$((attempt+1))
+          done
+          if [ "$attempt" -gt 3 ]; then
+            echo "Workers 部署 3 次仍未收敛到最新提交" >&2
+            exit 1
+          fi
 
       - name: 发布后健康检查（Workers / GitHub Pages）
         run: |

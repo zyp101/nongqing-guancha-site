@@ -216,6 +216,41 @@ def _getaddrinfo_ipv4(host, port, family=0, type=0, proto=0, flags=0):
     return _ORIGINAL_GETADDRINFO(host, port, family, type, proto, flags)
 
 
+def verify_gh_pages(args: argparse.Namespace) -> int:
+    public_dir = os.path.abspath(args.public_dir)
+    source_sha = str(args.source_sha or "").strip()
+    if not source_sha:
+        raise RuntimeError("缺少 --source-sha")
+    digest, file_count = tree_sha256(public_dir)
+    log(f"校验 gh-pages：期望 source={source_sha[:8]} content={digest[:16]}（{file_count} 个文件）")
+    if args.cnb_url:
+        remote_main = ls_remote_head(args.cnb_url, "refs/heads/main")
+        if remote_main != source_sha:
+            log(f"CNB main 已前进（{source_sha[:8]} -> {remote_main[:8] or 'unknown'}），跳过旧构建校验")
+            return 0
+    work = tempfile.mkdtemp(prefix="nq-verify-", dir=tempfile.gettempdir())
+    try:
+        run(["git", "init", "-q", "-b", args.branch], cwd=work)
+        run(["git", "remote", "add", "origin", args.remote_url], cwd=work)
+        run(["git", "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", args.branch], cwd=work)
+        meta = read_remote_meta(work)
+        if not meta:
+            raise RuntimeError("远端 gh-pages 缺少 .publish_meta.json")
+        got_source = str(meta.get("source_commit") or "")
+        got_digest = str(meta.get("content_sha256") or "")
+        log(f"远端 gh-pages：source={got_source[:8]} content={got_digest[:16]} publisher={meta.get('publisher')}")
+        problems = []
+        if got_source != source_sha:
+            problems.append(f"source_commit 不一致：远端 {got_source[:8]} != 期望 {source_sha[:8]}")
+        if got_digest != digest:
+            problems.append(f"content_sha256 不一致：远端 {got_digest[:16]} != 期望 {digest[:16]}")
+        if problems:
+            raise RuntimeError("；".join(problems))
+        log("gh-pages 发布结果校验通过：远端元数据与当前构建一致")
+        return 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
 def fetch_text(url: str, timeout: int = 20) -> str:
     sep = "&" if "?" in url else "?"
     full = f"{url}{sep}_nq={int(time.time() * 1000)}"
@@ -346,6 +381,13 @@ def main() -> int:
     p2.add_argument("--allow-unreachable", action="store_true")
     p2.set_defaults(func=check_health)
 
+    p4 = sub.add_parser("verify-gh-pages")
+    p4.add_argument("--public-dir", required=True)
+    p4.add_argument("--source-sha", required=True)
+    p4.add_argument("--remote-url", required=True)
+    p4.add_argument("--branch", default="gh-pages")
+    p4.add_argument("--cnb-url", default=DEFAULT_CNB_URL)
+    p4.set_defaults(func=verify_gh_pages)
     p3 = sub.add_parser("cnb-head")
     p3.add_argument("--cnb-url", default=DEFAULT_CNB_URL)
     p3.add_argument("--ref", default="refs/heads/main")
