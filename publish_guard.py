@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -175,12 +176,29 @@ def publish_gh_pages(args: argparse.Namespace) -> int:
         shutil.rmtree(work, ignore_errors=True)
 
 
+_ORIGINAL_GETADDRINFO = socket.getaddrinfo
+
+
+def _getaddrinfo_ipv4(host, port, family=0, type=0, proto=0, flags=0):
+    if family in (0, socket.AF_UNSPEC, socket.AF_INET):
+        return _ORIGINAL_GETADDRINFO(host, port, socket.AF_INET, type, proto, flags)
+    return _ORIGINAL_GETADDRINFO(host, port, family, type, proto, flags)
+
+
 def fetch_text(url: str, timeout: int = 20) -> str:
     sep = "&" if "?" in url else "?"
     full = f"{url}{sep}_nq={int(time.time() * 1000)}"
     req = urllib.request.Request(full, headers={"User-Agent": "nq-publish-guard/1.0", "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", errors="replace")
+    # CI 容器往往没有 IPv6 路由；urllib 默认先试 IPv6 会一直等到超时。
+    old_getaddrinfo = socket.getaddrinfo
+    socket.getaddrinfo = _getaddrinfo_ipv4
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read().decode("utf-8", errors="replace")
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"{url} -> {exc}") from exc
+    finally:
+        socket.getaddrinfo = old_getaddrinfo
 
 
 def fetch_json(url: str, timeout: int = 20) -> dict:
