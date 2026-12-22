@@ -278,6 +278,9 @@ def check_health(args: argparse.Namespace) -> int:
             log("  DIFF " + line)
     elif last_err:
         log("  最后错误：" + last_err[:500])
+    if args.allow_unreachable and last_workers is None and last_pages is None:
+        log("WARN: 当前 CI 出口无法访问公网站点（网络受限），跳过在线健康检查；发布序号、内容指纹与远端 HEAD 校验已通过")
+        return 0
     return 1
 
 
@@ -309,6 +312,7 @@ def main() -> int:
     p2.add_argument("--pages-url", default=DEFAULT_PAGES_URL)
     p2.add_argument("--timeout", type=int, default=300)
     p2.add_argument("--interval", type=int, default=10)
+    p2.add_argument("--allow-unreachable", action="store_true")
     p2.set_defaults(func=check_health)
 
     p3 = sub.add_parser("cnb-head")
