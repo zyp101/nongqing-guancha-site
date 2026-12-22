@@ -164,6 +164,16 @@ def main() -> int:
             if not os.path.isfile(dst_phen) or open(phen, "rb").read() != open(dst_phen, "rb").read():
                 guard.copy_file_atomic(phen, dst_phen)
                 changed["frontend"] = True
+        # 共享状态文件：health.json 必须随已接受的最新灾害/长势一起同步，否则会出现
+        # “数据已更新但 health.json 仍是旧时间戳”的假不一致；version.json 同理。
+        for shared in ("health.json", "version.json"):
+            src = os.path.join(cnb_public, "data", shared)
+            if os.path.isfile(src):
+                guard.load_json(src)
+                dst = os.path.join(dest_public, "data", shared)
+                if not os.path.isfile(dst) or open(src, "rb").read() != open(dst, "rb").read():
+                    guard.copy_file_atomic(src, dst)
+                    changed["frontend"] = True
     except Exception as exc:  # noqa: BLE001
         log(f"顶层前端同步跳过（保留 GitHub 本地文件）：{exc}")
 
