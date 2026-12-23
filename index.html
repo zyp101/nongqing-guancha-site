@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>农情观察 · 分作物像元级长势监测</title>
-  <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 逐县均值±2σ 缩尾，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权；好/差仅表示长势相对变化，不直接等同增产/减产）。" />
+  <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 逐县均值±2σ 缩尾，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权；好/差仅表示长势相对变化，不直接等同增产/减产）。" />
   <link rel="stylesheet" href="styles.css?v=2026121828ab61a8" />
   <link rel="preload" as="fetch" href="geo/china_province.geojson" fetchpriority="high" />
   <link rel="preload" as="script" href="vendor/echarts.min.js" fetchpriority="high" />
@@ -56,12 +56,10 @@
         <div class="map-period" id="mapPeriod" role="group" aria-label="选择监测旬">
           <label class="map-crop-pick" for="periodMonth">时段</label>
           <input id="periodMonth" class="period-month" type="month" aria-label="选择年份月份" />
-          <select id="periodXun" class="map-crop-select period-xun" aria-label="选择旬/半月时段">
+          <select id="periodXun" class="map-crop-select period-xun" aria-label="选择旬时段">
             <option value="1">上旬</option>
             <option value="2">中旬</option>
             <option value="3">下旬</option>
-            <option value="H1">上半月</option>
-            <option value="H2">下半月</option>
           </select>
           <button id="periodLatest" class="period-latest" type="button" title="获取所选月份与旬的长势监测结果">获取</button>
           <span id="periodHint" class="period-hint"></span>
