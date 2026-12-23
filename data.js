@@ -1,3 +1,71 @@
+/* 时间显示统一工具：所有带时区的时间先转 Asia/Shanghai（北京时间）再展示。
+   无时区的日期时间（如 Open-Meteo current.time）按北京时间解释；纯日期原样返回。 */
+(function () {
+  "use strict";
+
+  function parse(value) {
+    if (value == null || value === "") return null;
+    if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+    var s = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      var d0 = new Date(s + "T00:00:00+08:00");
+      return isNaN(d0.getTime()) ? null : d0;
+    }
+    s = s.replace(" ", "T");
+    if (!/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) s += "+08:00";
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  var partsFmt = null;
+  try {
+    partsFmt = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false
+    });
+  } catch (e) { partsFmt = null; }
+
+  function partsOf(d) {
+    if (partsFmt) {
+      var out = {};
+      partsFmt.formatToParts(d).forEach(function (p) { out[p.type] = p.value; });
+      if (out.hour === "24") out.hour = "00";
+      return { y: out.year, m: out.month, d: out.day, h: out.hour, mi: out.minute };
+    }
+    // 极老浏览器兜底：按 UTC+8 手动偏移
+    var t = new Date(d.getTime() + 8 * 3600000);
+    function p2(n) { return ("0" + n).slice(-2); }
+    return { y: String(t.getUTCFullYear()), m: p2(t.getUTCMonth() + 1), d: p2(t.getUTCDate()),
+      h: p2(t.getUTCHours()), mi: p2(t.getUTCMinutes()) };
+  }
+
+  function fmtDateTime(value) {
+    var d = parse(value);
+    if (!d) return "—";
+    var p = partsOf(d);
+    return p.y + "-" + p.m + "-" + p.d + " " + p.h + ":" + p.mi;
+  }
+
+  function fmtDate(value) {
+    if (value == null || value === "") return "—";
+    var s = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var d = parse(s);
+    if (!d) return "—";
+    var p = partsOf(d);
+    return p.y + "-" + p.m + "-" + p.d;
+  }
+
+  function ageHours(value, now) {
+    var d = parse(value);
+    if (!d) return null;
+    var base = now == null ? Date.now() : (now instanceof Date ? now.getTime() : now);
+    return (base - d.getTime()) / 3600000;
+  }
+
+  window.NQTime = { parse: parse, fmtDateTime: fmtDateTime, fmtDate: fmtDate, ageHours: ageHours };
+})();
+
 /* 数据访问层：按省拆分 + 版本参数 + 请求去重 + 定时刷新
    全国首屏只取省级摘要；省市下钻再取该省文件；同一文件只请求一次。
    每 6 小时检查一次 version.json，发现新构建则清空缓存并通知页面重绘；手动刷新可强制跳过版本比对。 */
@@ -146,10 +214,10 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=20261218692a33ef", "phenology-kpi"],
-      ["ndvi-curve.css?v=20261218692a33ef", "ndvi-curve"],
-      ["disaster-monitor.css?v=20261218692a33ef", "disaster-monitor"],
-      ["monitoring-views.css?v=20261218692a33ef", "monitoring-views"]
+      ["phenology-kpi.css?v=2026121828ab61a8", "phenology-kpi"],
+      ["ndvi-curve.css?v=2026121828ab61a8", "ndvi-curve"],
+      ["disaster-monitor.css?v=2026121828ab61a8", "disaster-monitor"],
+      ["monitoring-views.css?v=2026121828ab61a8", "monitoring-views"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -158,11 +226,11 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=20261218692a33ef",
-      "ndvi-curve.js?v=20261218692a33ef",
-      "disaster-monitor.js?v=20261218692a33ef",
-      "monitoring-views.js?v=20261218692a33ef",
-      "pixel-pilot.js?v=20261218692a33ef"
+      "phenology-kpi.js?v=2026121828ab61a8",
+      "ndvi-curve.js?v=2026121828ab61a8",
+      "disaster-monitor.js?v=2026121828ab61a8",
+      "monitoring-views.js?v=2026121828ab61a8",
+      "pixel-pilot.js?v=2026121828ab61a8"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");

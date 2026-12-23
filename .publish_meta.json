@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "source_commit": "e5a50472859543505d17cdee07e1249489f280a2",
-  "publisher": "github-light-daily",
-  "published_at": "2026-12-23T05:50:32+00:00",
-  "content_sha256": "b1d2829e06b02ed2227cf973acb78dee4dbdac01351c960e7dd59a5c4e8efe9c",
-  "file_count": 3959
+  "source_commit": "15053a9517139e88e6aeb978ace19c29f06eb2c8",
+  "publisher": "cnb",
+  "published_at": "2026-12-23T07:01:05+00:00",
+  "content_sha256": "06f15d000fe1a91d3c84bdb0226b15da0c14a4742778af11e4b87c7d475cac50",
+  "file_count": 3960
 }
