@@ -1,0 +1,43 @@
+name: 部署历史旬回算 Worker
+
+# 仅在 Worker 代码/配置变更后手动触发；与每日数据刷新分离。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出私有源码（只读部署密钥）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            worker
+          sparse-checkout-cone-mode: false
+
+      - name: 设置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 部署 nongqing-pixel-backfill Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少 Cloudflare secrets" >&2
+            exit 1
+          fi
+          cd src/worker
+          npx --yes wrangler@latest deploy

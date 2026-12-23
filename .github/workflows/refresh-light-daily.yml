@@ -1,0 +1,170 @@
+name: 每日轻量刷新（灾害监测 + 农业气象）
+
+# 说明：
+#   - 仅做轻量数据：Open-Meteo 农业气象/气候快照 + Open-Meteo ERA5-Land 灾害回退通道；
+#   - 源代码仍保留在私有仓，本公开仓通过只读部署密钥临时检出，不把源码复制到公开仓库；
+#   - 更新后依次提交 main、发布 gh-pages、部署 Workers，并在最后做双站点一致性检查。
+#   - 运行时间：每日 09:40（北京时间），避开 CNB 长势 4/14/24 日 08:50 和 GitHub sync 12:30。
+
+on:
+  schedule:
+    - cron: "40 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-light-daily
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 检出私有源码（只读部署密钥，仅用于运行脚本）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装轻量依赖
+        run: pip install --quiet numpy rasterio shapely pyproj requests
+
+      - name: 刷新农业气象/气候快照
+        run: |
+          set -euo pipefail
+          python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
+
+      - name: 校验气候快照完整性
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import datetime as dt, glob, json, os
+          cst = dt.timezone(dt.timedelta(hours=8))
+          root = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "climate")
+          today = dt.datetime.now(cst).date().isoformat()
+          nat = json.load(open(os.path.join(root, "national.json"), encoding="utf-8"))
+          if int((nat.get("period") or {}).get("day") or 0) != int(today[8:10]):
+              raise SystemExit(f"national.json period.day 不是今天：{nat.get('period')} vs {today}")
+          if int(nat.get("count") or 0) < 34:
+              raise SystemExit(f"national.json 省级样本不足：{nat.get('count')}")
+          gen = nat.get("generated_at") or ""
+          files = sorted(glob.glob(os.path.join(root, "[0-9][0-9].json")))
+          if len(files) < 34:
+              raise SystemExit(f"省级气候文件不足：{len(files)}")
+          bad = [os.path.basename(p) for p in files
+                 if json.load(open(p, encoding="utf-8")).get("generated_at") != gen]
+          if bad:
+              raise SystemExit("这些省级文件未同步刷新：" + ", ".join(bad))
+          print(f"气候快照校验通过：{len(files)} 省 + national.json，generated_at={gen}")
+          PY
+
+      - name: 刷新灾害轻量数据（Open-Meteo ERA5-Land 县域点采样）
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          NQ_DISASTER_BASE_JSON: ${{ github.workspace }}/public/data/disaster/alerts.json
+          NQ_SOIL_MOISTURE_JSON: ${{ github.workspace }}/public/data/disaster/soil_moisture.json
+          NQ_DISASTER_BASELINE_JSON: ${{ github.workspace }}/public/data/disaster/baseline.json
+          OPENMETEO_PROVIDER_LABEL: "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样"
+          OPENMETEO_PROVIDER_CLASS: "github_openmeteo_fallback"
+        run: |
+          set -euo pipefail
+          python -u src/refresh_disaster_openmeteo.py
+          cp src/disaster_raw.json ./disaster_raw.json
+          rm -rf disaster_grid
+          cp -r src/disaster_grid ./disaster_grid
+          python -u src/build_disaster.py
+
+      - name: 校验灾害数据完整性
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import datetime as dt, json, os
+          cst = dt.timezone(dt.timedelta(hours=8))
+          p = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "disaster", "alerts.json")
+          doc = json.load(open(p, encoding="utf-8"))
+          types = doc.get("types") or {}
+          for key in ("drought", "heat", "flood", "freeze"):
+              if key not in types:
+                  raise SystemExit(f"灾害 alerts.json 缺少 type：{key}")
+          counties = doc.get("counties") or {}
+          if len(counties) < 100:
+              raise SystemExit(f"灾害县级结果过少：{len(counties)}")
+          gen = str(doc.get("generated_at") or "")
+          if not gen:
+              raise SystemExit("alerts.json 缺少 generated_at")
+          print(f"灾害数据校验通过：generated_at={gen} provider={doc.get('provider')} counties={len(counties)}")
+          PY
+
+      - name: 更新资源版本指纹
+        run: python src/bump_versions.py
+
+      - name: 提交并推送公开仓 main
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public
+          if git diff --cached --quiet; then
+            echo "轻量数据无变化，跳过提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(light): 每日刷新灾害监测与农业气象数据"
+          ok=0
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then ok=1; break; fi
+            echo "公开仓 main 推送冲突，第 ${attempt} 次尝试 rebase 后重试..." >&2
+            git pull --rebase --autostash origin main || true
+            sleep 3
+          done
+          if [ "$ok" != "1" ]; then echo "公开仓 main 推送失败" >&2; exit 1; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 gh-pages（不带 CNB 守卫，使用公开侧已校验数据）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 publish_guard.py push-gh-pages \
+            --public-dir public \
+            --source-sha "$NEW_SHA" \
+            --publisher github-light-daily \
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+      - name: 部署 Cloudflare Workers（与公开仓同步）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少 Cloudflare secrets" >&2
+            exit 1
+          fi
+          npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+
+      - name: 发布后双站点一致性检查
+        if: steps.commit.outputs.changed == 'true'
+        run: python3 publish_guard.py check-health --timeout 300 --interval 15

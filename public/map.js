@@ -3,7 +3,7 @@
    长势：pixel_growth/crops/<作物>/<省>.png（250 m 像元长势指数 P，作物稳定种植区先验，逐县均值±2σ 缩尾）
          + pixel_growth/admin_index.json（省级索引）
          + pixel_growth/admin/<省>.json（市级、县级统计）
-   统计口径：P = 所选严格时段（上/中/下旬或上/下半月，不外扩）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；
+   统计口径：P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；
              县 = 县界内有值像元 P 算术平均（像元均值）；
              市 / 省 = 下辖有值县级单元算术平均，不按像元数或面积加权。
    等级：三级分级，P > +0.1 好、P < -0.1 差、其余持平；好/差仅表示长势相对变化，不直接等同增产/减产。
@@ -2265,11 +2265,13 @@ function renderLegend(data) {
       freshEl.className = "data-fresh warn";
       return;
     }
-    var t = new Date(gen);
-    var days = isNaN(t.getTime()) ? null : Math.floor((Date.now() - t.getTime()) / 86400000);
-    freshEl.textContent = String(gen).slice(5, 10) +
+    var T = window.NQTime;
+    var t = T ? T.parse(gen) : new Date(gen);
+    var days = t ? Math.floor((Date.now() - t.getTime()) / 86400000) : null;
+    var dateStr = (T && T.fmtDate(gen)) || String(gen).slice(0, 10);
+    freshEl.textContent = (dateStr && dateStr !== "—" ? dateStr.slice(5) : String(gen).slice(5, 10)) +
       (days == null ? "" : (days > 0 ? "（" + days + " 天前）" : "（今日）"));
-    freshEl.title = "分作物像元级长势数据生成时间，不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
+    freshEl.title = "分作物像元级长势数据生成时间（北京时间），不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
     freshEl.className = "data-fresh" + (days != null && days >= 2 ? " warn" : "");
     if (days != null && days >= 2) freshEl.textContent += " · 每6小时自动检查";
   }
@@ -2306,25 +2308,24 @@ function renderLegend(data) {
 
   populateCropSelect();
 
-  // ---------- 期次追溯（严格时段：上/中/下旬 + 上半月/下半月；默认上一旬） ----------
+  // ---------- 期次追溯（严格时段：上/中/下旬；默认上一旬） ----------
   function pad2(n) { return n < 10 ? "0" + n : String(n); }
   function parsePeriod(key) {
-    var m = /^(\d{4})-(\d{2})-(1|2|3|H1|H2)$/.exec(String(key || ""));
+    var m = /^(\d{4})-(\d{2})-(1|2|3)$/.exec(String(key || ""));
     return m ? { y: Number(m[1]), m: Number(m[2]), x: m[3] } : null;
   }
   function periodKeyOf(y, m, x) { return String(y) + "-" + pad2(m) + "-" + x; }
   function periodLabel(key) {
     var p = parsePeriod(key);
     if (!p) return key || "";
-    var names = { "1": "上旬", "2": "中旬", "3": "下旬", "H1": "上半月", "H2": "下半月" };
+    var names = { "1": "上旬", "2": "中旬", "3": "下旬" };
     return p.y + "年" + p.m + "月" + (names[p.x] || "");
   }
   function periodStartTime(key) {
     var p = parsePeriod(key);
     if (!p) return 0;
-    if (p.x === "1" || p.x === "H1") return new Date(p.y, p.m - 1, 1).getTime();
+    if (p.x === "1") return new Date(p.y, p.m - 1, 1).getTime();
     if (p.x === "2") return new Date(p.y, p.m - 1, 11).getTime();
-    if (p.x === "H2") return new Date(p.y, p.m - 1, 16).getTime();
     return new Date(p.y, p.m - 1, 21).getTime();
   }
   function latestPeriodKey() {
@@ -2338,8 +2339,6 @@ function renderLegend(data) {
     if (!p) return 0;
     if (p.x === "1") return new Date(p.y, p.m - 1, 11).getTime();
     if (p.x === "2") return new Date(p.y, p.m - 1, 21).getTime();
-    if (p.x === "H1") return new Date(p.y, p.m - 1, 16).getTime();
-    if (p.x === "H2") return new Date(p.y, p.m, 1).getTime();
     return new Date(p.y, p.m, 1).getTime();
   }
   function isPeriodFinished(key) {
@@ -2491,6 +2490,17 @@ function renderLegend(data) {
   function stopPeriodPoll() {
     if (PERIOD_POLL) { clearInterval(PERIOD_POLL); PERIOD_POLL = 0; }
   }
+  function setBackfillButton(busy) {
+    var btn = document.getElementById("periodLatest");
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.textContent = busy ? "回算中…" : "获取";
+  }
+  function stopPeriodPollAndReset() {
+    stopPeriodPoll();
+    PERIOD_PENDING = null;
+    setBackfillButton(false);
+  }
   function pollPeriodReady(key) {
     stopPeriodPoll();
     var tries = 0;
@@ -2504,39 +2514,55 @@ function renderLegend(data) {
         if (!e || !e.base) {
           if (tries >= 180) {
             stopPeriodPoll();
-            setPeriodStatus("该期已转入后台自动补算，完成后刷新页面即可查看", true);
+            setBackfillButton(false);
+            setPeriodStatus("该期回算仍在排队或处理中，完成后刷新页面即可查看", true);
           }
           return;
         }
         stopPeriodPoll();
         PERIOD_PENDING = null;
+        setBackfillButton(false);
         applyPeriod(key, resolvePeriodBases(key), e.generated_at);
       });
     }, 20000);
   }
+  function confirmBackfill(key) {
+    var label = periodLabel(key) || key;
+    var msg = "“" + label + "”尚未生成。\n回算将消耗平台计算配额，是否确定回算？";
+    try { return window.confirm(msg); } catch (e) { return false; }
+  }
   function requestBackfill(key) {
     var ep = PERIOD_MANIFEST && PERIOD_MANIFEST.worker_endpoint;
     if (!ep) {
-      setPeriodStatus("该旬暂无结果（未配置自动补算）", true);
+      setPeriodStatus("该期暂无结果（未配置回算服务）", true);
       return false;
     }
+    if (PERIOD_PENDING === key) {
+      setPeriodStatus("该期回算申请已提交，请等待完成", true);
+      return true;
+    }
     PERIOD_PENDING = key;
-    setPeriodStatus("该旬暂无结果，已转入后台自动补算…", true, "该旬暂无结果，平台后台会自动补算，完成后自动加载");
+    setBackfillButton(true);
+    setPeriodStatus("该期暂无结果，已提交回算申请（消耗配额）…", true, "回算申请已提交，完成后自动加载");
     fetch(ep + (ep.indexOf("?") >= 0 ? "&" : "?") + "period=" + encodeURIComponent(key),
           { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (j) {
       if (j && (j.status === "ready" || j.status === "exists")) {
-        NQData.pixelHistory().then(function (m) { PERIOD_MANIFEST = m || PERIOD_MANIFEST; });
+        stopPeriodPollAndReset();
+        NQData.pixelHistory().then(function (m) {
+          PERIOD_MANIFEST = m || PERIOD_MANIFEST;
+          var e = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
+          if (e && e.base) applyPeriod(key, resolvePeriodBases(key), e.generated_at);
+        });
+      } else if (j && j.status === "pending") {
+        setPeriodStatus("该期回算已在队列中，请等待完成", true);
       }
     }).catch(function (e) {
-      console.warn("补算申请失败：", e);
-      setPeriodStatus("补算申请失败，请稍后再试", true);
-      if (/^HTTP 4\d\d/.test(String(e && e.message || ""))) {
-        stopPeriodPoll();
-        PERIOD_PENDING = null;
-      }
+      console.warn("回算申请失败：", e);
+      setPeriodStatus("回算申请失败，请稍后再试", true);
+      stopPeriodPollAndReset();
     });
     pollPeriodReady(key);
     return true;
@@ -2544,7 +2570,7 @@ function renderLegend(data) {
   function goPeriod(key) {
     if (!parsePeriod(key)) return;
     if (periodStartTime(key) < new Date(2016, 0, 1).getTime()) {
-      setPeriodStatus("仅支持 2016 年 1 月及之后、已结束的旬/半月时段", true);
+      setPeriodStatus("仅支持 2016 年 1 月及之后、已结束的旬时段", true);
       setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
@@ -2554,8 +2580,7 @@ function renderLegend(data) {
       return;
     }
     if (PERIOD_PENDING && key !== PERIOD_PENDING) {
-      stopPeriodPoll();
-      PERIOD_PENDING = null;
+      stopPeriodPollAndReset();
     }
     if (key === CURRENT_PERIOD && !PERIOD_BUSY) {
       setPeriodControls(key);
@@ -2564,17 +2589,18 @@ function renderLegend(data) {
     }
     var bases = resolvePeriodBases(key);
     var entry = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
-    if (!bases.length) {
-      if (!requestBackfill(key)) setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
-      return;
-    }
-    // 若清单里没有该期（且最新期也不是它），先判断是否需要补算
-    var known = entry || (PERIOD_MANIFEST && key === PERIOD_MANIFEST.latest);
+    var known = (PERIOD_MANIFEST && key === PERIOD_MANIFEST.latest) || !!(entry && entry.base);
+    // 只有“清单中没有该期缓存”才进入回算确认；已有缓存直接加载，不弹窗
     if (!known) {
+      if (!confirmBackfill(key)) {
+        setPeriodStatus("已取消回算", false);
+        setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
+        return;
+      }
       if (!requestBackfill(key)) setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
-    applyPeriod(key, bases, entry && entry.generated_at);
+    applyPeriod(key, resolvePeriodBases(key), entry && entry.generated_at);
   }
   function bindPeriodControls() {
     var monthEl = document.getElementById("periodMonth");
@@ -2582,8 +2608,7 @@ function renderLegend(data) {
     var btnGet = document.getElementById("periodLatest");
     function onPick() {
       // 只选择不立即请求；由“获取”按钮加载所选旬，避免中途切换月份/旬触发误补算
-      if (PERIOD_PENDING) stopPeriodPoll();
-      PERIOD_PENDING = null;
+      if (PERIOD_PENDING) stopPeriodPollAndReset();
     }
     if (monthEl) monthEl.addEventListener("change", onPick);
     if (xunEl) xunEl.addEventListener("change", onPick);

@@ -1,0 +1,221 @@
+name: 手动历史旬回算（按需，单期）
+
+# 仅由页面“获取”按钮 -> Cloudflare Worker -> 本工作流触发；不设 schedule，不自动回算。
+# 运行在 GitHub 公开仓的免费标准 runner 上；源代码通过只读部署密钥从私有源码仓检出，不暴露在公开仓。
+# 结果只归档到历史期（若该期恰好是最新期则同步更新 public/data/pixel-growth），并发布双站点。
+
+on:
+  workflow_dispatch:
+    inputs:
+      period:
+        description: "目标旬：YYYY-MM-1/2/3（仅上/中/下旬）"
+        required: true
+        type: string
+      prov:
+        description: "只跑某省测试（如 34）；留空=全国 32 省"
+        default: ""
+        type: string
+      publish:
+        description: "是否归档并发布（固定 true）"
+        default: "true"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manual-pixel-backfill-${{ inputs.period }}
+  cancel-in-progress: false
+
+jobs:
+  province:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: 校验期次格式
+        env:
+          PERIOD: ${{ inputs.period }}
+        run: |
+          if ! echo "$PERIOD" | grep -Eq '^[0-9]{4}-[0-9]{2}-[123]$'; then
+            echo "非法期次：$PERIOD（仅支持 YYYY-MM-1/2/3）" >&2
+            exit 1
+          fi
+
+      - name: 检出公开仓（稀疏：仅作物先验与行政边界）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            crop_masks_250m/
+            public/geo/
+          sparse-checkout-cone-mode: false
+
+      - name: 检出私有源码（只读部署密钥）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: pip install --quiet numpy rasterio shapely pyproj planetary-computer boto3
+
+      - name: 计算本省 250 m 像元级长势
+        env:
+          PERIOD: ${{ inputs.period }}
+          NQ_GEO_DIR: ${{ github.workspace }}/public/geo
+          PIXEL_MAX_SCENES: "4"
+          PIXEL_HLS_MAX_ITEMS: "2"
+          PIXEL_HLS_MIN_GAP_FRAC: "0.25"
+          PIXEL_THREADS: "2"
+        run: |
+          set -euo pipefail
+          python -u src/refresh_pixel_growth.py --prov "${{ matrix.prov }}" --out-dir out --period "$PERIOD"
+
+      - name: 上传本省结果
+        uses: actions/upload-artifact@v5
+        with:
+          name: pixel-growth-${{ matrix.prov }}
+          path: out/
+          retention-days: 14
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        prov: ${{ (inputs.prov != '' && fromJSON(format('["{0}"]', inputs.prov))) || fromJSON('["11","12","13","14","15","21","22","23","31","32","33","34","35","36","37","41","42","43","44","45","46","50","51","52","53","54","61","62","63","64","65","71"]') }}
+
+  merge:
+    needs: province
+    if: ${{ always() && !cancelled() && needs.province.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 检出公开仓（完整，用于更新历史与 public 数据）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 检出私有源码（只读部署密钥）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: pip install --quiet numpy rasterio shapely pyproj boto3
+
+      - name: 下载各省结果
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: pixel-growth-*
+          merge-multiple: true
+
+      - name: 合并、分作物统计并归档到历史
+        env:
+          PERIOD: ${{ inputs.period }}
+          PYTHONPATH: ${{ github.workspace }}/src
+          NQ_GEO_DIR: ${{ github.workspace }}/public/geo
+        run: |
+          set -euo pipefail
+          PREV_LATEST=$(python -c "import json; print((json.load(open('pixel_growth_history.json', encoding='utf-8')).get('latest') or ''))" 2>/dev/null || true)
+          echo "回算前最新期：${PREV_LATEST:-none}；目标期：$PERIOD"
+          python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict true --period "$PERIOD"
+          python -u src/rebuild_pixel_national.py --dir pixel_growth
+          python -u src/build_crop_pixel_growth.py --dir pixel_growth --geo-dir public/geo
+          python -u src/build_crop_admin_stats.py --dir pixel_growth --geo-dir public/geo
+          python -u src/archive_pixel_growth.py \
+            --dir pixel_growth \
+            --period "$PERIOD" \
+            --manifest pixel_growth_history.json \
+            --history-dir pixel_growth_history \
+            --history-mirror-dir public/data/pixel-growth-history \
+            --backend github \
+            --raw-base "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history" \
+            --keep-history 18
+          cp pixel_growth_history.json public/data/pixel-growth-history.json
+          NEW_LATEST=$(python -c "import json; print(json.load(open('pixel_growth_history.json', encoding='utf-8')).get('latest') or '')")
+          if [ "$NEW_LATEST" = "$PERIOD" ]; then
+            rm -rf public/data/pixel-growth
+            cp -r pixel_growth public/data/pixel-growth
+            echo "目标期为最新期，已同步 public/data/pixel-growth"
+          else
+            echo "历史补算完成：$PERIOD（当前最新期仍为 $NEW_LATEST）"
+          fi
+          python -u src/bump_versions.py
+
+      - name: 提交并推送公开仓 main
+        id: commit
+        run: |
+          set -euo pipefail
+          git add pixel_growth_history pixel_growth_history.json public
+          if git diff --cached --quiet; then
+            echo "历史期无变化，跳过提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(backfill): 按需回算像元长势历史期 ${{ inputs.period }}"
+          ok=0
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then ok=1; break; fi
+            echo "公开仓 main 推送冲突，第 ${attempt} 次尝试 rebase 后重试..." >&2
+            git pull --rebase --autostash origin main || true
+            sleep 3
+          done
+          if [ "$ok" != "1" ]; then echo "公开仓 main 推送失败" >&2; exit 1; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 gh-pages
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 publish_guard.py push-gh-pages \
+            --public-dir public \
+            --source-sha "$NEW_SHA" \
+            --publisher github-manual-backfill \
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+      - name: 部署 Cloudflare Workers（同步公开侧）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少 Cloudflare secrets" >&2
+            exit 1
+          fi
+          npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+
+      - name: 发布后双站点一致性检查
+        if: steps.commit.outputs.changed == 'true'
+        run: python3 publish_guard.py check-health --timeout 300 --interval 15

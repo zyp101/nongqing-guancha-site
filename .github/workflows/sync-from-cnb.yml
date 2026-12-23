@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 publish_guard.py push-gh-pages \
-            --public-dir /tmp/cnb-site/public \
+            --public-dir public \
             --source-sha "$CNB_SHA" \
             --publisher github-public-sync \
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
@@ -103,7 +103,7 @@ jobs:
           CURRENT_SHA="$CNB_SHA"
           attempt=1
           while [ "$attempt" -le 3 ]; do
-            OUT="$(npx --yes wrangler@latest deploy /tmp/cnb-site/public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
+            OUT="$(npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
             printf '%s\n' "$OUT"
             VER="$(printf '%s\n' "$OUT" | sed -n 's/.*Current Version ID: *\([A-Za-z0-9-]*\).*/\1/p' | tail -1)"
             AFTER="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
