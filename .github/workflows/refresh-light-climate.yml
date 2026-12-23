@@ -1,38 +1,27 @@
-name: 每日轻量刷新（灾害监测 + 农业气象）
+name: 每日轻量刷新·农业气象（气候快照）
 
 # 说明：
-#   - 仅做轻量数据：Open-Meteo 农业气象/气候快照 + Open-Meteo ERA5-Land 灾害回退通道；
-#   - 免费端点按 IP 限流，且 GitHub Actions 为共享 IP：降低并发、合并同批坐标、
-#     把 30 天逐小时土壤湿度改为日尺度字段，并拆成 09:40 / 11:20 两个时段错峰执行；
-#   - 源代码仍保留在私有仓，本公开仓通过只读部署密钥临时检出，不把源码复制到公开仓库；
-#   - 更新后依次提交 main、发布 gh-pages、部署 Workers，并在最后做双站点一致性检查。
+#   - 只做 Open-Meteo 农业气象/气候快照，独立 cron、独立 concurrency，不和灾害刷新互相排队；
+#   - GitHub Actions 共享出口 IP 易触发 Open-Meteo 免费端点限流：单进程、低并发、有限退避；
+#   - 任一刷新步骤设置单步超时（85 分钟），超时/失败不会写入半成品，旧快照原样保留；
+#   - 源码仍从私有仓只读检出，公开仓只保存静态产物与部署守卫。
 
 on:
   schedule:
     - cron: "40 1 * * *" # 北京时间 09:40：农业气象/气候快照
-    - cron: "20 3 * * *" # 北京时间 11:20：灾害监测轻量数据
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "刷新范围（both=两段依次执行，climate=仅农业气象，disaster=仅灾害）"
-        type: choice
-        options:
-          - both
-          - climate
-          - disaster
-        default: both
 
 permissions:
   contents: write
 
 concurrency:
-  group: refresh-light-daily
+  group: refresh-light-climate
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  refresh-climate:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 150
     steps:
       - name: 检出公开站点仓
         uses: actions/checkout@v5
@@ -58,20 +47,19 @@ jobs:
         run: pip install --quiet numpy rasterio shapely pyproj requests
 
       - name: 刷新农业气象/气候快照
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'disaster') || github.event.schedule == '40 1 * * *' }}
+        timeout-minutes: 85
         env:
           OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
           OPENMETEO_BATCH_SIZE: "50"
           OPENMETEO_WORKERS: "1"
-          OPENMETEO_RETRIES: "8"
-          OPENMETEO_MAX_BACKOFF_SEC: "1800"
+          OPENMETEO_RETRIES: "5"
+          OPENMETEO_MAX_BACKOFF_SEC: "600"
           OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
           python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
 
       - name: 校验气候快照完整性
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'disaster') || github.event.schedule == '40 1 * * *' }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -95,53 +83,6 @@ jobs:
           print(f"气候快照校验通过：{len(files)} 省 + national.json，generated_at={gen}")
           PY
 
-      - name: 刷新灾害轻量数据（Open-Meteo ERA5-Land 县域点采样）
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'climate') || github.event.schedule == '20 3 * * *' }}
-        env:
-          PYTHONPATH: ${{ github.workspace }}/src
-          NQ_DISASTER_BASE_JSON: ${{ github.workspace }}/public/data/disaster/alerts.json
-          NQ_SOIL_MOISTURE_JSON: ${{ github.workspace }}/public/data/disaster/soil_moisture.json
-          NQ_DISASTER_BASELINE_JSON: ${{ github.workspace }}/public/data/disaster/baseline.json
-          OPENMETEO_PROVIDER_LABEL: "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样"
-          OPENMETEO_PROVIDER_CLASS: "github_openmeteo_fallback"
-          OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
-          OPENMETEO_BATCH_SIZE: "50"
-          OPENMETEO_MAX_WORKERS: "1"
-          OPENMETEO_REQUEST_TIMEOUT: "60"
-          OPENMETEO_REQUEST_RETRIES: "8"
-          OPENMETEO_MAX_BACKOFF_SEC: "1800"
-          OPENMETEO_JITTER_SEC: "1.5"
-        run: |
-          set -euo pipefail
-          python -u src/refresh_disaster_openmeteo.py
-          cp src/disaster_raw.json ./disaster_raw.json
-          rm -rf disaster_grid
-          cp -r src/disaster_grid ./disaster_grid
-          python -u src/build_disaster.py
-
-      - name: 校验灾害数据完整性
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'climate') || github.event.schedule == '20 3 * * *' }}
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import datetime as dt, json, os
-          cst = dt.timezone(dt.timedelta(hours=8))
-          p = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "disaster", "alerts.json")
-          doc = json.load(open(p, encoding="utf-8"))
-          types = doc.get("types") or {}
-          total_counties = 0
-          for key in ("drought", "heat", "flood", "freeze"):
-              if key not in types:
-                  raise SystemExit(f"灾害 alerts.json 缺少 type：{key}")
-              total_counties += len((types.get(key) or {}).get("counties") or [])
-          if total_counties < 100:
-              raise SystemExit(f"灾害县级结果过少：{total_counties}")
-          gen = str(doc.get("generated_at") or "")
-          if not gen:
-              raise SystemExit("alerts.json 缺少 generated_at")
-          print(f"灾害数据校验通过：generated_at={gen} provider={doc.get('provider')} counties={total_counties}")
-          PY
-
       - name: 更新资源版本指纹
         run: python src/bump_versions.py
 
@@ -153,11 +94,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public
           if git diff --cached --quiet; then
-            echo "轻量数据无变化，跳过提交"
+            echo "气候数据无变化，跳过提交"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "chore(light): 每日刷新灾害监测与农业气象数据"
+          git commit -m "chore(climate): 每日刷新农业气象/气候快照"
           ok=0
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then ok=1; break; fi
@@ -179,7 +120,7 @@ jobs:
           python3 publish_guard.py push-gh-pages \
             --public-dir public \
             --source-sha "$NEW_SHA" \
-            --publisher github-light-daily \
+            --publisher github-light-climate \
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             --cnb-url ""
 
@@ -199,3 +140,7 @@ jobs:
       - name: 发布后双站点一致性检查
         if: steps.commit.outputs.changed == 'true'
         run: python3 publish_guard.py check-health --timeout 300 --interval 15
+
+      - name: 失败告警（旧快照已保留）
+        if: failure()
+        run: echo "::error::农业气象/气候快照刷新失败或超时，旧快照已保留；请检查 Open-Meteo 限流与工作流日志。"

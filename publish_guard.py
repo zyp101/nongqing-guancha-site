@@ -289,9 +289,34 @@ def site_snapshot(base: str) -> dict:
         "disaster": {
             "generated_at": alerts.get("generated_at") or alerts.get("built_at"),
             "provider_class": alerts.get("provider_class"),
+            "era_cutoff": alerts.get("era_cutoff") or "",
+            "imerg_cutoff": alerts.get("imerg_cutoff") or None,
         },
         "sw_version": sw_version,
     }
+
+
+def _norm(v) -> str:
+    return "" if v in (None, "") else str(v)
+
+
+def self_warnings(site: dict) -> list[str]:
+    """health.json 必须与该站点实际 meta/alerts 自洽，避免“旧 health 配新数据”仍判通过。"""
+    out: list[str] = []
+    hdoc = site.get("health") or {}
+    hd = hdoc.get("disaster") or {}
+    d = site.get("disaster") or {}
+    if _norm(hd.get("generated_at")) != _norm(d.get("generated_at")):
+        out.append(f"health.disaster.generated_at={hd.get('generated_at')!r} != alerts.generated_at={d.get('generated_at')!r}")
+    if _norm(hd.get("provider_class")).lower() != _norm(d.get("provider_class")).lower():
+        out.append(f"health.disaster.provider_class={hd.get('provider_class')!r} != alerts.provider_class={d.get('provider_class')!r}")
+    if _norm(hd.get("imerg_cutoff")) != _norm(d.get("imerg_cutoff")):
+        out.append(f"health.disaster.imerg_cutoff={hd.get('imerg_cutoff')!r} != alerts.imerg_cutoff={d.get('imerg_cutoff')!r}")
+    hp = hdoc.get("pixel_growth") or {}
+    p = site.get("pixel") or {}
+    if _norm(hp.get("generated_at")) != _norm(p.get("generated_at")):
+        out.append(f"health.pixel_growth.generated_at={hp.get('generated_at')!r} != pixel.generated_at={p.get('generated_at')!r}")
+    return out
 
 
 def canonical(doc: dict) -> str:
@@ -322,15 +347,22 @@ def check_health(args: argparse.Namespace) -> int:
             w = site_snapshot(args.workers_url)
             p = site_snapshot(args.pages_url)
             last_workers, last_pages = w, p
-            if canonical(w) == canonical(p):
+            sw = self_warnings(w)
+            sp = self_warnings(p)
+            if canonical(w) == canonical(p) and not sw and not sp:
                 log(
-                    "健康检查通过：两站点一致 "
+                    "健康检查通过：两站点一致且 health 自洽 "
                     f"pixel={w['pixel'].get('period')}/{w['pixel'].get('generated_at')} "
                     f"disaster={w['disaster'].get('generated_at')} sw={w['sw_version']}"
                 )
                 return 0
-            diffs = diff_keys(w, p)
-            log("两站点暂不一致：" + "；".join(diffs[:8]))
+            if canonical(w) != canonical(p):
+                diffs = diff_keys(w, p)
+                log("两站点暂不一致：" + "；".join(diffs[:8]))
+            for item in sw:
+                log("Workers health 不自洽：" + item)
+            for item in sp:
+                log("Pages health 不自洽：" + item)
         except Exception as exc:  # noqa: BLE001
             last_err = str(exc)
             log(f"第 {attempt} 次健康检查请求失败：{last_err[:300]}")
@@ -342,6 +374,10 @@ def check_health(args: argparse.Namespace) -> int:
     if last_workers is not None and last_pages is not None:
         for line in diff_keys(last_workers, last_pages)[:30]:
             log("  DIFF " + line)
+        for line in self_warnings(last_workers)[:20]:
+            log("  SELF-Workers " + line)
+        for line in self_warnings(last_pages)[:20]:
+            log("  SELF-Pages " + line)
     elif last_err:
         log("  最后错误：" + last_err[:500])
     if args.allow_unreachable and last_workers is None and last_pages is None:

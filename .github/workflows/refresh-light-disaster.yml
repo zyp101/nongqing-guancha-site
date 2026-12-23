@@ -1,0 +1,161 @@
+name: 每日轻量刷新·灾害监测（Open-Meteo 回退通道）
+
+# 说明：
+#   - 只做 Open-Meteo ERA5-Land 县域点采样 + 24h/72h 回退，独立 cron、独立 concurrency；
+#   - 与农业气象刷新完全拆开，避免某一段限流或卡住时挤掉另一段；
+#   - 灾害刷新单步超时 75 分钟，失败/超时保留旧 alerts 与旧格点；
+#   - IMERG 不可用时 imerg_cutoff 必须为空并如实标注，flood cutoff 回退 era_cutoff。
+
+on:
+  schedule:
+    - cron: "20 3 * * *" # 北京时间 11:20：灾害监测轻量数据
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-light-disaster
+  cancel-in-progress: false
+
+jobs:
+  refresh-disaster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 检出私有源码（只读部署密钥，仅用于运行脚本）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装轻量依赖
+        run: pip install --quiet numpy rasterio shapely pyproj requests
+
+      - name: 刷新灾害轻量数据（Open-Meteo ERA5-Land 县域点采样）
+        timeout-minutes: 75
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          NQ_DISASTER_BASE_JSON: ${{ github.workspace }}/public/data/disaster/alerts.json
+          NQ_SOIL_MOISTURE_JSON: ${{ github.workspace }}/public/data/disaster/soil_moisture.json
+          NQ_DISASTER_BASELINE_JSON: ${{ github.workspace }}/public/data/disaster/baseline.json
+          OPENMETEO_PROVIDER_LABEL: "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样"
+          OPENMETEO_PROVIDER_CLASS: "github_openmeteo_fallback"
+          OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
+          OPENMETEO_BATCH_SIZE: "50"
+          OPENMETEO_MAX_WORKERS: "1"
+          OPENMETEO_REQUEST_TIMEOUT: "60"
+          OPENMETEO_REQUEST_RETRIES: "5"
+          OPENMETEO_MAX_BACKOFF_SEC: "600"
+          OPENMETEO_JITTER_SEC: "1.5"
+        run: |
+          set -euo pipefail
+          python -u src/refresh_disaster_openmeteo.py
+          cp src/disaster_raw.json ./disaster_raw.json
+          rm -rf disaster_grid
+          cp -r src/disaster_grid ./disaster_grid
+          python -u src/build_disaster.py
+
+      - name: 校验灾害数据完整性
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          p = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "disaster", "alerts.json")
+          doc = json.load(open(p, encoding="utf-8"))
+          types = doc.get("types") or {}
+          total_counties = 0
+          for key in ("drought", "heat", "flood", "freeze"):
+              if key not in types:
+                  raise SystemExit(f"灾害 alerts.json 缺少 type：{key}")
+              t = types.get(key) or {}
+              if not str(t.get("cutoff") or "").strip():
+                  raise SystemExit(f"{key} cutoff 为空（IMERG 不可用时 flood 应回退 era_cutoff）")
+              total_counties += len(t.get("counties") or [])
+          if total_counties < 100:
+              raise SystemExit(f"灾害县级结果过少：{total_counties}")
+          gen = str(doc.get("generated_at") or "")
+          if not gen:
+              raise SystemExit("alerts.json 缺少 generated_at")
+          cls = str(doc.get("provider_class") or "")
+          imerg = doc.get("imerg_cutoff")
+          if "openmeteo" in cls.lower() and imerg:
+              raise SystemExit(f"Open-Meteo 回退通道不应写 imerg_cutoff={imerg}")
+          print(f"灾害数据校验通过：generated_at={gen} provider_class={cls} imerg_cutoff={imerg} counties={total_counties}")
+          PY
+
+      - name: 更新资源版本指纹
+        run: python src/bump_versions.py
+
+      - name: 提交并推送公开仓 main
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public
+          if git diff --cached --quiet; then
+            echo "轻量数据无变化，跳过提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(disaster): 每日刷新灾害监测轻量数据"
+          ok=0
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then ok=1; break; fi
+            echo "公开仓 main 推送冲突，第 ${attempt} 次尝试 rebase 后重试..." >&2
+            git pull --rebase --autostash origin main || true
+            sleep 3
+          done
+          if [ "$ok" != "1" ]; then echo "公开仓 main 推送失败" >&2; exit 1; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 发布 gh-pages（不带 CNB 守卫，使用公开侧已校验数据）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 publish_guard.py push-gh-pages \
+            --public-dir public \
+            --source-sha "$NEW_SHA" \
+            --publisher github-light-disaster \
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --cnb-url ""
+
+      - name: 部署 Cloudflare Workers（与公开仓同步）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少 Cloudflare secrets" >&2
+            exit 1
+          fi
+          npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+
+      - name: 发布后双站点一致性检查
+        if: steps.commit.outputs.changed == 'true'
+        run: python3 publish_guard.py check-health --timeout 300 --interval 15
+
+      - name: 失败告警（旧快照已保留）
+        if: failure()
+        run: echo "::error::灾害监测轻量数据刷新失败或超时，旧 alerts/格点已保留；请检查 Open-Meteo 限流与工作流日志。"

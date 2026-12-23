@@ -22,6 +22,9 @@ FORBIDDEN_PATH_PARTS = (
     ".cnb_src_overlay",
     "data_src",
     "admin/src",
+    "patrol/",
+    "worker/index.js",
+    "worker/wrangler.toml",
     "refresh_pixel_growth.py",
     "build_disaster.py",
     "refresh_climate_daily.py",
@@ -60,6 +63,9 @@ def main() -> int:
             issues.append(f"公开仓出现私有源码路径：{norm}")
         if base.endswith((".py", ".sh", ".rb", ".go", ".java", ".ts")) and base not in ALLOWED_PYTHON:
             issues.append(f"公开仓出现未允许的脚本源码：{norm}")
+        # 公开仓只允许 public/ 下的前端静态 JS；根目录/Worker/巡检源码一律视为后台源码。
+        if base.endswith(".js") and not norm.startswith("public/"):
+            issues.append(f"公开仓出现允许范围外（非 public/）的 JS 源码：{norm}")
         if not os.path.isfile(norm):
             continue
         try:

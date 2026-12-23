@@ -42,16 +42,6 @@ jobs:
           cd src/worker
           npx --yes wrangler@4.177.0 deploy
 
-      - name: 同步 Worker 回算触发令牌（仅 Actions 写权限用途）
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WORKER_GH_PAT: ${{ secrets.WORKER_GH_DISPATCH_PAT }}
-        run: |
-          set -euo pipefail
-          if [ -z "${WORKER_GH_PAT:-}" ]; then
-            echo "未设置 WORKER_GH_DISPATCH_PAT，跳过 Worker GITHUB_TOKEN 同步"
-            exit 0
-          fi
-          cd src/worker
-          printf '%s' "$WORKER_GH_PAT" | npx --yes wrangler@4.177.0 secret put GITHUB_TOKEN --name nongqing-pixel-backfill
+# 说明：Worker 的 GITHUB_TOKEN 不再由已废弃的 WORKER_GH_DISPATCH_PAT 或 classic token 自动写入；
+# 请在 GitHub 创建仅限 zyp101/nongqing-guancha-site、Actions: Read and write 的 fine-grained PAT 后，
+# 手动执行：wrangler secret put GITHUB_TOKEN --name nongqing-pixel-backfill
