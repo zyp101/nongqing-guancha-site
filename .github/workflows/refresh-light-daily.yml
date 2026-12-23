@@ -128,16 +128,17 @@ jobs:
           p = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "disaster", "alerts.json")
           doc = json.load(open(p, encoding="utf-8"))
           types = doc.get("types") or {}
+          total_counties = 0
           for key in ("drought", "heat", "flood", "freeze"):
               if key not in types:
                   raise SystemExit(f"灾害 alerts.json 缺少 type：{key}")
-          counties = doc.get("counties") or {}
-          if len(counties) < 100:
-              raise SystemExit(f"灾害县级结果过少：{len(counties)}")
+              total_counties += len((types.get(key) or {}).get("counties") or [])
+          if total_counties < 100:
+              raise SystemExit(f"灾害县级结果过少：{total_counties}")
           gen = str(doc.get("generated_at") or "")
           if not gen:
               raise SystemExit("alerts.json 缺少 generated_at")
-          print(f"灾害数据校验通过：generated_at={gen} provider={doc.get('provider')} counties={len(counties)}")
+          print(f"灾害数据校验通过：generated_at={gen} provider={doc.get('provider')} counties={total_counties}")
           PY
 
       - name: 更新资源版本指纹
