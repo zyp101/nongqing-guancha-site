@@ -180,7 +180,8 @@ jobs:
             --public-dir public \
             --source-sha "$NEW_SHA" \
             --publisher github-light-daily \
-            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --cnb-url ""
 
       - name: 部署 Cloudflare Workers（与公开仓同步）
         if: steps.commit.outputs.changed == 'true'

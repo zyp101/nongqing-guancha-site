@@ -201,7 +201,8 @@ jobs:
             --public-dir public \
             --source-sha "$NEW_SHA" \
             --publisher github-manual-backfill \
-            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --cnb-url ""
 
       - name: 部署 Cloudflare Workers（同步公开侧）
         if: steps.commit.outputs.changed == 'true'
