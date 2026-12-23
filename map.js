@@ -2544,8 +2544,12 @@ function renderLegend(data) {
     PERIOD_PENDING = key;
     setBackfillButton(true);
     setPeriodStatus("该期暂无结果，已提交回算申请（消耗配额）…", true, "回算申请已提交，完成后自动加载");
-    fetch(ep + (ep.indexOf("?") >= 0 ? "&" : "?") + "period=" + encodeURIComponent(key),
-          { cache: "no-store" }).then(function (r) {
+    fetch(ep, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-NQ-Client": "web" },
+      body: JSON.stringify({ period: key })
+    }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (j) {

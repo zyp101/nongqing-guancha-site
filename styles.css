@@ -362,7 +362,6 @@ body {
 .rp-region { margin: 2px 0 0; font-size: 13px; color: var(--brand-deep); font-weight: 600; }
 .rp-time { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .rp-updated { font-size: 11px; color: #93a099; text-align: right; white-space: nowrap; }
-.rp-updated.stale { color: #c2410c; font-weight: 600; }
 .rp-cadence {
   font-size: 10px; color: #7c8b81; background: #f0f4f1;
   border: 1px solid #e1e8e3; border-radius: 999px; padding: 1px 7px;
