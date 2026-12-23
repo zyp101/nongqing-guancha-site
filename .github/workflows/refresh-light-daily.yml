@@ -47,6 +47,8 @@ jobs:
         run: pip install --quiet numpy rasterio shapely pyproj requests
 
       - name: 刷新农业气象/气候快照
+        env:
+          OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
         run: |
           set -euo pipefail
           python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
@@ -83,6 +85,7 @@ jobs:
           NQ_DISASTER_BASELINE_JSON: ${{ github.workspace }}/public/data/disaster/baseline.json
           OPENMETEO_PROVIDER_LABEL: "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样"
           OPENMETEO_PROVIDER_CLASS: "github_openmeteo_fallback"
+          OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
         run: |
           set -euo pipefail
           python -u src/refresh_disaster_openmeteo.py
