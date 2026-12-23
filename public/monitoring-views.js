@@ -1474,7 +1474,7 @@
       el.innerHTML = '<div class="nq-inner">' +
         pageHead("核查优先序", "把当前灾害告警县按“灾种等级 + 多灾种叠加 + 当前物候期高敏感在田作物”排序，辅助现场核查与保险初筛；为<b>定性优先序</b>，不是灾损定量或产量损失。") +
         '<div class="nq-toolbar"><div class="nq-seg" id="nqPriType">' + typeBtns + '</div><div class="nq-seg" id="nqPriMin">' + minBtns + "</div>" +
-          '<span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc(alerts.generated_at || "—") + "</span></div>" +
+          '<span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "</span></div>" +
         '<div class="nq-kpis">' +
           kpi("筛选范围告警县", rows.length, S.priType === "all" ? "四类灾种并集" : TYPE_SHORT[S.priType] + "风险", "bad") +
           kpi("严重县", lv3, "max 等级 = 严重", "bad") +
@@ -1672,7 +1672,7 @@
       var nat = water.national || { a1: 0, a2: 0, a3: 0 };
       el.innerHTML = '<div class="nq-inner">' +
         pageHead("洪涝 / 淹没分析", "基于 MODIS 250 m 近 8 天耕地内疑似地表水体/积水面积（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），按三级水体指数阈值累计统计；<b>不是全口径地表水域面积，也不等同于国标洪涝成灾面积</b>。") +
-        '<div class="nq-toolbar"><span class="nq-toolbar-note" style="margin-left:0">期次：' + esc(water.period || "—") + " · 数据生成 " + esc(water.generated_at || "—") + " · 单位 km²</span></div>" +
+        '<div class="nq-toolbar"><span class="nq-toolbar-note" style="margin-left:0">期次：' + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + " · 单位 km²</span></div>" +
         '<div class="nq-kpis">' +
           kpi("疑似地表水体（关注）", fmt(nat.a1, 1), "a1 ≥ 0.05 · km²", "cool") +
           kpi("预警级水体", fmt(nat.a2, 1), "a2 ≥ 0.20 · km²", "warn") +
@@ -2016,7 +2016,7 @@
       var minSel = [[0, "全部等级"], [1, "关注及以上"], [2, "预警及以上"], [3, "严重"]].map(function (m) { return '<option value="' + m[0] + '"' + (Number(S.priMin) === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
       var topName = rows[0] ? rows[0].name + "（" + rows[0].score + " 分，" + rows[0].advice + "）" : "当前筛选无告警县";
       var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前筛选共 <b>' + rows.length + '</b> 个告警县，严重县 <b>' + lv3 + '</b> 个、多灾种叠加 <b>' + multi + '</b> 个；最高优先：<b>' + esc(topName) + '</b>。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-      var priControls = '<label class="nq-field">灾种 <select id="nqPriTypeSel">' + typeSel + '</select></label><label class="nq-field">最低等级 <select id="nqPriMinSel">' + minSel + '</select></label><span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警截至 " + esc(alerts.generated_at || "—") + "</span>";
+      var priControls = '<label class="nq-field">灾种 <select id="nqPriTypeSel">' + typeSel + '</select></label><label class="nq-field">最低等级 <select id="nqPriMinSel">' + minSel + '</select></label><span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "</span>";
       var leftBody = summary + '<div class="nq-dm3-controls">' + priControls + "</div>" +
         '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>高优先核查县 TOP 10</h3><span>' + esc(drillScopeTitle(drill)) + " · 优先分越高越靠前</span></div>" + bars(top, { max: 400 }) +
           '<p class="nq-note">优先分 = 最高灾种等级×100 + 多灾种叠加×20 + min(30, 高敏感在田作物数×4 + 在田作物种数)。</p></div>';
@@ -2027,7 +2027,7 @@
           '<p class="nq-note"><b>立即核查：</b>严重等级且当前旬有高敏感在田作物，优先安排现场核查或电话调度。</p>' +
           '<p class="nq-note"><b>优先核查：</b>严重等级或预警等级叠加高敏感作物，列入近 1–2 日核查清单。</p>' +
           '<p class="nq-note"><b>关注排查：</b>预警等级或一般敏感作物，可结合县域长势 P、土壤墒情和水域面积复核；无在田作物记录的县仍保留告警等级，但不强行解释为当季作物受灾。</p>' +
-          '<p class="nq-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc(alerts.generated_at || "—") + "；定性优先序，不是灾损定量或产量损失。</p></div></details>";
+          '<p class="nq-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "；定性优先序，不是灾损定量或产量损失。</p></div></details>";
       el.innerHTML = disasterSplitHtml({
         tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
         mapId: "nqMapD", insetId: "nqSouthInsetD",
@@ -2242,7 +2242,7 @@
       var modeSel = [[["all", "全部疑似水体"], ["a2", "预警级及以上"], ["a3", "严重级"]]].map(function (arr) { return arr; })[0].map(function (m) { return '<option value="' + m[0] + '"' + (S.waterMode === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
       var topRow = rows[0];
       var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前耕地疑似地表水体 a1 合计 <b>' + fmt(nat.a1, 1) + '</b> km²，其中预警级 a2 <b>' + fmt(nat.a2, 1) + '</b> km²、严重级 a3 <b>' + fmt(nat.a3, 1) + '</b> km²；涉及 <b>' + new Set(scopeRows.map(function (r) { return r.gb; })).size + '</b> 个县，渍涝告警 <b>' + floodCount + '</b> 个县' + (topRow ? "，水体面积最大：<b>" + esc(topRow.name) + "</b>（" + fmt(topRow.a1, 2) + " km²）" : "") + '。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-      var waterControls = '<label class="nq-field">筛选 <select id="nqWaterModeSel">' + modeSel + '</select></label><span class="nq-toolbar-note">期次：' + esc(water.period || "—") + " · 数据生成 " + esc(water.generated_at || "—") + " · 单位 km²</span>";
+      var waterControls = '<label class="nq-field">筛选 <select id="nqWaterModeSel">' + modeSel + '</select></label><span class="nq-toolbar-note">期次：' + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + " · 单位 km²</span>";
       var leftBody = summary + '<div class="nq-dm3-controls">' + waterControls + "</div>" +
         '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>' + (drill.level === "country" ? "分省疑似水体面积 TOP 12" : "县级疑似水体面积 TOP 12") + '</h3><span>a1 累计口径 · km²</span></div>' + bars(barsRows, { digits: 1, cls: "cool" }) +
           '<p class="nq-note">累计规则：a1 ≥ a2 ≥ a3，a1 为全部疑似地表水体面积；三级均为累计面积口径。</p></div>';
@@ -2251,7 +2251,7 @@
           table([{ label: "#" }, { label: "省份" }, { label: "县名" }, { label: "a1 关注", num: true }, { label: "a2 预警", num: true }, { label: "a3 严重", num: true }, { label: "渍涝告警" }], tableRows, { maxHeight: 360, empty: "当前筛选无耕地疑似地表水体记录" }) + "</div>" +
         '<details class="nq-details"><summary>判定阈值与口径</summary><div class="nq-details-body">' +
           '<p class="nq-note">关注：' + esc((water.thresholds && water.thresholds.a1) || "水体指数 ≥ 0.05") + "；预警：" + esc((water.thresholds && water.thresholds.a2) || "水体指数 ≥ 0.20") + "；严重：" + esc((water.thresholds && water.thresholds.a3) || "水体指数 ≥ 0.40") + "。</p>" +
-          '<p class="nq-note">' + esc(water.note || "") + " 期次：" + esc(water.period || "—") + " · 数据生成 " + esc(water.generated_at || "—") + "；MODIS 250 m 近 8 天耕地内疑似地表水体/积水面积（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），不等同全口径地表水域面积或国标洪涝成灾面积。</p></div></details>";
+          '<p class="nq-note">' + esc(water.note || "") + " 期次：" + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + "；MODIS 250 m 近 8 天耕地内疑似地表水体/积水面积（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），不等同全口径地表水域面积或国标洪涝成灾面积。</p></div></details>";
       el.innerHTML = disasterSplitHtml({
         tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
         mapId: "nqMapD", insetId: "nqSouthInsetD",
