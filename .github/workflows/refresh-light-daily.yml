@@ -2,14 +2,25 @@ name: 每日轻量刷新（灾害监测 + 农业气象）
 
 # 说明：
 #   - 仅做轻量数据：Open-Meteo 农业气象/气候快照 + Open-Meteo ERA5-Land 灾害回退通道；
+#   - 免费端点按 IP 限流，且 GitHub Actions 为共享 IP：降低并发、合并同批坐标、
+#     把 30 天逐小时土壤湿度改为日尺度字段，并拆成 09:40 / 11:20 两个时段错峰执行；
 #   - 源代码仍保留在私有仓，本公开仓通过只读部署密钥临时检出，不把源码复制到公开仓库；
 #   - 更新后依次提交 main、发布 gh-pages、部署 Workers，并在最后做双站点一致性检查。
-#   - 运行时间：每日 09:40（北京时间），避开 CNB 长势 4/14/24 日 08:50 和 GitHub sync 12:30。
 
 on:
   schedule:
-    - cron: "40 1 * * *"
+    - cron: "40 1 * * *" # 北京时间 09:40：农业气象/气候快照
+    - cron: "20 3 * * *" # 北京时间 11:20：灾害监测轻量数据
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "刷新范围（both=两段依次执行，climate=仅农业气象，disaster=仅灾害）"
+        type: choice
+        options:
+          - both
+          - climate
+          - disaster
+        default: both
 
 permissions:
   contents: write
@@ -47,13 +58,20 @@ jobs:
         run: pip install --quiet numpy rasterio shapely pyproj requests
 
       - name: 刷新农业气象/气候快照
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'disaster') || github.event.schedule == '40 1 * * *' }}
         env:
           OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
+          OPENMETEO_BATCH_SIZE: "50"
+          OPENMETEO_WORKERS: "1"
+          OPENMETEO_RETRIES: "8"
+          OPENMETEO_MAX_BACKOFF_SEC: "1800"
+          OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
           python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
 
       - name: 校验气候快照完整性
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'disaster') || github.event.schedule == '40 1 * * *' }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -78,6 +96,7 @@ jobs:
           PY
 
       - name: 刷新灾害轻量数据（Open-Meteo ERA5-Land 县域点采样）
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'climate') || github.event.schedule == '20 3 * * *' }}
         env:
           PYTHONPATH: ${{ github.workspace }}/src
           NQ_DISASTER_BASE_JSON: ${{ github.workspace }}/public/data/disaster/alerts.json
@@ -86,6 +105,11 @@ jobs:
           OPENMETEO_PROVIDER_LABEL: "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样"
           OPENMETEO_PROVIDER_CLASS: "github_openmeteo_fallback"
           OPENMETEO_API_KEY: ${{ secrets.OPENMETEO_API_KEY }}
+          OPENMETEO_BATCH_SIZE: "50"
+          OPENMETEO_MAX_WORKERS: "1"
+          OPENMETEO_REQUEST_RETRIES: "8"
+          OPENMETEO_MAX_BACKOFF_SEC: "1800"
+          OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
           python -u src/refresh_disaster_openmeteo.py
@@ -95,6 +119,7 @@ jobs:
           python -u src/build_disaster.py
 
       - name: 校验灾害数据完整性
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'climate') || github.event.schedule == '20 3 * * *' }}
         run: |
           set -euo pipefail
           python - <<'PY'
