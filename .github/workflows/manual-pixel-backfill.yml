@@ -41,6 +41,15 @@ jobs:
             exit 1
           fi
 
+      - name: 校验省份参数
+        env:
+          PROV: ${{ matrix.prov }}
+        run: |
+          if ! echo "$PROV" | grep -Eq '^[0-9]{2}$'; then
+            echo "非法省份代码：$PROV（应为两位数字省级代码）" >&2
+            exit 1
+          fi
+
       - name: 检出公开仓（稀疏：仅作物先验与行政边界）
         uses: actions/checkout@v5
         with:
@@ -73,6 +82,7 @@ jobs:
       - name: 计算本省 250 m 像元级长势
         env:
           PERIOD: ${{ inputs.period }}
+          PROV: ${{ matrix.prov }}
           NQ_GEO_DIR: ${{ github.workspace }}/public/geo
           PIXEL_MAX_SCENES: "4"
           PIXEL_HLS_MAX_ITEMS: "2"
@@ -80,7 +90,7 @@ jobs:
           PIXEL_THREADS: "2"
         run: |
           set -euo pipefail
-          python -u src/refresh_pixel_growth.py --prov "${{ matrix.prov }}" --out-dir out --period "$PERIOD"
+          python -u src/refresh_pixel_growth.py --prov "$PROV" --out-dir out --period "$PERIOD"
 
       - name: 上传本省结果
         uses: actions/upload-artifact@v5

@@ -24,14 +24,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          CNB_URL="https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
-          CNB_SHA="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
+          SOURCE_SHA="$(git rev-parse HEAD)"
           python3 publish_guard.py push-gh-pages \
             --public-dir public \
-            --source-sha "$CNB_SHA" \
+            --source-sha "$SOURCE_SHA" \
             --publisher github-manual-static \
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            --cnb-url "$CNB_URL"
+            --cnb-url ""
 
       - name: 部署 Cloudflare Workers
         env:
