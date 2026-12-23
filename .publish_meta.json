@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "source_commit": "c9d142bbe58349c04d891a3a21795efe2d525d49",
-  "publisher": "cnb",
-  "published_at": "2026-12-23T08:00:13+00:00",
-  "content_sha256": "2d5ca73ffcae0415867b0b5eb743e1f048bf7397329aebff37972e4a7f628f2e",
-  "file_count": 3960
+  "source_commit": "0589bed8d213444687237f8940e9aae3feda77ae",
+  "publisher": "github-light-disaster",
+  "published_at": "2026-12-23T08:22:51+00:00",
+  "content_sha256": "259bdabfae70f22863b2c5a36c98f1812e27e0e1e6b338ab474e240c47fee348",
+  "file_count": 3959
 }
