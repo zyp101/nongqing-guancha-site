@@ -1,0 +1,45 @@
+name: 手动部署当前公开站点（gh-pages + Workers）
+
+# 仅用于在不触发数据刷新时，把公开仓 main 的 public/ 同步到 gh-pages 与 Workers。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-static-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+
+      - name: 发布 gh-pages（带内容哈希守卫）
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CNB_URL="https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
+          CNB_SHA="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
+          python3 publish_guard.py push-gh-pages \
+            --public-dir public \
+            --source-sha "$CNB_SHA" \
+            --publisher github-manual-static \
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --cnb-url "$CNB_URL"
+
+      - name: 部署 Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+
+      - name: 发布后健康检查
+        run: python3 publish_guard.py check-health --timeout 300 --interval 10
