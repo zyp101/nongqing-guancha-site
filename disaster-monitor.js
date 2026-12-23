@@ -134,8 +134,19 @@
     return sec;
   }
 
+  function disasterProviderShort(d) {
+    d = d || {};
+    var pc = String(d.provider_class || "").toLowerCase();
+    var imerg = d.imerg_cutoff ? " + GPM IMERG（截至 " + d.imerg_cutoff + "）" : "";
+    if (pc.indexOf("openmeteo") >= 0) {
+      return "Open-Meteo ERA5-Land 县域点采样" + (imerg || " + 24h/72h 回退");
+    }
+    var p = String(d.provider || "").trim();
+    return p || "气象格点 + 土壤墒情";
+  }
+
   function disasterBadgeText() {
-    return "灾害：ERA5-Land / GPM IMERG · 0.1° 格点";
+    return "灾害：" + disasterProviderShort(state.data) + " · 0.1° 格点";
   }
 
   function updateBadge(mode) {
@@ -376,11 +387,17 @@
       '<div class="dm-kpi all"><span>合计</span><b>' + t.n_counties + "</b></div>";
     var ng = state.data.no_grid_counties ? state.data.no_grid_counties.length : 0;
     var isHist = !!state.historyPeriod;
+    var timing = state.data.data_timing || {};
+    var eraCut = timing.era5_land_cutoff || state.data.era_cutoff || "";
+    var imergCut = timing.imerg_cutoff || state.data.imerg_cutoff || "";
+    var timingLine = eraCut ? "<br>ERA5-Land 截至 " + esc(eraCut) + " · " +
+      (imergCut ? "IMERG 截至 " + esc(imergCut) : "IMERG 未使用（24h/72h 降水回退）") : "";
     var cutEl = document.getElementById("dmCut");
     cutEl.innerHTML =
-      "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || "—") +
+      "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || state.data.era_cutoff || "—") +
       (isHist && state.data.history_label ? " · " + esc(state.data.history_label) : "") +
-      "<br>" + (isHist ? "旬度历史回算 · 县级主灾情指标（不含遥感像元层）" : "ERA5-Land / GPM IMERG · 0.1° 格点") +
+      "<br>" + (isHist ? "旬度历史回算 · 县级主灾情指标（不含遥感像元层）" : disasterProviderShort(state.data) + " · 0.1° 格点") +
+      (isHist ? "" : timingLine) +
       (ng ? "<br>" + ng + " 个小县区无 0.1° 格点覆盖" : "") +
       '<br><button type="button" class="nq-method-link" data-method-open="disaster">口径与方法说明</button>';
 
