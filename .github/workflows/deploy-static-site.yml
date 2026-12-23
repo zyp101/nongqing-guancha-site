@@ -38,7 +38,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+          npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19
 
       - name: 发布后健康检查
         run: python3 publish_guard.py check-health --timeout 300 --interval 10

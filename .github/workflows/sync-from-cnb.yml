@@ -103,13 +103,13 @@ jobs:
           CURRENT_SHA="$CNB_SHA"
           attempt=1
           while [ "$attempt" -le 3 ]; do
-            OUT="$(npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
+            OUT="$(npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
             printf '%s\n' "$OUT"
             VER="$(printf '%s\n' "$OUT" | sed -n 's/.*Current Version ID: *\([A-Za-z0-9-]*\).*/\1/p' | tail -1)"
             AFTER="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
             if [ "$AFTER" = "$CURRENT_SHA" ]; then
               if [ -z "$VER" ]; then echo "未能解析 Current Version ID" >&2; exit 1; fi
-              npx --yes wrangler@latest deployments status --name nongqing-guancha --json > /tmp/nq-deploy-status.json
+              npx --yes wrangler@4.177.0 deployments status --name nongqing-guancha --json > /tmp/nq-deploy-status.json
               VER="$VER" node -e 'const fs=require("fs"); const txt=fs.readFileSync("/tmp/nq-deploy-status.json","utf8"); const s=txt.indexOf("{"); const e=txt.lastIndexOf("}"); if(s<0||e<s){console.error("部署状态不是 JSON");process.exit(1)} const d=JSON.parse(txt.slice(s,e+1)); const arr=d.versions||(d.result&&d.result.versions)||[]; const live=arr.filter(v=>v&&v.percentage===100).map(v=>v.version_id); if(!live.includes(process.env.VER)){console.error("线上生效版本不匹配: live="+JSON.stringify(live)+" expected="+process.env.VER);process.exit(1)} console.log("Workers 发布校验通过：version="+process.env.VER+" commit="+process.argv[1])' "$CURRENT_SHA"
               echo "Workers 部署已收敛：commit=$CURRENT_SHA version=$VER"
               break

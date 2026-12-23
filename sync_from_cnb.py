@@ -143,35 +143,46 @@ def main() -> int:
             src = os.path.join(cnb_public, entry)
             if os.path.isfile(src):
                 dst = os.path.join(dest_public, entry)
-                if not os.path.isfile(dst) or open(src, "rb").read() != open(dst, "rb").read():
+                # 只补缺，不覆盖 GitHub 已有前端文件，避免 CNB 旧快照回退 GitHub 新版本
+                if not os.path.isfile(dst):
                     guard.copy_file_atomic(src, dst)
                     changed["frontend"] = True
         for sub in ("data/agromet", "data/maintenance"):
             src_dir = os.path.join(cnb_public, sub)
             dst_dir = os.path.join(dest_public, sub)
             if os.path.isdir(src_dir):
-                # 目录内 JSON 必须能解析，防止把半成品目录同步过来
+                # 目录内 JSON 必须能解析，防止把半成品目录同步过来；仅补缺不覆盖
                 for root, _dirs, files in os.walk(src_dir):
                     for fn in files:
                         if fn.endswith(".json"):
                             guard.load_json(os.path.join(root, fn))
-                guard.replace_dir(src_dir, dst_dir)
-                changed["frontend"] = True
+                copied_any = False
+                for root, _dirs, files in os.walk(src_dir):
+                    rel = os.path.relpath(root, src_dir)
+                    out_root = dst_dir if rel == "." else os.path.join(dst_dir, rel)
+                    os.makedirs(out_root, exist_ok=True)
+                    for fn in files:
+                        src_f = os.path.join(root, fn)
+                        dst_f = os.path.join(out_root, fn)
+                        if not os.path.isfile(dst_f):
+                            guard.copy_file_atomic(src_f, dst_f)
+                            copied_any = True
+                if copied_any:
+                    changed["frontend"] = True
         phen = os.path.join(cnb_public, "data", "phenology-county.json")
         if os.path.isfile(phen):
             guard.load_json(phen)
             dst_phen = os.path.join(dest_public, "data", "phenology-county.json")
-            if not os.path.isfile(dst_phen) or open(phen, "rb").read() != open(dst_phen, "rb").read():
+            if not os.path.isfile(dst_phen):
                 guard.copy_file_atomic(phen, dst_phen)
                 changed["frontend"] = True
-        # 共享状态文件：health.json 必须随已接受的最新灾害/长势一起同步，否则会出现
-        # “数据已更新但 health.json 仍是旧时间戳”的假不一致；version.json 同理。
+        # 共享状态文件只在本地缺失时补齐；不覆盖 GitHub 已有 health/version，避免数据与状态错配
         for shared in ("health.json", "version.json"):
             src = os.path.join(cnb_public, "data", shared)
             if os.path.isfile(src):
                 guard.load_json(src)
                 dst = os.path.join(dest_public, "data", shared)
-                if not os.path.isfile(dst) or open(src, "rb").read() != open(dst, "rb").read():
+                if not os.path.isfile(dst):
                     guard.copy_file_atomic(src, dst)
                     changed["frontend"] = True
     except Exception as exc:  # noqa: BLE001

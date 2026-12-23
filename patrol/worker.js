@@ -43,10 +43,28 @@ async function snapshot(base) {
     },
     disaster: {
       generated_at: alerts.generated_at || alerts.built_at,
-      provider_class: alerts.provider_class,
+      provider: alerts.provider || "",
+      provider_class: alerts.provider_class || "",
+      era_cutoff: alerts.era_cutoff || "",
+      imerg_cutoff: alerts.imerg_cutoff || null,
     },
     sw_version: m ? m[1] : "",
   };
+}
+
+function disasterWarnings(site, snapshot) {
+  const out = [];
+  const cls = String((snapshot.disaster && snapshot.disaster.provider_class) || "").trim().toLowerCase();
+  if (!cls) {
+    out.push(`${site} disaster.provider_class 缺失`);
+  } else if (cls === "cnb_openmeteo_fallback" || cls.startsWith("cnb_openmeteo")) {
+    out.push(`${site} 灾害数据处于 Open-Meteo 备用通道（provider_class=${cls}）`);
+  } else if (cls === "peer_fallback") {
+    out.push(`${site} 灾害数据处于回退通道（provider_class=${cls}）`);
+  } else if (cls === "cnb_cds_singlelevel_gesdisc") {
+    out.push(`${site} 灾害数据处于 CDS 单层降级通道（provider_class=${cls}）`);
+  }
+  return out;
 }
 
 function diffKeys(a, b, prefix = "") {
@@ -69,12 +87,18 @@ async function runCheck() {
   const checked_at = new Date().toISOString();
   try {
     const [workers, pages] = await Promise.all([snapshot(WORKERS_URL), snapshot(PAGES_URL)]);
-    const ok = canonical(workers) === canonical(pages);
-    const result = { ok, checked_at, workers, pages };
-    if (!ok) result.diffs = diffKeys(workers, pages).slice(0, 30);
+    const consistent = canonical(workers) === canonical(pages);
+    const warnings = [
+      ...disasterWarnings("Workers", workers),
+      ...disasterWarnings("Pages", pages),
+    ];
+    const degraded = warnings.length > 0;
+    const ok = consistent && !degraded;
+    const result = { ok, consistent, degraded, checked_at, warnings, workers, pages };
+    if (!consistent) result.diffs = diffKeys(workers, pages).slice(0, 30);
     return result;
   } catch (err) {
-    return { ok: false, checked_at, error: String(err && err.stack ? err.stack : err) };
+    return { ok: false, consistent: false, degraded: false, checked_at, error: String(err && err.stack ? err.stack : err) };
   }
 }
 
@@ -112,9 +136,13 @@ export default {
   async scheduled(event, env, ctx) {
     const result = await runCheck();
     if (!result.ok) {
-      console.error("HEALTH_PATROL_MISMATCH", JSON.stringify(result));
+      console.error("HEALTH_PATROL_ALERT", JSON.stringify(result));
       await notifyIfConfigured(env, result);
-      throw new Error("health patrol mismatch: " + JSON.stringify(result.diffs || result.error).slice(0, 2000));
+      throw new Error("health patrol alert: " + JSON.stringify({
+        diffs: result.diffs || [],
+        warnings: result.warnings || [],
+        error: result.error || "",
+      }).slice(0, 2000));
     }
     console.log("HEALTH_PATROL_OK", result.checked_at);
   },

@@ -1,0 +1,28 @@
+name: 公开仓源码泄露与密钥扫描
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "15 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出公开仓
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: 扫描源码泄露与明文密钥
+        run: python source_leak_guard.py

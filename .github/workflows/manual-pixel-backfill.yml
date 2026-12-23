@@ -225,7 +225,7 @@ jobs:
             echo "缺少 Cloudflare secrets" >&2
             exit 1
           fi
-          npx --yes wrangler@latest deploy public --name nongqing-guancha --compatibility-date 2026-12-19
+          npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19
 
       - name: 发布后双站点一致性检查
         if: steps.commit.outputs.changed == 'true'

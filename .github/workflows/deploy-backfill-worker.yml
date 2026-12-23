@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
           cd src/worker
-          npx --yes wrangler@latest deploy
+          npx --yes wrangler@4.177.0 deploy
 
       - name: 同步 Worker 回算触发令牌（仅 Actions 写权限用途）
         env:
@@ -54,4 +54,4 @@ jobs:
             exit 0
           fi
           cd src/worker
-          printf '%s' "$WORKER_GH_PAT" | npx --yes wrangler@latest secret put GITHUB_TOKEN --name nongqing-pixel-backfill
+          printf '%s' "$WORKER_GH_PAT" | npx --yes wrangler@4.177.0 secret put GITHUB_TOKEN --name nongqing-pixel-backfill
