@@ -1,15 +1,19 @@
-name: 手动历史旬回算（按需，单期）
+name: 长势像元刷新（每月 4/14/24 自动 + 按需历史回算）
 
-# 仅由页面“获取”按钮 -> Cloudflare Worker -> 本工作流触发；不设 schedule，不自动回算。
+# 每月 4/14/24 日 08:50（北京时间）自动刷新刚结束的上一旬并发布双站点；
+# 页面“获取”按钮 -> Cloudflare Worker -> 本工作流也按需回算指定历史期。
 # 运行在 GitHub 公开仓的免费标准 runner 上；源代码通过只读部署密钥从私有源码仓检出，不暴露在公开仓。
-# 结果只归档到历史期（若该期恰好是最新期则同步更新 public/data/pixel-growth），并发布双站点。
+# 定时触发时 period 留空，由脚本按日期取上一旬；手动回算时传入目标期次。
 
 on:
+  schedule:
+    - cron: "50 0 4,14,24 * *" # 北京时间每月 4/14/24 日 08:50（UTC 00:50）
   workflow_dispatch:
     inputs:
       period:
-        description: "目标旬：YYYY-MM-1/2/3（仅上/中/下旬）"
-        required: true
+        description: "目标旬：YYYY-MM-1/2/3（仅上/中/下旬）；定时触发留空=自动取上一旬"
+        required: false
+        default: ""
         type: string
       prov:
         description: "只跑某省测试（如 34）；留空=全国 32 省"
@@ -24,11 +28,54 @@ permissions:
   contents: write
 
 concurrency:
-  group: manual-pixel-backfill-${{ inputs.period }}
+  group: pixel-growth-refresh
   cancel-in-progress: false
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run_needed: ${{ steps.slot.outputs.run_needed }}
+    steps:
+      - name: 判断本期定时刷新是否已成功
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVT: ${{ github.event_name }}
+          WF_FILE: manual-pixel-backfill.yml
+        run: |
+          if [ "$EVT" != "schedule" ]; then
+            echo "非定时触发（$EVT），按指令执行"
+            echo "run_needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SLOT=$(python3 - <<'PY'
+          import datetime as dt
+          today = dt.datetime.now(dt.timezone.utc).date()
+          slot = None
+          for d in (24, 14, 4):
+              if today.day >= d:
+                  slot = today.replace(day=d)
+                  break
+          if slot is None:
+              slot = (today.replace(day=1) - dt.timedelta(days=1)).replace(day=24)
+          print(slot.isoformat())
+          PY
+          )
+          LAST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF_FILE" --event schedule --status success --limit 1 --json createdAt --jq '.[0].createdAt // ""')
+          echo "本期起点=$SLOT 最近一次成功的定时运行=$LAST"
+          if [ -n "$LAST" ] && [[ "${LAST:0:10}" > "$SLOT" || "${LAST:0:10}" == "$SLOT" ]]; then
+            echo "本期定时刷新已成功，跳过重算（需要重跑请用 workflow_dispatch）"
+            echo "run_needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   province:
+    needs: guard
+    if: ${{ needs.guard.outputs.run_needed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -36,7 +83,7 @@ jobs:
         env:
           PERIOD: ${{ inputs.period }}
         run: |
-          if ! echo "$PERIOD" | grep -Eq '^[0-9]{4}-[0-9]{2}-[123]$'; then
+          if [ -n "$PERIOD" ] && ! echo "$PERIOD" | grep -Eq '^[0-9]{4}-[0-9]{2}-[123]$'; then
             echo "非法期次：$PERIOD（仅支持 YYYY-MM-1/2/3）" >&2
             exit 1
           fi
@@ -90,7 +137,11 @@ jobs:
           PIXEL_THREADS: "2"
         run: |
           set -euo pipefail
-          python -u src/refresh_pixel_growth.py --prov "$PROV" --out-dir out --period "$PERIOD"
+          if [ -n "${PERIOD:-}" ]; then
+            python -u src/refresh_pixel_growth.py --prov "$PROV" --out-dir out --period "$PERIOD"
+          else
+            python -u src/refresh_pixel_growth.py --prov "$PROV" --out-dir out
+          fi
 
       - name: 上传本省结果
         uses: actions/upload-artifact@v5
@@ -105,8 +156,8 @@ jobs:
         prov: ${{ (inputs.prov != '' && fromJSON(format('["{0}"]', inputs.prov))) || fromJSON('["11","12","13","14","15","21","22","23","31","32","33","34","35","36","37","41","42","43","44","45","46","50","51","52","53","54","61","62","63","64","65","71"]') }}
 
   merge:
-    needs: province
-    if: ${{ always() && !cancelled() && needs.province.result == 'success' }}
+    needs: [guard, province]
+    if: ${{ always() && !cancelled() && needs.guard.outputs.run_needed == 'true' && needs.province.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -144,6 +195,7 @@ jobs:
           merge-multiple: true
 
       - name: 合并、分作物统计并归档到历史
+        id: merge
         env:
           PERIOD: ${{ inputs.period }}
           PYTHONPATH: ${{ github.workspace }}/src
@@ -151,8 +203,15 @@ jobs:
         run: |
           set -euo pipefail
           PREV_LATEST=$(python -c "import json; print((json.load(open('pixel_growth_history.json', encoding='utf-8')).get('latest') or ''))" 2>/dev/null || true)
-          echo "回算前最新期：${PREV_LATEST:-none}；目标期：$PERIOD"
-          python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict true --period "$PERIOD"
+          echo "刷新前最新期：${PREV_LATEST:-none}；输入期次：${PERIOD:-auto}"
+          if [ -n "${PERIOD:-}" ]; then
+            python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict true --period "$PERIOD"
+          else
+            python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict true
+          fi
+          PERIOD=$(python -c "import json; print(json.load(open('pixel_growth/meta.json', encoding='utf-8'))['period'])")
+          echo "本期期次：$PERIOD"
+          echo "period=$PERIOD" >> "$GITHUB_OUTPUT"
           python -u src/rebuild_pixel_national.py --dir pixel_growth
           python -u src/build_crop_pixel_growth.py --dir pixel_growth --geo-dir public/geo
           python -u src/build_crop_admin_stats.py --dir pixel_growth --geo-dir public/geo
@@ -188,7 +247,11 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(backfill): 按需回算像元长势历史期 ${{ inputs.period }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            git commit -m "chore(pixel): 自动刷新像元长势 ${{ steps.merge.outputs.period }}"
+          else
+            git commit -m "chore(backfill): 按需回算像元长势历史期 ${{ steps.merge.outputs.period }}"
+          fi
           ok=0
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then ok=1; break; fi
