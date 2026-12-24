@@ -308,3 +308,21 @@
 @media (max-width:720px){
   .nq-g-map-card{height:56vh;min-height:360px}
 }
+
+/* 长期趋势：县级序列图与口径说明 */
+.nq-trend-link{border:1px solid #cfdcd4;background:#f7faf7;color:#1f6b47;border-radius:5px;padding:1px 7px;font-size:11px;line-height:1.5;cursor:pointer}
+.nq-trend-link:hover{background:#e8f3eb;border-color:#9fc4ad}
+.nq-trend-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.nq-trend-chart-head>b{font-size:12.5px;color:#15241c}
+.nq-trend-chart-head>div:first-child{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nq-trend-chart-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10.5px;color:#5f6f65}
+.nq-trend-chart-stats span{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.nq-trend-chart-stats em{font-style:normal;color:#7a857e}
+.nq-trend-chart-stats b{color:#15241c;font-weight:700}
+.nq-trend-chart{width:100%;overflow:hidden}
+.nq-trend-chart svg{width:100%;height:auto;display:block}
+.nq-trend-chart-note{margin-top:3px;font-size:10.5px;color:#7a857e;line-height:1.5}
+.nq-trend-method{padding:0}
+.nq-trend-method>summary{cursor:pointer;padding:9px 12px;font-size:12px;font-weight:700;color:#2a3f33;list-style-position:inside}
+.nq-trend-method-body{padding:0 12px 10px;font-size:11px;color:#5f6f65;line-height:1.65}
+.nq-trend-method-body p{margin:4px 0}
