@@ -169,6 +169,16 @@
   function ensureTrend() {
     return cached("trend", function () { return fetchJSON("data/long-term-trend/index.json"); });
   }
+  function ensureTrendCrop(cropKey) {
+    return cached("trendCrop:" + cropKey, function () {
+      return fetchJSON("data/long-term-trend/index-" + cropKey + ".json").catch(function () {
+        return ensureTrend().then(function (data) {
+          var c = data && data.crops && data.crops[cropKey];
+          return c && c.counties ? c : { crop: cropKey, name: (c && c.name) || cropKey, counties: [] };
+        });
+      });
+    });
+  }
   function ensureTrendCounty(gb) {
     var id = String(gb || "");
     if (id.length === 6) id = "156" + id;
@@ -1426,11 +1436,11 @@
     down_weak: "#e8a06a", down_strong: "#b2182b", insufficient: "#cbd5d0"
   };
   var TREND_LABEL = {
-    up_strong: "显著上升 · 强持续",
-    up_weak: "显著上升 · 弱持续/反持续",
+    up_strong: "显著上升 · 去趋势强持续",
+    up_weak: "显著上升 · 弱持续/不确定",
     stable: "变化不显著",
-    down_weak: "显著下降 · 弱持续/反持续",
-    down_strong: "显著下降 · 强持续",
+    down_weak: "显著下降 · 弱持续/不确定",
+    down_strong: "显著下降 · 去趋势强持续",
     insufficient: "有效年份不足"
   };
   var TREND_RANK = { up_strong: 0, up_weak: 1, stable: 2, down_weak: 3, down_strong: 4, insufficient: 9 };
@@ -1529,7 +1539,7 @@
         stat("有效年份", rec.valid_years + " / " + rec.possible_years) +
         stat("Sen (NDVI/10a)", rec.sen == null ? "—" : signed(rec.sen, 3)) +
         stat("MK p", rec.mk_p == null ? "—" : (rec.mk_p < 0.001 ? "<0.001" : rec.mk_p.toFixed(3))) +
-        stat("Hurst", rec.hurst == null ? "—" : rec.hurst.toFixed(3)) +
+        stat("去趋势 H", rec.hurst == null ? "—" : (rec.hurst.toFixed(3) + (rec.hurst_in_range === false ? "（样本受限）" : ""))) +
       '</div></div>';
     return head + '<div class="nq-trend-chart">' + out + '</div>' +
       '<div class="nq-trend-chart-note">蓝线为县级面积加权 NDVI 年值（缺测年份断开），红色虚线为 Sen 趋势拟合；作物年度口径见下方“口径说明”。</div>';
@@ -1561,7 +1571,10 @@
       var cropKeys = Object.keys(data.crops || {});
       if (!S.trendCrop || !data.crops[S.trendCrop]) S.trendCrop = data.crops.winter_wheat ? "winter_wheat" : cropKeys[0];
       var cropKey = S.trendCrop;
-      var crop = data.crops[cropKey] || { name: cropKey, counties: [] };
+      return ensureTrendCrop(cropKey).then(function (cropDoc) {
+      if (S.top !== "growth" || S.sub.growth !== "trend" || el.hidden) return;
+      var crop = (cropDoc && cropDoc.counties) ? cropDoc
+        : ((data.crops && data.crops[cropKey]) || { name: cropKey, counties: [] });
       var all = (crop.counties || []).map(function (c) {
         var o = {};
         for (var k in c) o[k] = c[k];
@@ -1596,7 +1609,7 @@
       var tableRows = tableSrc.slice(0, 200).map(function (c) {
         var sens = c.sen == null ? "—" : signed(c.sen, 3);
         var pTxt = c.mk_p == null ? "—" : (c.mk_p < 0.001 ? "<0.001" : c.mk_p.toFixed(3));
-        var hTxt = c.hurst == null ? "—" : c.hurst.toFixed(3);
+        var hTxt = c.hurst == null ? "—" : (c.hurst.toFixed(3) + (c.hurst_in_range === false ? "*" : ""));
         var cls = c.valid ? (c.class.indexOf("up") === 0 ? "ok" : c.class.indexOf("down") === 0 ? "bad" : "mid") : "gray";
         return [
           esc(PROV_NAME[c.prov] || c.prov), esc(c.name),
@@ -1646,14 +1659,14 @@
         '<div class="nq-card" id="nqTrendChartCard"><div class="nq-card-head"><h3>县级年度 NDVI 序列</h3><span>' + (drill.level === "county" ? "点击表格其他县可切换" : "点击地图县级单元或表格“看序列”") + "</span></div>" +
           '<div id="nqTrendChart">' + (drill.level === "county" && drill.county ? '<div class="nq-empty">加载县级年度 NDVI 序列…</div>' : '<div class="nq-empty">点击地图县级单元或表格“看序列”查看该县年度 NDVI 序列与 Sen 趋势线</div>') + "</div></div>" +
         '<details class="nq-card nq-trend-method"><summary>口径说明</summary><div class="nq-trend-method-body">' +
-          '<p><b>数据源：</b>MODIS MOD13Q1 16 天合成（Terra，250 m），复用县级作物稳定区掩膜按 2 km 概览网格面积加权；缺期用 GEE 同源 MOD13Q1 补齐。</p>' +
+          '<p><b>数据源：</b>MODIS MOD13Q1 16 天合成（Terra，250 m 产品），复用县级作物稳定区掩膜按 2 km 概览网格面积加权；缺期在 GEE 可用时用同源 MOD13Q1 补齐。</p>' +
           '<p><b>年值：</b>作物年度内所有活跃物候期县级 NDVI 的等权平均；单年至少 4 个有效期且有效率≥50% 才记为有效年。跨年冬作物按上年 7 月—当年 6 月归为同一作物年度。</p>' +
           '<p><b>有效年份掩膜：</b>有效年≥20 年且≥80% 可能年份；不足者显示为“有效年份不足”，不参与趋势判读。</p>' +
-          '<p><b>趋势与持续性：</b>Sen 斜率（NDVI/10a）与 Mann–Kendall 双侧检验（p&lt;0.05 显著）；Hurst 指数为多窗口 R/S（n=6..N//2）全序列平均并经 Anis–Lloyd 校正，H≥0.55 为强持续、0.45—0.55 为弱持续/不确定、&lt;0.45 为反持续。</p>' +
-          '<p><b>提示：</b>年值序列长度约 25—26 年，Hurst 指数仅作持续性方向参考；每年随监测数据追加更新趋势指标，不占用日常监测配额。</p>' +
+          '<p><b>趋势与持续性：</b>Sen 斜率（NDVI/10a）与 Mann–Kendall 双侧检验（p&lt;0.05 显著）；先对年 NDVI 序列做 Theil–Sen 去趋势，再对残差计算多窗口 R/S（n=6..N//2）并经 Anis–Lloyd 校正 Hurst 指数；去趋势 H≥0.55 为强持续、0.45—0.55 为弱持续/不确定、&lt;0.45 为反持续，H 超出 [0,1] 记为样本受限。</p>' +
+          '<p><b>提示：</b>年值序列长度约 25—26 年，去趋势 H 仅作持续性方向参考，不等同于长记忆显著检验；按 2 km 概览网格聚合，不是 250 m 像素级统计；每年随监测数据追加更新趋势指标，不占用日常监测配额。</p>' +
         "</div></details>" +
         '<div class="nq-card"><div class="nq-card-head"><h3>县级长期趋势明细</h3><span>' + esc(crop.name) + " · 共 " + tableSrc.length + " 条（显示前 " + tableRows.length + "）</span></div>" +
-          table([{ label: "省份" }, { label: "县名" }, { label: "年度口径" }, { label: "有效年", num: true }, { label: "Sen (NDVI/10a)", num: true }, { label: "MK p", num: true }, { label: "Hurst", num: true }, { label: "趋势类型" }, { label: "序列" }], tableRows, { maxHeight: 330, empty: "当前范围无记录" }) +
+          table([{ label: "省份" }, { label: "县名" }, { label: "年度口径" }, { label: "有效年", num: true }, { label: "Sen (NDVI/10a)", num: true }, { label: "MK p", num: true }, { label: "去趋势H", num: true }, { label: "趋势类型" }, { label: "序列" }], tableRows, { maxHeight: 330, empty: "当前范围无记录" }) +
         "</div>";
 
       var trendSummary =
@@ -1714,7 +1727,7 @@
               value: c.valid ? 1 : 0, color: TREND_COLOR[c.class],
               tip: "<b>" + esc((PROV_NAME[c.prov] || c.prov) + " · " + (nameByCode[c.code] || c.name)) + "</b><br/>趋势类型：" + esc(TREND_LABEL[c.class] || c.class_label) +
                 "<br/>有效年份：" + c.valid_years + " / " + c.possible_years + " · Sen：" + sens + " NDVI/10a" +
-                "<br/>MK p：" + (c.mk_p == null ? "—" : (c.mk_p < 0.001 ? "<0.001" : c.mk_p.toFixed(3))) + " · H：" + (c.hurst == null ? "—" : c.hurst.toFixed(3)) +
+                "<br/>MK p：" + (c.mk_p == null ? "—" : (c.mk_p < 0.001 ? "<0.001" : c.mk_p.toFixed(3))) + " · 去趋势H：" + (c.hurst == null ? "—" : (c.hurst.toFixed(3) + (c.hurst_in_range === false ? "（样本受限）" : ""))) +
                 "<br/>点击查看该县年度 NDVI 序列"
             };
           });
@@ -1755,6 +1768,7 @@
           S.trendDrill = { level: "county", prov: c.prov, city: c.city, cityName: "", county: c.code, countyName: c.name };
           renderTrend(el);
         });
+      });
       });
     }).catch(function (e) {
       if (S.top === "growth" && S.sub.growth === "trend") setError(el, e);
