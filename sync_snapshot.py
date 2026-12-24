@@ -49,6 +49,41 @@ def snapshot_age(doc: dict) -> dt.datetime:
     return max(vals) if vals else dt.datetime.min.replace(tzinfo=dt.timezone.utc)
 
 
+def norm_date_cst(value) -> str:
+    d = parse_ts(value)
+    if not d:
+        return ""
+    return d.astimezone(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+
+
+def completeness(doc: dict) -> tuple[bool, str]:
+    """气候与灾害必须同时存在且属于同一北京时间日期，拒绝半成品快照。"""
+    as_of = doc.get("data_as_of") or {} if isinstance(doc, dict) else {}
+    c = norm_date_cst(as_of.get("climate"))
+    d = norm_date_cst(as_of.get("disaster"))
+    if not c or not d:
+        return False, f"climate={c or 'missing'} disaster={d or 'missing'}"
+    if c != d:
+        return False, f"climate={c} disaster={d} 日期不一致"
+    return True, f"{c}"
+
+
+def check_no_regression(src: dict, dst: dict) -> tuple[bool, str]:
+    """整份替换前要求每个模块都不比本地旧，避免用新快照整体回退某个模块。"""
+    if not isinstance(dst, dict) or not dst.get("snapshot_id"):
+        return True, "本地无旧快照"
+    s_as_of = src.get("data_as_of") or {}
+    d_as_of = dst.get("data_as_of") or {}
+    for key in ("climate", "disaster", "pixel_growth", "ndvi_curve"):
+        s_ts = parse_ts(s_as_of.get(key))
+        d_ts = parse_ts(d_as_of.get(key))
+        if s_ts is None and d_ts is not None:
+            return False, f"{key} 在 CNB 快照中缺失，本地为 {d_as_of.get(key)}"
+        if s_ts is not None and d_ts is not None and s_ts < d_ts:
+            return False, f"{key} 回退：cnb={s_as_of.get(key)} 本地={d_as_of.get(key)}"
+    return True, "各模块时间均不落后于本地"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnb-root", required=True)
@@ -92,12 +127,15 @@ def main() -> int:
             dst_digest = ""
         if dst_digest and str(dst_snap.get("artifact_sha256") or "") and str(dst_snap.get("artifact_sha256")) != dst_digest:
             log("本地快照清单与本地内容不一致（可能正在构建）；若 CNB 更新则仍按其完整快照接管")
-    if dst_snap and snapshot_age(src_snap) <= snapshot_age(dst_snap):
-        log(
-            f"CNB 快照不晚于本地，保留本地：cnb={cnb_id} as_of={snapshot_age(src_snap).isoformat()} "
-            f"local={dst_id} as_of={snapshot_age(dst_snap).isoformat()}"
-        )
+    complete_ok, complete_reason = completeness(src_snap)
+    if not complete_ok:
+        log(f"CNB 快照双项不完整，拒绝整份回写：{complete_reason}")
         return 0
+    mono_ok, mono_reason = check_no_regression(src_snap, dst_snap)
+    if not mono_ok:
+        log(f"CNB 快照存在模块回退，拒绝整份回写：{mono_reason}")
+        return 0
+    log(f"CNB 快照完整性检查通过：{complete_reason}；模块时间检查通过：{mono_reason}")
 
     log(f"采用 CNB 完整快照：{dst_id or '(无)'} -> {cnb_id}（{cnb_count} 个文件）")
     stage = tempfile.mkdtemp(prefix="nq-sync-stage-", dir=os.path.abspath(args.dest_root))

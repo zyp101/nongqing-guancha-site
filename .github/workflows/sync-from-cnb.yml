@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: sync-from-cnb
@@ -66,9 +65,4 @@ jobs:
         run: |
           bash .github/scripts/commit_public_main.sh "chore: 按快照同步 CNB 备用数据（同一 snapshot_id）" src/bump_versions.py public pixel_growth_history.json
 
-      # GITHUB_TOKEN 推送 main 不会自动触发其他工作流，需显式调用统一部署入口。
-      - name: 触发统一部署（gh-pages + Workers）
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-static-site.yml --ref main
+      # 推送 public/** 后由 deploy-static-site.yml 的 push 触发器自动部署，无需再次显式调用。

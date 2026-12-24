@@ -25,14 +25,15 @@ jobs:
           TITLE="【年度提醒】1 月年度任务前请确认私有仓 Actions 额度"
           BODY=$(cat <<'EOF'
           ### 需要确认
-          1 月有 3 个私有源码仓年度/手动任务会消耗私有 Actions 额度：
-          - 长期趋势更新（每年 1 月 6 日）
+          1 月仍需关注以下会消耗私有 Actions 额度的年度/手动任务：
           - 作物掩膜重建（每年 1 月 16 日）
           - CNB 私有源码备份（已改为手动）
 
+          长期趋势更新（每年 1 月 6 日）已迁移到公开仓免费 runner，不再消耗私有额度：
+          - [公开仓：更新长期趋势](https://github.com/zyp101/nongqing-guancha-site/actions/workflows/update-long-term-trend.yml)（如需手动补算可在此触发，可留空 end_year）
+
           请在 12 月底前查看私有仓 Billing / Actions 额度；**如果额度不足，不要等待定时任务，直接手动触发：**
 
-          - [手动运行：更新长期趋势](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/update-long-term-trend.yml)（右上角 Run workflow，可留空 end_year）
           - [手动运行：重建作物掩膜](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/build-crop-masks.yml)（右上角 Run workflow，按需填写参数）
           - [手动运行：同步源码到 CNB 备份](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/sync-cnb-src-backup.yml)（右上角 Run workflow）
 

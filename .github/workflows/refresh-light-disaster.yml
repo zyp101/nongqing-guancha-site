@@ -1,7 +1,7 @@
 name: 每日轻量刷新·灾害监测（Open-Meteo 回退通道）
 
 # 说明：
-#   - 计算阶段独立运行；失败时自动回退到 CNB 镜像同日灾害结果；
+#   - 计算阶段独立运行；失败时保留旧快照，由 CNB 13:00 守卫按需补采；
 #   - 提交阶段使用仓库级共享 concurrency 组 public-main-commit，避免与气候/长势写入冲突；
 #   - 灾害刷新单步超时 75 分钟，失败/超时保留旧 alerts 与旧格点；
 #   - IMERG 不可用时 imerg_cutoff 必须为空并如实标注，flood cutoff 回退 era_cutoff。
@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: refresh-light-disaster
@@ -168,8 +167,4 @@ jobs:
         run: |
           bash .github/scripts/commit_public_main.sh "chore(disaster): 每日刷新灾害监测轻量数据" src/bump_versions.py public
 
-      - name: 触发统一部署（gh-pages + Workers）
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-static-site.yml --ref main
+          # 推送 public/** 后由 deploy-static-site.yml 的 push 触发器自动部署，无需再次显式调用。
