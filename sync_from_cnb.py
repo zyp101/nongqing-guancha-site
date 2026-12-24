@@ -71,6 +71,7 @@ def main() -> int:
             dst_h_root,
             dst_h_manifest,
             reject_origin=("peer", "github"),
+            keep_periods=18,
         )
         log(f"历史合并：changed={hr['changed']} taken={hr['taken']} kept={len(hr['kept'])} errors={hr['errors']} latest={hr['latest']}")
         if hr["changed"]:
