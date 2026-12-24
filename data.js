@@ -214,10 +214,17 @@
     if (started) return;
     started = true;
     var links = [
+<<<<<<< HEAD
       ["phenology-kpi.css?v=202612183b214d05", "phenology-kpi"],
       ["ndvi-curve.css?v=202612183b214d05", "ndvi-curve"],
       ["disaster-monitor.css?v=202612183b214d05", "disaster-monitor"],
       ["monitoring-views.css?v=202612183b214d05", "monitoring-views"]
+=======
+      ["phenology-kpi.css?v=202612189f6e5c9c", "phenology-kpi"],
+      ["ndvi-curve.css?v=202612189f6e5c9c", "ndvi-curve"],
+      ["disaster-monitor.css?v=202612189f6e5c9c", "disaster-monitor"],
+      ["monitoring-views.css?v=202612189f6e5c9c", "monitoring-views"]
+>>>>>>> 241589d0 (chore(climate): 每日刷新农业气象/气候快照)
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -226,11 +233,19 @@
       document.head.appendChild(l);
     });
     var scripts = [
+<<<<<<< HEAD
       "phenology-kpi.js?v=202612183b214d05",
       "ndvi-curve.js?v=202612183b214d05",
       "disaster-monitor.js?v=202612183b214d05",
       "monitoring-views.js?v=202612183b214d05",
       "pixel-pilot.js?v=202612183b214d05"
+=======
+      "phenology-kpi.js?v=202612189f6e5c9c",
+      "ndvi-curve.js?v=202612189f6e5c9c",
+      "disaster-monitor.js?v=202612189f6e5c9c",
+      "monitoring-views.js?v=202612189f6e5c9c",
+      "pixel-pilot.js?v=202612189f6e5c9c"
+>>>>>>> 241589d0 (chore(climate): 每日刷新农业气象/气候快照)
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");

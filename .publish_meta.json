@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "source_commit": "9a1d4c52ab72cf07f5e16298cd7e3e9d099d9d35",
-  "publisher": "github-manual-backfill",
-  "published_at": "2026-12-24T08:08:48+00:00",
-  "content_sha256": "f031bdd786b855091e24dd60a61eaebc939bd0442429ba3a1e4d80c3e0cfc510",
+  "publisher": "github-light-climate",
+  "published_at": "2026-12-24T08:42:56+00:00",
+  "content_sha256": "5328b3662a51bee92a59bd26d397cfd92df9f934de7256039ae44781529d04f8",
   "file_count": 6940
 }
