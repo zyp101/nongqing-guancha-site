@@ -55,7 +55,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Install python deps
         if: ${{ steps.reuse_rice.outputs.ok != '1' }}
-        run: python3 -m pip install -q rasterio numpy requests google-auth google-auth-httplib2 google-api-python-client
+        run: python3 -m pip install -q rasterio numpy shapely requests google-auth google-auth-httplib2 google-api-python-client
       - name: Try reuse rice-250m artifact from earlier run
         id: reuse_rice
         env:
