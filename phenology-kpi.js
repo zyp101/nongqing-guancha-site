@@ -1702,11 +1702,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-<<<<<<< HEAD
-      p = fetch("data/phenology-county.json?v=202612183b214d05", { cache: "no-store" }).then(function (r) {
-=======
-      p = fetch("data/phenology-county.json?v=202612189f6e5c9c", { cache: "no-store" }).then(function (r) {
->>>>>>> 241589d0 (chore(climate): 每日刷新农业气象/气候快照)
+      p = fetch("data/phenology-county.json?v=20261218a6c1cbff", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1801,11 +1797,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-<<<<<<< HEAD
-    version: "202612183b214d05",
-=======
-    version: "202612189f6e5c9c",
->>>>>>> 241589d0 (chore(climate): 每日刷新农业气象/气候快照)
+    version: "20261218a6c1cbff",
     local: function () { return state.local; }
   };
 })();

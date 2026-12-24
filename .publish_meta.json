@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "source_commit": "9a1d4c52ab72cf07f5e16298cd7e3e9d099d9d35",
-  "publisher": "github-light-climate",
-  "published_at": "2026-12-24T08:42:56+00:00",
-  "content_sha256": "5328b3662a51bee92a59bd26d397cfd92df9f934de7256039ae44781529d04f8",
+  "source_commit": "c9d4bc5172947330808d256498f4b91c0c14f368",
+  "publisher": "github-manual-static",
+  "published_at": "2026-12-24T10:02:28+00:00",
+  "content_sha256": "952f72470020de05d6f4c54e938a74f9b1e74e7101ec29c3440e63dc51b5a084",
   "file_count": 6940
 }
