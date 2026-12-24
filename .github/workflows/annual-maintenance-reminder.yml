@@ -1,0 +1,47 @@
+name: 年度任务配额提醒（公开仓执行）
+
+# 每年 12 月 20 日提醒检查私有仓 1 月额度；额度不足时不要等自动调度失败，
+# 请直接点下面三个 Actions 页面右上角 “Run workflow” 手动触发。
+on:
+  schedule:
+    - cron: "0 1 20 12 *" # 北京时间 12 月 20 日 09:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 打开年度任务提醒 Issue（含手动触发入口）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TITLE="【年度提醒】1 月年度任务前请确认私有仓 Actions 额度"
+          BODY=$(cat <<'EOF'
+          ### 需要确认
+          1 月有 3 个私有源码仓年度/手动任务会消耗私有 Actions 额度：
+          - 长期趋势更新（每年 1 月 6 日）
+          - 作物掩膜重建（每年 1 月 16 日）
+          - CNB 私有源码备份（已改为手动）
+
+          请在 12 月底前查看私有仓 Billing / Actions 额度；**如果额度不足，不要等待定时任务，直接手动触发：**
+
+          - [手动运行：更新长期趋势](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/update-long-term-trend.yml)（右上角 Run workflow，可留空 end_year）
+          - [手动运行：重建作物掩膜](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/build-crop-masks.yml)（右上角 Run workflow，按需填写参数）
+          - [手动运行：同步源码到 CNB 备份](https://github.com/zyp101/nongqing-guancha-site-src/actions/workflows/sync-cnb-src-backup.yml)（右上角 Run workflow）
+
+          日常长势/灾害/农业气象与轻量巡检均在公开仓免费 runner 执行，不占私有额度。
+          EOF
+          )
+          EXISTING=$(gh issue list --repo "$REPO" --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$REPO" --body "年度配额检查提醒：请确认 1 月私有仓额度；额度不足请使用 Issue 中的手动触发入口。"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY"
+          fi
