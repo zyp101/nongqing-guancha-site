@@ -16,6 +16,7 @@ ALLOWED_PYTHON = {
     "publish_guard.py",
     "site_data_guard.py",
     "sync_from_cnb.py",
+    "sync_snapshot.py",
     "source_leak_guard.py",
 }
 FORBIDDEN_PATH_PARTS = (

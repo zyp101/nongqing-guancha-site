@@ -44,6 +44,7 @@ SNAPSHOT_EXCLUDE = {
     "data/deploy.json",
 }
 SHELL_EXT = (".html", ".js", ".css")
+TEXT_EXT = SHELL_EXT + (".json", ".geojson", ".svg", ".txt", ".csv", ".xml", ".md")
 VER_TOKEN = r"(?:20\d{2}[0-9A-Za-z_.:-]*|[0-9a-f]{8,16})"
 VER_Q_RE = re.compile(r"\?v=" + VER_TOKEN)
 VER_CONST_RE = re.compile(r'version:\s*"' + VER_TOKEN + r'"')
@@ -125,6 +126,9 @@ def snapshot_artifact_sha256(public_dir: str) -> tuple[str, int, int]:
             if "/" not in rel and rel.endswith(SHELL_EXT):
                 with open(path, "r", encoding="utf-8", errors="ignore") as f:
                     body = normalize_snapshot_shell(f.read()).encode("utf-8")
+            elif rel.lower().endswith(TEXT_EXT):
+                with open(path, "rb") as f:
+                    body = f.read().replace(b"\r\n", b"\n")
             else:
                 with open(path, "rb") as f:
                     body = f.read()
