@@ -50,7 +50,7 @@ jobs:
       - name: 安装轻量依赖
         run: pip install --quiet numpy rasterio shapely pyproj requests
 
-      - name: 刷新农业气象/气候快照（失败则取 CNB 同日均值）
+      - name: 刷新农业气象/气候快照（单次采集，失败保留旧快照）
         id: source
         timeout-minutes: 90
         env:
@@ -61,22 +61,8 @@ jobs:
           OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
-          set +e
           python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
-          rc=$?
-          set -e
-          if [ "$rc" -eq 0 ]; then
-            echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::GitHub 气候刷新失败（exit=$rc），尝试采用 CNB 镜像同日数据"
-            python -u src/light_peer_fallback.py \
-              --kind climate \
-              --dest-root "$GITHUB_WORKSPACE" \
-              --peer-url "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git" \
-              --require-today \
-              --mark-fallback CNB
-            echo "source=cnb-fallback" >> "$GITHUB_OUTPUT"
-          fi
+          echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
 
       - name: 校验气候快照完整性
         run: |
@@ -110,9 +96,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      - name: 失败告警（旧快照已保留）
+      - name: 失败告警（旧快照已保留，由 CNB 备用任务按需补采）
         if: failure()
-        run: echo "::error::农业气象/气候快照刷新及 CNB 回退均失败，旧快照已保留；请检查 Open-Meteo 限流、CNB 镜像与工作流日志。"
+        run: echo "::error::农业气象/气候快照刷新失败，旧快照已保留；CNB 备用任务将在 13:00 检查快照缺失后按需补采。"
 
   commit-climate:
     needs: refresh-climate
@@ -150,8 +136,10 @@ jobs:
           name: climate-snapshot
           path: public/data/climate
 
-      - name: 更新资源版本指纹
-        run: python src/bump_versions.py
+      - name: 更新统一快照版本并校验
+        run: |
+          python src/bump_versions.py
+          python3 publish_guard.py check-versions --public-dir public
 
       - name: 提交并推送公开仓 main
         id: commit

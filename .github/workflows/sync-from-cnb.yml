@@ -1,13 +1,10 @@
-name: 从 CNB 镜像同步最新数据（备用通道兜底）
+name: 同步 CNB 备用快照到 GitHub（同一快照回写）
 
-# 背景：CNB 公开镜像仓为备用通道，按相同规则独立产出数据。
-# 本工作流每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
-#   - 先做完整性校验（必需文件/PNG/JSON/期次/严格窗口/来源），不完整直接保留本地；
-#   - 长势按期次 + generated_at + 来源等级比较，只进不退；灾害按 generated_at + 来源等级比较；
-#   - 历史长势按期合并，默认保留最近 18 期，保留 GitHub 独有历史期；
-#   - 气候快照与农气数据按 generated_at 只进不退，同步后重算版本指纹；
-#   - 拒绝 peer_fallback / 本平台回传数据回灌，避免两平台来回覆盖；
-#   - 仅提交公开仓 main，由 deploy-static-site.yml 统一发布 gh-pages 与 Workers（单一发布入口）。
+# 运行机制：
+#   - 平时 CNB 不重复采集、不自动发布，本工作流发现两边 snapshot_id 相同则无操作；
+#   - 仅当 GitHub 当日主采集失败、CNB 备用任务接管并生成了更新的完整快照时，
+#     才整份采用 CNB 快照回写到 GitHub main，再由 deploy-static-site.yml 统一部署；
+#   - 不做模块级拼接/来源混用，只接受带 snapshot.json 且内容指纹自洽的完整快照。
 
 on:
   schedule:
@@ -54,17 +51,19 @@ jobs:
           echo "CNB_SHA=$CNB_SHA" >> "$GITHUB_ENV"
           echo "CNB main 快照：$CNB_SHA"
 
-      - name: 校验并同步比 GitHub 更新的数据组
+      - name: 仅当 CNB 快照更新且完整时整份同步
         run: |
-          python3 sync_from_cnb.py --cnb-root /tmp/cnb-site --dest-root .
+          python3 sync_snapshot.py --cnb-root /tmp/cnb-site --dest-root .
 
-      - name: 更新资源版本指纹与 health.json
-        run: python3 src/bump_versions.py
+      - name: 更新/校验统一快照版本
+        run: |
+          python3 src/bump_versions.py
+          python3 publish_guard.py check-versions --public-dir public
 
       - name: 有差异才提交并推送 main
         id: commit
         run: |
-          bash .github/scripts/commit_public_main.sh "chore: 从 CNB 镜像同步最新数据（完整性/期次/来源校验）" src/bump_versions.py public pixel_growth pixel_growth_history pixel_growth_history.json
+          bash .github/scripts/commit_public_main.sh "chore: 按快照同步 CNB 备用数据（同一 snapshot_id）" src/bump_versions.py public pixel_growth_history.json
 
       # GITHUB_TOKEN 推送 main 不会自动触发其他工作流，需显式调用统一部署入口。
       - name: 触发统一部署（gh-pages + Workers）

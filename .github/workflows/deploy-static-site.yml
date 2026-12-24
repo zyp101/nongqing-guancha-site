@@ -1,7 +1,8 @@
 name: 部署当前公开站点（gh-pages + Workers）
 
-# 公开仓 main 的 public/ 更新后自动同步到 gh-pages 与 Workers；
-# 也可在 Actions 页面手动触发。CNB 流水线仅作为备用发布通道。
+# 公开仓 main 的 public/ 是唯一发布快照来源：一次采集/标准化 → snapshot_id；
+# 本工作流由 GitHub 主通道把同一快照发布到现有两个入口（gh-pages + Workers），发布网址不变。
+# CNB 平时只校验不发布；仅当 GitHub 当日快照缺失时由 CNB 备用任务接管发布同一格式快照。
 on:
   push:
     branches: [main]
@@ -29,8 +30,11 @@ jobs:
       - name: 检出公开站点仓
         uses: actions/checkout@v5
 
-      - name: 校验资源版本一致性
+      - name: 校验资源版本与快照内容指纹
         run: python3 publish_guard.py check-versions --public-dir public
+
+      - name: 写入本次发布标记（snapshot_id + publisher）
+        run: python3 publish_guard.py stamp-deploy --public-dir public --publisher github-primary --source-sha "$(git rev-parse HEAD)"
 
       - name: 发布 gh-pages（带内容哈希守卫）
         env:

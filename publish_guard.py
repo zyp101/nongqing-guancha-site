@@ -34,6 +34,20 @@ DEFAULT_CNB_URL = "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
 DEFAULT_WORKERS_URL = "https://nongqing-guancha.zyp101nongqing.workers.dev/"
 DEFAULT_PAGES_URL = "https://zyp101.github.io/nongqing-guancha-site/"
 META_NAME = ".publish_meta.json"
+SNAPSHOT_SCHEMA = 1
+SNAPSHOT_FILE = "data/snapshot.json"
+DEPLOY_FILE = "data/deploy.json"
+SNAPSHOT_EXCLUDE = {
+    "data/version.json",
+    "data/health.json",
+    "data/snapshot.json",
+    "data/deploy.json",
+}
+SHELL_EXT = (".html", ".js", ".css")
+VER_TOKEN = r"(?:20\d{2}[0-9A-Za-z_.:-]*|[0-9a-f]{8,16})"
+VER_Q_RE = re.compile(r"\?v=" + VER_TOKEN)
+VER_CONST_RE = re.compile(r'version:\s*"' + VER_TOKEN + r'"')
+PIXEL_VER_RE = re.compile(r'(var PIXEL_VER = ")' + VER_TOKEN + r'(";)')
 
 def log(msg: str) -> None:
     print(f"[publish-guard] {msg}", flush=True)
@@ -83,6 +97,70 @@ def tree_sha256(public_dir: str) -> tuple[str, int]:
             h.update(b"\0")
             count += 1
     return h.hexdigest(), count
+
+
+def normalize_snapshot_shell(text: str) -> str:
+    text = VER_Q_RE.sub("?v=__VER__", text)
+    text = VER_CONST_RE.sub('version: "__VER__"', text)
+    text = PIXEL_VER_RE.sub(r'\1__VER__\2', text)
+    text = re.sub(r'const CACHE_VERSION = "v[\w.-]*";', 'const CACHE_VERSION = "v__VER__";', text)
+    return text
+
+
+def snapshot_artifact_sha256(public_dir: str) -> tuple[str, int, int]:
+    """与私有源码 bump_versions.py 保持同一算法：public 全目录内容指纹。"""
+    h = hashlib.sha256()
+    h.update(b"nq-snapshot-v1\0")
+    count = 0
+    total = 0
+    for root, dirs, files in os.walk(public_dir):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            if not os.path.isfile(path):
+                continue
+            rel = os.path.relpath(path, public_dir).replace(os.sep, "/")
+            if rel in SNAPSHOT_EXCLUDE:
+                continue
+            if "/" not in rel and rel.endswith(SHELL_EXT):
+                with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                    body = normalize_snapshot_shell(f.read()).encode("utf-8")
+            else:
+                with open(path, "rb") as f:
+                    body = f.read()
+            h.update(b"file\0" + rel.encode("utf-8") + b"\0")
+            h.update(hashlib.sha256(body).digest())
+            h.update(b"\0")
+            count += 1
+            total += len(body)
+    return h.hexdigest(), count, total
+
+
+def stamp_deploy(args: argparse.Namespace) -> int:
+    """在发布工作区写入每端 deploy.json（不提交到 main，仅随发布物上线）。"""
+    public_dir = os.path.abspath(args.public_dir)
+    snap = fetch_local_json(os.path.join(public_dir, SNAPSHOT_FILE))
+    sid = _norm(snap.get("snapshot_id"))
+    if not sid:
+        raise RuntimeError("缺少 data/snapshot.json 或 snapshot_id，拒绝发布")
+    version = fetch_local_json(os.path.join(public_dir, "data", "version.json"))
+    if _norm(version.get("build")) != sid:
+        raise RuntimeError(f"version.build={version.get('build')!r} != snapshot_id={sid!r}")
+    source_sha = str(args.source_sha or "").strip()
+    doc = {
+        "schema": 1,
+        "snapshot_id": sid,
+        "artifact_sha256": snap.get("artifact_sha256") or "",
+        "publisher": args.publisher,
+        "source_commit": source_sha,
+        "published_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    }
+    path = os.path.join(public_dir, DEPLOY_FILE)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+    log(f"发布标记：publisher={args.publisher} snapshot={sid} source={source_sha[:8]}")
+    return 0
 
 
 def read_remote_meta(work: str) -> dict:
@@ -271,6 +349,11 @@ def site_snapshot(base: str) -> dict:
     base = base.rstrip("/") + "/"
     health = fetch_json(base + "data/health.json")
     version = fetch_json(base + "data/version.json")
+    snapshot = fetch_json(base + "data/snapshot.json")
+    try:
+        deploy = fetch_json(base + "data/deploy.json")
+    except Exception:  # noqa: BLE001 - 兼容尚未发布 deploy.json 的旧版本
+        deploy = {}
     pixel = fetch_json(base + "data/pixel-growth/meta.json")
     alerts = fetch_json(base + "data/disaster/alerts.json")
     climate = fetch_json(base + "data/climate/national.json")
@@ -287,6 +370,17 @@ def site_snapshot(base: str) -> dict:
     return {
         "health": health,
         "version": {"build": version.get("build")},
+        "snapshot": {
+            "snapshot_id": snapshot.get("snapshot_id"),
+            "artifact_sha256": snapshot.get("artifact_sha256"),
+            "file_count": snapshot.get("file_count"),
+            "data_as_of": snapshot.get("data_as_of"),
+        },
+        "deploy": {
+            "publisher": deploy.get("publisher"),
+            "snapshot_id": deploy.get("snapshot_id"),
+            "source_commit": deploy.get("source_commit"),
+        },
         "conflict_markers": conflict_markers,
         "pixel": {
             "period": pixel.get("period"),
@@ -333,6 +427,23 @@ def self_warnings(site: dict) -> list[str]:
             if bad:
                 out.append(f"index.html 资源版本 {bad!r} 与 version.build={build!r} 不一致")
     hdoc = site.get("health") or {}
+    snap = site.get("snapshot") or {}
+    sid = _norm(snap.get("snapshot_id"))
+    if not sid:
+        out.append("缺少 data/snapshot.json 或 snapshot_id")
+    else:
+        if build and sid != build:
+            out.append(f"snapshot_id={sid!r} != version.build={build!r}")
+        if not _norm(snap.get("artifact_sha256")):
+            out.append("snapshot.json 缺少 artifact_sha256")
+        as_of = snap.get("data_as_of") or {}
+        if _norm(as_of.get("disaster")) != _norm((hdoc.get("disaster") or {}).get("generated_at")):
+            out.append("snapshot.data_as_of.disaster 与 health.disaster.generated_at 不一致")
+        if _norm(as_of.get("climate")) != _norm((hdoc.get("climate") or {}).get("generated_at")):
+            out.append("snapshot.data_as_of.climate 与 health.climate.generated_at 不一致")
+    dep = site.get("deploy") or {}
+    if dep.get("snapshot_id") and sid and _norm(dep.get("snapshot_id")) != sid:
+        out.append(f"deploy.snapshot_id={dep.get('snapshot_id')!r} != snapshot_id={sid!r}")
     hd = hdoc.get("disaster") or {}
     d = site.get("disaster") or {}
     if _norm(hd.get("generated_at")) != _norm(d.get("generated_at")):
@@ -434,6 +545,34 @@ def check_versions(args: argparse.Namespace) -> int:
         return 1
     if not build:
         issues.append("version.json 缺少 build")
+    snap_path = os.path.join(public_dir, SNAPSHOT_FILE)
+    try:
+        snap = fetch_local_json(snap_path)
+    except Exception as exc:  # noqa: BLE001
+        snap = {}
+        issues.append(f"读取 data/snapshot.json 失败：{exc}")
+    sid = _norm(snap.get("snapshot_id"))
+    if not snap:
+        issues.append("缺少 data/snapshot.json")
+    elif not sid:
+        issues.append("snapshot.json 缺少 snapshot_id")
+    else:
+        if build and sid != build:
+            issues.append(f"snapshot_id={sid!r} 与 version.build={build!r} 不一致")
+        try:
+            actual_digest, actual_count, _ = snapshot_artifact_sha256(public_dir)
+        except Exception as exc:  # noqa: BLE001
+            issues.append(f"计算快照指纹失败：{exc}")
+        else:
+            if _norm(snap.get("artifact_sha256")) != actual_digest:
+                issues.append(
+                    f"snapshot.artifact_sha256={str(snap.get('artifact_sha256') or '')[:16]} "
+                    f"与实际内容指纹={actual_digest[:16]} 不一致（请先运行 bump_versions.py）"
+                )
+            if _norm(snap.get("file_count")) != str(actual_count):
+                issues.append(f"snapshot.file_count={snap.get('file_count')!r} 与实际文件数 {actual_count} 不一致")
+            if sid and sid != actual_digest[:16]:
+                issues.append(f"snapshot_id={sid!r} 不是内容指纹前 16 位 {actual_digest[:16]}")
     sw_path = os.path.join(public_dir, "sw.js")
     sw_text = ""
     if os.path.isfile(sw_path):
@@ -531,6 +670,12 @@ def main() -> int:
     p5 = sub.add_parser("check-versions")
     p5.add_argument("--public-dir", default="public")
     p5.set_defaults(func=check_versions)
+
+    p6 = sub.add_parser("stamp-deploy")
+    p6.add_argument("--public-dir", required=True)
+    p6.add_argument("--publisher", required=True)
+    p6.add_argument("--source-sha", default="")
+    p6.set_defaults(func=stamp_deploy)
 
     args = ap.parse_args()
     try:

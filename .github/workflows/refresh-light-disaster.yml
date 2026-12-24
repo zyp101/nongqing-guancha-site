@@ -49,7 +49,7 @@ jobs:
       - name: 安装轻量依赖
         run: pip install --quiet numpy rasterio shapely pyproj requests
 
-      - name: 刷新灾害轻量数据（失败则取 CNB 同日结果）
+      - name: 刷新灾害轻量数据（单次采集，失败保留旧快照）
         id: source
         timeout-minutes: 90
         env:
@@ -67,28 +67,12 @@ jobs:
           OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
-          set +e
-          (
-            python -u src/refresh_disaster_openmeteo.py
-            cp src/disaster_raw.json ./disaster_raw.json
-            rm -rf disaster_grid
-            cp -r src/disaster_grid ./disaster_grid
-            python -u src/build_disaster.py
-          )
-          rc=$?
-          set -e
-          if [ "$rc" -eq 0 ]; then
-            echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::GitHub 灾害刷新失败（exit=$rc），尝试采用 CNB 镜像同日数据"
-            python -u src/light_peer_fallback.py \
-              --kind disaster \
-              --dest-root "$GITHUB_WORKSPACE" \
-              --peer-url "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git" \
-              --require-today \
-              --mark-fallback CNB
-            echo "source=cnb-fallback" >> "$GITHUB_OUTPUT"
-          fi
+          python -u src/refresh_disaster_openmeteo.py
+          cp src/disaster_raw.json ./disaster_raw.json
+          rm -rf disaster_grid
+          cp -r src/disaster_grid ./disaster_grid
+          python -u src/build_disaster.py
+          echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
 
       - name: 校验灾害数据完整性
         run: |
@@ -134,9 +118,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      - name: 失败告警（旧快照已保留）
+      - name: 失败告警（旧快照已保留，由 CNB 备用任务按需补采）
         if: failure()
-        run: echo "::error::灾害监测轻量数据刷新及 CNB 回退均失败，旧 alerts/格点已保留；请检查 Open-Meteo 限流、CNB 镜像与工作流日志。"
+        run: echo "::error::灾害监测轻量数据刷新失败，旧 alerts/格点已保留；CNB 备用任务将在 13:00 检查快照缺失后按需补采。"
 
   commit-disaster:
     needs: refresh-disaster
@@ -174,8 +158,10 @@ jobs:
           name: disaster-snapshot
           path: public/data/disaster
 
-      - name: 更新资源版本指纹
-        run: python src/bump_versions.py
+      - name: 更新统一快照版本并校验
+        run: |
+          python src/bump_versions.py
+          python3 publish_guard.py check-versions --public-dir public
 
       - name: 提交并推送公开仓 main
         id: commit
