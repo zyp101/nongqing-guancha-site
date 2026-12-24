@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: pixel-growth-${{ github.event_name }}
@@ -248,4 +249,9 @@ jobs:
           fi
           bash .github/scripts/commit_public_main.sh "$MSG" src/bump_versions.py pixel_growth_history pixel_growth_history.json public
 
-      # 推送 public/** 后由 deploy-static-site.yml 的 push 触发器自动部署，无需再次显式调用。
+      # 注意：GITHUB_TOKEN 推送 main 不会触发其他工作流的 push 事件，必须显式触发统一部署。
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main

@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: long-term-trend-annual
@@ -124,4 +125,9 @@ jobs:
           if [ -n "${INPUT_END_YEAR:-}" ]; then YEAR_TXT="$INPUT_END_YEAR"; fi
           bash .github/scripts/commit_public_main.sh "chore(trend): 年度更新长期趋势（至 ${YEAR_TXT}）" src/bump_versions.py public
 
-      # 推送 public/** 后由 deploy-static-site.yml 的 push 触发器自动部署，无需再次显式调用。
+      # 注意：GITHUB_TOKEN 推送 main 不会触发其他工作流的 push 事件，必须显式触发统一部署。
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main

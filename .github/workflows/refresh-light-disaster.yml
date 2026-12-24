@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: refresh-light-disaster
@@ -167,4 +168,9 @@ jobs:
         run: |
           bash .github/scripts/commit_public_main.sh "chore(disaster): 每日刷新灾害监测轻量数据" src/bump_versions.py public
 
-          # 推送 public/** 后由 deploy-static-site.yml 的 push 触发器自动部署，无需再次显式调用。
+      # 注意：GITHUB_TOKEN 推送 main 不会触发其他工作流的 push 事件，必须显式触发统一部署。
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main
