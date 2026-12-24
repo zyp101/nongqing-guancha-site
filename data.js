@@ -89,7 +89,7 @@
   }
 
   function fetchJSON(path, v) {
-    return fetch(vurl(path, v)).then(function (r) {
+    return fetch(vurl(path, v), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(path + " HTTP " + r.status);
       return r.json();
     });
@@ -116,7 +116,7 @@
         // 单一版本参数：期次版本优先，否则用站点构建版本，避免出现两个 v= 导致缓存键分裂
         var qv = pixelVer || (base.indexOf("http") !== 0 && v && v.build);
         if (qv) path += (path.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(String(qv));
-        return fetch(path).then(function (r) {
+        return fetch(path, { cache: "no-store" }).then(function (r) {
           if (!r.ok) throw new Error(path + " HTTP " + r.status);
           return r.json();
         });
@@ -188,9 +188,9 @@
     centroids: function () { return get("centroids", "data/centroids.json"); }
   };
 
-  setInterval(function () { refresh(true); }, REFRESH_MS);
+  setInterval(function () { refresh(false); }, REFRESH_MS);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && Date.now() - lastCheck >= REFRESH_MS) refresh(true);
+    if (!document.hidden && Date.now() - lastCheck >= REFRESH_MS) refresh(false);
   });
 
   // 平台 CDN 对所有资源强制 no-store，用 Service Worker 接管同源缓存
@@ -214,10 +214,10 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=20261218bc3880b8", "phenology-kpi"],
-      ["ndvi-curve.css?v=20261218bc3880b8", "ndvi-curve"],
-      ["disaster-monitor.css?v=20261218bc3880b8", "disaster-monitor"],
-      ["monitoring-views.css?v=20261218bc3880b8", "monitoring-views"]
+      ["phenology-kpi.css?v=cf77ca8df9ae", "phenology-kpi"],
+      ["ndvi-curve.css?v=cf77ca8df9ae", "ndvi-curve"],
+      ["disaster-monitor.css?v=cf77ca8df9ae", "disaster-monitor"],
+      ["monitoring-views.css?v=cf77ca8df9ae", "monitoring-views"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -226,11 +226,11 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=20261218bc3880b8",
-      "ndvi-curve.js?v=20261218bc3880b8",
-      "disaster-monitor.js?v=20261218bc3880b8",
-      "monitoring-views.js?v=20261218bc3880b8",
-      "pixel-pilot.js?v=20261218bc3880b8"
+      "phenology-kpi.js?v=cf77ca8df9ae",
+      "ndvi-curve.js?v=cf77ca8df9ae",
+      "disaster-monitor.js?v=cf77ca8df9ae",
+      "monitoring-views.js?v=cf77ca8df9ae",
+      "pixel-pilot.js?v=cf77ca8df9ae"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");

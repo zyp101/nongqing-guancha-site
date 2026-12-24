@@ -8,12 +8,15 @@
    - JS/CSS/字体：stale-while-revalidate；data.js 与物候期资源网络优先，保证版本立即生效
    只处理同源 GET；跨域请求（如浏览器直连 Open-Meteo）不拦截。
    修改外壳资源后请递增 CACHE_VERSION，旧缓存会在 activate 时清理。 */
-const CACHE_VERSION = "v20261218bc3880b8";
+const CACHE_VERSION = "vcf77ca8df9ae";
 const SHELL = `nq-shell-${CACHE_VERSION}`;
 // 边界与数据缓存不随外壳版本清理：否则每次发版都会重新下载整省边界，搜索会长期很慢。
 const GEO = "nq-geo-stable";
-const DATA = "nq-data-stable";
-const MAX_DATA_ENTRIES = 120;
+const DATA_JSON = "nq-data-json-stable";
+const DATA_IMG = "nq-data-img-stable";
+// JSON 与图片分缓存，分别限额，避免大量 PNG 把常用 JSON 挤出缓存
+const MAX_JSON_ENTRIES = 600;
+const MAX_IMG_ENTRIES = 180;
 
 const abs = (p) => new URL(p, self.location.href).href;
 
@@ -52,24 +55,48 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    const keep = [SHELL, GEO, DATA];
+    const keep = [SHELL, GEO, DATA_JSON, DATA_IMG];
     const keys = await caches.keys();
     // 把旧版本的边界/数据缓存迁移到稳定缓存，避免升级后重新下载整省边界
     async function migrate(prefix, target) {
-      const targetCache = await caches.open(target);
-      for (const key of keys) {
-        if (key === target || key.indexOf(prefix) !== 0) continue;
-        const old = await caches.open(key);
-        const reqs = await old.keys();
-        for (const req of reqs) {
-          if (await targetCache.match(req)) continue;
-          const res = await old.match(req);
-          if (res) await targetCache.put(req, res);
+      try {
+        const targetCache = await caches.open(target);
+        for (const key of keys) {
+          if (key === target || key.indexOf(prefix) !== 0) continue;
+          const old = await caches.open(key);
+          const reqs = await old.keys();
+          for (const req of reqs) {
+            try {
+              if (await targetCache.match(req)) continue;
+              const res = await old.match(req);
+              if (res) await targetCache.put(req, res);
+            } catch (err) {}
+          }
         }
+      } catch (err) {}
+    }
+    async function migrateData() {
+      for (const key of keys) {
+        if (key === DATA_JSON || key === DATA_IMG || key.indexOf("nq-data-") !== 0) continue;
+        try {
+          const old = await caches.open(key);
+          const jsonCache = await caches.open(DATA_JSON);
+          const imgCache = await caches.open(DATA_IMG);
+          const reqs = await old.keys();
+          for (const req of reqs) {
+            try {
+              const isImg = /\.(?:png|jpe?g|webp)$/i.test(new URL(req.url).pathname);
+              const target = isImg ? imgCache : jsonCache;
+              if (await target.match(req)) continue;
+              const res = await old.match(req);
+              if (res) await target.put(req, res);
+            } catch (err) {}
+          }
+        } catch (err) {}
       }
     }
     await migrate("nq-geo-", GEO);
-    await migrate("nq-data-", DATA);
+    await migrateData();
     await Promise.all(keys.map((key) => {
       if (key.startsWith("nq-") && keep.indexOf(key) < 0) return caches.delete(key);
       return null;
@@ -78,11 +105,19 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+async function putQuiet(cache, req, res) {
+  try {
+    if (res && res.ok) await cache.put(req, res.clone());
+  } catch (err) {
+    // 配额不足或响应不可缓存时忽略，不能影响页面拿到网络响应
+  }
+}
+
 async function networkFirst(req, cacheName, fallbackUrl) {
   const cache = await caches.open(cacheName);
   try {
     const res = await fetch(req, { cache: "no-store" });
-    if (res && res.ok) await cache.put(fallbackUrl || req, res.clone());
+    if (res && res.ok) await putQuiet(cache, fallbackUrl || req, res);
     return res;
   } catch (err) {
     const hit = await cache.match(fallbackUrl || req);
@@ -95,8 +130,8 @@ async function cacheFirst(req, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const res = await fetch(req);
-  if (res && res.ok) await cache.put(req, res.clone());
+  const res = await fetch(req, { cache: "no-store" });
+  if (res && res.ok) await putQuiet(cache, req, res);
   return res;
 }
 
@@ -104,7 +139,7 @@ async function staleWhileRevalidate(req, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   const update = fetch(req).then(async (res) => {
-    if (res && res.ok) await cache.put(req, res.clone());
+    if (res && res.ok) await putQuiet(cache, req, res);
     return res;
   }).catch((err) => {
     if (hit) return hit;
@@ -114,10 +149,12 @@ async function staleWhileRevalidate(req, cacheName) {
 }
 
 async function trim(cacheName, max) {
-  const cache = await caches.open(cacheName);
-  const keys = await cache.keys();
-  if (keys.length <= max) return;
-  await Promise.all(keys.slice(0, keys.length - max).map((key) => cache.delete(key)));
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= max) return;
+    await Promise.all(keys.slice(0, keys.length - max).map((key) => cache.delete(key).catch(() => false)));
+  } catch (err) {}
 }
 
 self.addEventListener("fetch", (event) => {
@@ -147,8 +184,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (path.indexOf("/data/") >= 0) {
-    event.respondWith(cacheFirst(req, DATA).then(async (res) => {
-      await trim(DATA, MAX_DATA_ENTRIES);
+    const isImg = /\.(?:png|jpe?g|webp)$/i.test(path);
+    event.respondWith(cacheFirst(req, isImg ? DATA_IMG : DATA_JSON).then(async (res) => {
+      await trim(isImg ? DATA_IMG : DATA_JSON, isImg ? MAX_IMG_ENTRIES : MAX_JSON_ENTRIES);
       return res;
     }));
     return;

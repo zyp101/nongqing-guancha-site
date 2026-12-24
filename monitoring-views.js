@@ -1995,7 +1995,7 @@
             '<div class="nq-card"><div class="nq-card-head"><h3>口径与限制</h3><span>风险暴露评估</span></div>' +
               '<p class="nq-note"><b>监测面积</b>为各县分作物 250 m 像元监测覆盖面积之和，同一地块可属于多种作物，合计值可能重叠，不能当作统计播种面积或实际成灾面积。</p>' +
               '<p class="nq-note"><b>弱苗面积</b>按县级长势 P &lt; −0.1 的作物监测面积汇总；县级 P 为缩尾后像元均值，弱苗面积不是像元级受灾面积。</p>' +
-              '<p class="nq-note"><b>恢复跟踪</b>依赖可用的历史期目录（当前仅少数期次）；历史期不足时标为“历史不足”，不做无依据推断。</p></div>' +
+              '<p class="nq-note"><b>恢复跟踪</b>依赖可用的历史期目录（当前可用 ' + (manifest && manifest.periods ? Object.keys(manifest.periods).length : 0) + ' 期，最多保留 18 期）；历史期不足时标为“历史不足”，不做无依据推断。</p></div>' +
           "</div>" +
           '<div class="nq-card"><div class="nq-card-head"><h3>风险县灾损暴露与恢复跟踪清单</h3><span>显示 ' + tableRows.length + " / " + rows.length + " 条 · “在田/高敏”为当前旬物候期作物种数</span></div>" +
             table([{ label: "#" }, { label: "县名" }, { label: "省份" }, { label: "灾种等级" }, { label: "在田 / 高敏" }, { label: "监测面积（万亩）", num: true }, { label: "当前P", num: true }, { label: "弱苗面积", num: true }, { label: "前期P", num: true }, { label: "ΔP", num: true }, { label: "状态" }], tableRows, { empty: "当前灾种暂无风险县" }) +
@@ -2520,7 +2520,7 @@
           '<details class="nq-details"><summary>口径与限制</summary><div class="nq-details-body">' +
             '<p class="nq-note"><b>监测面积</b>为各县分作物 250 m 像元监测覆盖面积之和，同一地块可属于多种作物，合计值可能重叠，不能当作统计播种面积或实际成灾面积。</p>' +
             '<p class="nq-note"><b>弱苗面积</b>按县级长势 P &lt; −0.1 的作物监测面积汇总；县级 P 为缩尾后像元均值，不是像元级受灾面积。</p>' +
-            '<p class="nq-note"><b>恢复跟踪</b>依赖可用历史期目录；历史期不足时标为“历史不足”，不做无依据推断。当前期：' + esc((growth.meta && growth.meta.period_label) || curPeriod) + (prevPeriod ? "；对比历史期：" + esc((manifest.periods[prevPeriod] && manifest.periods[prevPeriod].label) || prevPeriod) : "") + "。</p></div></details>";
+            '<p class="nq-note"><b>恢复跟踪</b>依赖可用历史期目录（当前可用 ' + (manifest && manifest.periods ? Object.keys(manifest.periods).length : 0) + ' 期，最多保留 18 期）；历史期不足时标为“历史不足”，不做无依据推断。当前期：' + esc((growth.meta && growth.meta.period_label) || curPeriod) + (prevPeriod ? "；对比历史期：" + esc((manifest.periods[prevPeriod] && manifest.periods[prevPeriod].label) || prevPeriod) : "") + "。</p></div></details>";
         el.innerHTML = disasterSplitHtml({
           tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
           mapId: "nqMapD", insetId: "nqSouthInsetD",
