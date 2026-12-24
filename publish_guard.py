@@ -134,6 +134,32 @@ def clean_worktree(work: str) -> None:
             os.remove(path)
 
 
+def check_no_conflict_markers(public_dir: str) -> None:
+    """发布前拦住任何被 Git 合并冲突标记污染的文件，避免坏页面被带上线。"""
+    bad: list[str] = []
+    markers = (b"<<<<<<< ", b">>>>>>> ", b"\n=======\n")
+    for root, dirs, files in os.walk(public_dir):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            if not os.path.isfile(path):
+                continue
+            if not name.lower().endswith((".html", ".js", ".css", ".json", ".svg", ".txt")):
+                continue
+            try:
+                if os.path.getsize(path) > 8 * 1024 * 1024:
+                    continue
+                data = open(path, "rb").read()
+            except OSError:
+                continue
+            if any(m in data for m in markers):
+                bad.append(os.path.relpath(path, public_dir).replace(os.sep, "/"))
+    if bad:
+        shown = ", ".join(bad[:12])
+        more = f" 等 {len(bad)} 个文件" if len(bad) > 12 else ""
+        raise RuntimeError(f"public 目录包含 Git 冲突标记，拒绝发布：{shown}{more}")
+
+
 def publish_gh_pages(args: argparse.Namespace) -> int:
     public_dir = os.path.abspath(args.public_dir)
     source_sha = str(args.source_sha or "").strip()
@@ -141,6 +167,7 @@ def publish_gh_pages(args: argparse.Namespace) -> int:
         raise RuntimeError("缺少 --source-sha")
     if not os.path.isfile(os.path.join(public_dir, "index.html")):
         raise RuntimeError(f"public 目录不完整：{public_dir}/index.html 缺失")
+    check_no_conflict_markers(public_dir)
     digest, file_count = tree_sha256(public_dir)
     log(f"public 内容指纹：{digest[:16]}（{file_count} 个文件）")
 
@@ -277,10 +304,17 @@ def site_snapshot(base: str) -> dict:
     pixel = fetch_json(base + "data/pixel-growth/meta.json")
     alerts = fetch_json(base + "data/disaster/alerts.json")
     sw_text = fetch_text(base + "sw.js")
+    index_text = fetch_text(base + "index.html")
+    data_js_text = fetch_text(base + "data.js")
+    conflict_markers = any(
+        m in t for t in (index_text, data_js_text, sw_text)
+        for m in ("<<<<<<< ", ">>>>>>> ", "\n=======\n")
+    )
     m = re.search(r'const\s+CACHE_VERSION\s*=\s*"([^"]*)"', sw_text)
     sw_version = m.group(1) if m else ""
     return {
         "health": health,
+        "conflict_markers": conflict_markers,
         "pixel": {
             "period": pixel.get("period"),
             "generated_at": pixel.get("generated_at"),
@@ -303,6 +337,8 @@ def _norm(v) -> str:
 def self_warnings(site: dict) -> list[str]:
     """health.json 必须与该站点实际 meta/alerts 自洽，避免“旧 health 配新数据”仍判通过。"""
     out: list[str] = []
+    if site.get("conflict_markers"):
+        out.append("站点页面包含 Git 冲突标记")
     hdoc = site.get("health") or {}
     hd = hdoc.get("disaster") or {}
     d = site.get("disaster") or {}

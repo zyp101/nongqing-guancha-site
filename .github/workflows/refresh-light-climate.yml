@@ -89,26 +89,7 @@ jobs:
       - name: 提交并推送公开仓 main
         id: commit
         run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public
-          if git diff --cached --quiet; then
-            echo "气候数据无变化，跳过提交"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git commit -m "chore(climate): 每日刷新农业气象/气候快照"
-          ok=0
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then ok=1; break; fi
-            echo "公开仓 main 推送冲突，第 ${attempt} 次尝试 rebase 后重试..." >&2
-            git pull --rebase --autostash origin main || true
-            sleep 3
-          done
-          if [ "$ok" != "1" ]; then echo "公开仓 main 推送失败" >&2; exit 1; fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/commit_public_main.sh "chore(climate): 每日刷新农业气象/气候快照" src/bump_versions.py public
 
       - name: 发布 gh-pages（不带 CNB 守卫，使用公开侧已校验数据）
         if: steps.commit.outputs.changed == 'true'

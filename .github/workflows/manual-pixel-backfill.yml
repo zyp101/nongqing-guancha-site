@@ -238,30 +238,12 @@ jobs:
       - name: 提交并推送公开仓 main
         id: commit
         run: |
-          set -euo pipefail
-          git add pixel_growth_history pixel_growth_history.json public
-          if git diff --cached --quiet; then
-            echo "历史期无变化，跳过提交"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            git commit -m "chore(pixel): 自动刷新像元长势 ${{ steps.merge.outputs.period }}"
+            MSG="chore(pixel): 自动刷新像元长势 ${{ steps.merge.outputs.period }}"
           else
-            git commit -m "chore(backfill): 按需回算像元长势历史期 ${{ steps.merge.outputs.period }}"
+            MSG="chore(backfill): 按需回算像元长势历史期 ${{ steps.merge.outputs.period }}"
           fi
-          ok=0
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then ok=1; break; fi
-            echo "公开仓 main 推送冲突，第 ${attempt} 次尝试 rebase 后重试..." >&2
-            git pull --rebase --autostash origin main || true
-            sleep 3
-          done
-          if [ "$ok" != "1" ]; then echo "公开仓 main 推送失败" >&2; exit 1; fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/commit_public_main.sh "$MSG" src/bump_versions.py pixel_growth_history pixel_growth_history.json public
 
       - name: 发布 gh-pages
         if: steps.commit.outputs.changed == 'true'
