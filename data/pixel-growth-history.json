@@ -107,5 +107,5 @@
  "latest_fallback": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/2026-12-2/",
  "history_fallback_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/",
  "raw_base": "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history/",
- "retention_periods": 0
+ "retention_periods": 18
 }
