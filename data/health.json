@@ -37,9 +37,9 @@
   },
   "pixel_growth": {
     "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭",
-    "generated_at": "2026-12-20T07:04:31+00:00",
-    "period": "2026-12-1",
-    "period_label": "2026年12月上旬",
+    "generated_at": "2026-12-24T08:06:58+00:00",
+    "period": "2026-12-2",
+    "period_label": "2026年12月中旬",
     "strict_window": true
   },
   "schema": 1
