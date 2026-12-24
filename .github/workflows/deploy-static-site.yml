@@ -1,7 +1,14 @@
-name: 手动部署当前公开站点（gh-pages + Workers）
+name: 部署当前公开站点（gh-pages + Workers）
 
-# 仅用于在不触发数据刷新时，把公开仓 main 的 public/ 同步到 gh-pages 与 Workers。
+# 公开仓 main 的 public/ 更新后自动同步到 gh-pages 与 Workers；
+# 也可在 Actions 页面手动触发。CNB 流水线仅作为备用发布通道。
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'publish_guard.py'
+      - '.github/workflows/deploy-static-site.yml'
   workflow_dispatch:
 
 permissions:

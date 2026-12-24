@@ -1,12 +1,8 @@
 name: 发布后一致性健康检查（Workers / GitHub Pages）
 
-# 公开仓库 main 只作为公开构建产物镜像；真正的 gh-pages 发布由 CNB push 流水线
-# 或私有源码仓 GitHub Actions 通过 publish_guard.py 完成（均带 CNB main 最新提交守卫）。
-# 本工作流不再 force push gh-pages，只做发布后的双站点健康检查，避免旧快照覆盖 gh-pages。
-
+# 公开仓库 main 只作为公开构建产物镜像；gh-pages 与 Workers 发布由 deploy-static-site.yml 在 push 时自动完成，
+# 本工作流只做定时健康检查，不再由 push 触发，避免部署前检查旧站造成“假绿”。
 on:
-  push:
-    branches: [main]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
