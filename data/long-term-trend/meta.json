@@ -1,0 +1,169 @@
+{
+ "generated_at": "2026-12-24T12:15:59+08:00",
+ "title": "长期趋势",
+ "years": [
+  2000,
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "end_year": 2025,
+ "possible_years": {
+  "calendar": 26,
+  "crop_year": 25
+ },
+ "source": "MODIS MOD13Q1 16 天合成（Terra，250 m；Planetary Computer COG 2 km 概览网格面积加权统计；缺期用 GEE MODIS/061/MOD13Q1 补齐）",
+ "mask": "crop_masks_250m 县级作物稳定区先验（占比>0）按 2 km 网格面积加权；与县级 NDVI 同期曲线同源",
+ "methods": {
+  "annual": "作物年度内活跃物候期县级 NDVI 的等权平均；单年至少 4 个有效期且有效率≥50%",
+  "crop_year": "跨年作物（冬小麦/冬油菜）按 7 月—次年 6 月归为同一作物年度；2000 年 MODIS 自 2 月 18 日起，跨年作物从 2001 年起",
+  "valid_mask": "有效年份≥20 年且≥80% 可能年份；不足者归为“有效年份不足”",
+  "sen": "Theil–Sen 中位斜率，单位 NDVI/10a",
+  "mk": "Mann–Kendall 双侧检验（ties 修正、连续性修正），p<0.05 视为显著",
+  "hurst": "多窗口 R/S（n=6..N//2 互不重叠子序列平均）+ Anis–Lloyd (1976) 校正；H=0.5+ln(RS/E[R/S]) 对 ln(n) 回归斜率；H≥0.55 强持续，0.45—0.55 弱持续/不确定，<0.45 反持续",
+  "classification": "显著上升/下降（p<0.05）再按 H≥0.55 区分强持续与弱持续/反持续；p≥0.05 为变化不显著",
+  "caveat": "26 年（跨年作物 25 年）年值序列的 Hurst 指数受样本长度限制，仅作持续性方向参考，不宜等同于长记忆显著检验。"
+ },
+ "crops": {
+  "winter_wheat": {
+   "name": "冬小麦",
+   "total": 1336,
+   "valid": 1322,
+   "classes": {
+    "up_strong": 598,
+    "up_weak": 496,
+    "stable": 223,
+    "down_weak": 4,
+    "down_strong": 1,
+    "insufficient": 14
+   }
+  },
+  "maize": {
+   "name": "玉米",
+   "total": 2364,
+   "valid": 2350,
+   "classes": {
+    "up_strong": 934,
+    "up_weak": 690,
+    "stable": 648,
+    "down_weak": 16,
+    "down_strong": 62,
+    "insufficient": 14
+   }
+  },
+  "soybean": {
+   "name": "大豆",
+   "total": 1820,
+   "valid": 1813,
+   "classes": {
+    "up_strong": 786,
+    "up_weak": 502,
+    "stable": 483,
+    "down_weak": 15,
+    "down_strong": 27,
+    "insufficient": 7
+   }
+  },
+  "spring_wheat": {
+   "name": "春小麦",
+   "total": 250,
+   "valid": 249,
+   "classes": {
+    "up_strong": 126,
+    "up_weak": 86,
+    "stable": 33,
+    "down_weak": 2,
+    "down_strong": 2,
+    "insufficient": 1
+   }
+  },
+  "middle_rice": {
+   "name": "中稻和一季晚稻",
+   "total": 1517,
+   "valid": 1515,
+   "classes": {
+    "up_strong": 538,
+    "up_weak": 493,
+    "stable": 454,
+    "down_weak": 8,
+    "down_strong": 22,
+    "insufficient": 2
+   }
+  },
+  "rapeseed": {
+   "name": "油菜",
+   "total": 1383,
+   "valid": 1355,
+   "classes": {
+    "up_strong": 475,
+    "up_weak": 539,
+    "stable": 301,
+    "down_weak": 9,
+    "down_strong": 31,
+    "insufficient": 28
+   }
+  },
+  "late_rice": {
+   "name": "双季晚稻",
+   "total": 642,
+   "valid": 641,
+   "classes": {
+    "up_strong": 176,
+    "up_weak": 191,
+    "stable": 212,
+    "down_weak": 10,
+    "down_strong": 52,
+    "insufficient": 1
+   }
+  },
+  "sugarcane": {
+   "name": "甘蔗",
+   "total": 379,
+   "valid": 378,
+   "classes": {
+    "up_strong": 209,
+    "up_weak": 113,
+    "stable": 52,
+    "down_weak": 0,
+    "down_strong": 4,
+    "insufficient": 1
+   }
+  },
+  "cotton": {
+   "name": "棉花",
+   "total": 72,
+   "valid": 70,
+   "classes": {
+    "up_strong": 60,
+    "up_weak": 6,
+    "stable": 4,
+    "down_weak": 0,
+    "down_strong": 0,
+    "insufficient": 2
+   }
+  }
+ },
+ "total_counties": 2715
+}

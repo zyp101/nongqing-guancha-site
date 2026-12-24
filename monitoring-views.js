@@ -19,7 +19,7 @@
     "65": "新疆维吾尔自治区", "71": "台湾省", "81": "香港特别行政区", "82": "澳门特别行政区"
   };
   var SUBS = {
-    growth: [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"]],
+    growth: [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"], ["trend", "长期趋势"]],
     disaster: [["overview", "灾害总览"]],
     agromet: [["soil", "墒情与灌溉"], ["thermal", "积温与无霜期"]]
   };
@@ -57,6 +57,8 @@
     seedCrop: "",
     seedProv: "",
     seedGrade: "all",
+    trendCrop: "",
+    trendDrill: null,
     priType: "all",
     priMin: 0,
     dmgType: "drought",
@@ -163,6 +165,14 @@
   }
   function ensureAgromet() {
     return cached("agromet", function () { return fetchJSON("data/agromet/provinces.json"); });
+  }
+  function ensureTrend() {
+    return cached("trend", function () { return fetchJSON("data/long-term-trend/index.json"); });
+  }
+  function ensureTrendCounty(gb) {
+    var id = String(gb || "");
+    if (id.length === 6) id = "156" + id;
+    return cached("trendCounty:" + id, function () { return fetchJSON("data/long-term-trend/counties/" + id + ".json"); });
   }
   function ensureGrowthAdmin() {
     return cached("growthAdmin", function () {
@@ -300,7 +310,7 @@
     tabs.appendChild(b);
   }
   function growthTabsHtml(active) {
-    return [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"]].map(function (it) {
+    return [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"], ["trend", "长期趋势"]].map(function (it) {
       return '<button type="button" class="nq-g-tab' + (active === it[0] ? " on" : "") + '" data-gsub="' + it[0] + '">' + it[1] + "</button>";
     }).join("");
   }
@@ -978,6 +988,7 @@
   function renderGrowthSub(key, el) {
     if (key === "phenology") renderPhenology(el);
     else if (key === "seedling") renderSeedling(el);
+    else if (key === "trend") renderTrend(el);
   }
   function renderPhenology(el) {
     disposeGrowthChart();
@@ -1406,6 +1417,347 @@
       });
     }).catch(function (e) {
       if (S.top === "growth" && S.sub.growth === "seedling") setError(el, e);
+    });
+  }
+
+  // ---------- 长势：长期趋势（县级 × 作物年度 NDVI） ----------
+  var TREND_COLOR = {
+    up_strong: "#1b7f4b", up_weak: "#8fc98a", stable: "#d8d5c2",
+    down_weak: "#e8a06a", down_strong: "#b2182b", insufficient: "#cbd5d0"
+  };
+  var TREND_LABEL = {
+    up_strong: "显著上升 · 强持续",
+    up_weak: "显著上升 · 弱持续/反持续",
+    stable: "变化不显著",
+    down_weak: "显著下降 · 弱持续/反持续",
+    down_strong: "显著下降 · 强持续",
+    insufficient: "有效年份不足"
+  };
+  var TREND_RANK = { up_strong: 0, up_weak: 1, stable: 2, down_weak: 3, down_strong: 4, insufficient: 9 };
+  function trendAgg(arr) {
+    var a = { total: arr.length, valid: 0, insuff: 0, upStrong: 0, upWeak: 0, stable: 0, downWeak: 0, downStrong: 0, senVals: [] };
+    arr.forEach(function (c) {
+      if (!c.valid) { a.insuff++; return; }
+      a.valid++;
+      if (c.sen != null && isFinite(c.sen)) a.senVals.push(Number(c.sen));
+      if (c.class === "up_strong") a.upStrong++;
+      else if (c.class === "up_weak") a.upWeak++;
+      else if (c.class === "down_weak") a.downWeak++;
+      else if (c.class === "down_strong") a.downStrong++;
+      else a.stable++;
+    });
+    a.dom = "insufficient";
+    if (a.valid) {
+      var list = [["up_strong", a.upStrong], ["up_weak", a.upWeak], ["stable", a.stable], ["down_weak", a.downWeak], ["down_strong", a.downStrong], ["insufficient", a.insuff]];
+      list.sort(function (u, v) { return v[1] - u[1]; });
+      a.dom = list[0][0];
+    }
+    return a;
+  }
+  function medianNum(arr) {
+    if (!arr || !arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+  function trendChartHtml(rec, countyName, cropName) {
+    var years = rec.years || [], vals = rec.ndvi || [];
+    var pts = [], i;
+    for (i = 0; i < years.length; i++) {
+      if (vals[i] != null && isFinite(vals[i])) pts.push({ x: Number(years[i]), y: Number(vals[i]) });
+    }
+    if (!pts.length) return '<div class="nq-empty">该县该作物暂无有效年度 NDVI 记录</div>';
+    var fit = [];
+    if (rec.sen != null && isFinite(rec.sen) && pts.length >= 2) {
+      var mx = pts.reduce(function (s, p) { return s + p.x; }, 0) / pts.length;
+      var my = pts.reduce(function (s, p) { return s + p.y; }, 0) / pts.length;
+      var sl = Number(rec.sen) / 10;
+      fit = [
+        { x: pts[0].x, y: my + sl * (pts[0].x - mx) },
+        { x: pts[pts.length - 1].x, y: my + sl * (pts[pts.length - 1].x - mx) }
+      ];
+    }
+    var minX = years.length ? Math.min.apply(null, years) : pts[0].x;
+    var maxX = years.length ? Math.max.apply(null, years) : pts[pts.length - 1].x;
+    if (maxX === minX) maxX = minX + 1;
+    var ys = pts.map(function (p) { return p.y; }).concat(fit.map(function (p) { return p.y; }));
+    var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+    var pad = Math.max(0.008, (maxY - minY) * 0.1);
+    minY -= pad; maxY += pad;
+    var W = 640, H = 228, L = 48, R = 12, T = 16, B = 32;
+    function sx(x) { return L + (x - minX) / (maxX - minX) * (W - L - R); }
+    function sy(y) { return T + (maxY - y) / (maxY - minY) * (H - T - B); }
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(countyName + " " + cropName + " 年度 NDVI 序列") + '">';
+    // 网格与坐标
+    var yN = 4, k;
+    for (k = 0; k <= yN; k++) {
+      var yv = minY + (maxY - minY) * k / yN;
+      var yy = sy(yv).toFixed(1);
+      out += '<line x1="' + L + '" y1="' + yy + '" x2="' + (W - R) + '" y2="' + yy + '" stroke="#e7eee9" stroke-width="1"/>';
+      out += '<text x="' + (L - 6) + '" y="' + (Number(yy) + 3.5) + '" text-anchor="end" font-size="10" fill="#7a857e">' + yv.toFixed(3) + '</text>';
+    }
+    var nTick = Math.min(6, Math.max(2, maxX - minX + 1));
+    for (k = 0; k < nTick; k++) {
+      var xv = Math.round(minX + (maxX - minX) * k / (nTick - 1));
+      var xx = sx(xv).toFixed(1);
+      out += '<line x1="' + xx + '" y1="' + (H - B) + '" x2="' + xx + '" y2="' + (H - B + 4) + '" stroke="#9aa8a0" stroke-width="1"/>';
+      out += '<text x="' + xx + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="#7a857e">' + xv + '</text>';
+    }
+    // 年序列（缺测断线）
+    var segs = [], cur = [];
+    for (i = 0; i < years.length; i++) {
+      var v = vals[i];
+      if (v == null || !isFinite(v)) { if (cur.length) { segs.push(cur); cur = []; } continue; }
+      cur.push({ x: Number(years[i]), y: Number(v) });
+    }
+    if (cur.length) segs.push(cur);
+    var d = segs.map(function (seg) {
+      return "M" + seg.map(function (p) { return sx(p.x).toFixed(1) + " " + sy(p.y).toFixed(1); }).join(" L");
+    }).join(" ");
+    out += '<path d="' + d + '" fill="none" stroke="#2f6f8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    if (fit.length === 2) {
+      out += '<line x1="' + sx(fit[0].x).toFixed(1) + '" y1="' + sy(fit[0].y).toFixed(1) + '" x2="' + sx(fit[1].x).toFixed(1) + '" y2="' + sy(fit[1].y).toFixed(1) + '" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 4"/>';
+    }
+    pts.forEach(function (p) {
+      out += '<circle cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="3.2" fill="#2f6f8f" stroke="#fff" stroke-width="1.2"><title>' + p.x + " 年 " + p.y.toFixed(3) + '</title></circle>';
+    });
+    out += '</svg>';
+    var stat = function (label, val) { return '<span><em>' + esc(label) + '</em><b>' + esc(val) + '</b></span>'; };
+    var head = '<div class="nq-trend-chart-head"><div><b>' + esc(countyName) + ' · ' + esc(cropName) + '</b>' +
+      '<span class="nq-badge ' + (rec.valid ? "ok" : "gray") + '">' + esc(rec.class_label || TREND_LABEL[rec.class] || "—") + '</span></div>' +
+      '<div class="nq-trend-chart-stats">' +
+        stat("有效年份", rec.valid_years + " / " + rec.possible_years) +
+        stat("Sen (NDVI/10a)", rec.sen == null ? "—" : signed(rec.sen, 3)) +
+        stat("MK p", rec.mk_p == null ? "—" : (rec.mk_p < 0.001 ? "<0.001" : rec.mk_p.toFixed(3))) +
+        stat("Hurst", rec.hurst == null ? "—" : rec.hurst.toFixed(3)) +
+      '</div></div>';
+    return head + '<div class="nq-trend-chart">' + out + '</div>' +
+      '<div class="nq-trend-chart-note">蓝线为县级面积加权 NDVI 年值（缺测年份断开），红色虚线为 Sen 趋势拟合；作物年度口径见下方“口径说明”。</div>';
+  }
+  function paintTrendChart(el, cropKey, gb, countyName) {
+    var host = $("nqTrendChart");
+    if (!host) return;
+    host.innerHTML = '<div class="nq-empty">加载县级年度 NDVI 序列…</div>';
+    ensureTrendCounty(gb).then(function (doc) {
+      if (S.top !== "growth" || S.sub.growth !== "trend" || el.hidden) return;
+      var h = $("nqTrendChart");
+      if (!h) return;
+      var rec = doc.crops && doc.crops[cropKey];
+      if (!rec) {
+        h.innerHTML = '<div class="nq-empty">该县无“' + esc((doc.name || "") + " · " + cropKey) + '”的长期趋势记录</div>';
+        return;
+      }
+      h.innerHTML = trendChartHtml(rec, countyName || doc.name || gb, rec.crop || cropKey);
+    }).catch(function (e) {
+      var h = $("nqTrendChart");
+      if (h) h.innerHTML = '<div class="nq-error">县级序列加载失败：' + esc((e && e.message) || e) + "</div>";
+    });
+  }
+  function renderTrend(el) {
+    disposeGrowthChart();
+    if (!cache["trend"]) setLoading(el, "加载县级作物长期趋势数据…");
+    ensureTrend().then(function (data) {
+      if (S.top !== "growth" || S.sub.growth !== "trend" || el.hidden) return;
+      var cropKeys = Object.keys(data.crops || {});
+      if (!S.trendCrop || !data.crops[S.trendCrop]) S.trendCrop = data.crops.winter_wheat ? "winter_wheat" : cropKeys[0];
+      var cropKey = S.trendCrop;
+      var crop = data.crops[cropKey] || { name: cropKey, counties: [] };
+      var all = (crop.counties || []).map(function (c) {
+        var o = {};
+        for (var k in c) o[k] = c[k];
+        o.code = String(c.gb || "").slice(3);
+        o.city = o.code.slice(0, 4);
+        if (!o.prov) o.prov = o.code.slice(0, 2);
+        return o;
+      });
+      var byCode = {};
+      all.forEach(function (c) { byCode[c.code] = c; });
+      var provSet = {};
+      all.forEach(function (c) { provSet[c.prov] = 1; });
+      var provList = Object.keys(provSet).sort();
+      var drill = S.trendDrill || (S.trendDrill = initDrill());
+      if (drill.prov && !provSet[drill.prov]) { S.trendDrill = initDrill(); drill = S.trendDrill; }
+
+      var rows = all.filter(function (c) { return drillMatch(c, drill); });
+      var validRows = rows.filter(function (c) { return c.valid; });
+      var insuffRows = rows.filter(function (c) { return !c.valid; });
+      var counts = trendAgg(rows);
+      var sigUp = validRows.filter(function (c) { return c.class === "up_strong" || c.class === "up_weak"; });
+      var sigDown = validRows.filter(function (c) { return c.class === "down_strong" || c.class === "down_weak"; });
+      var stableRows = validRows.filter(function (c) { return c.class === "stable"; });
+      var medSen = medianNum(validRows.map(function (c) { return c.sen; }).filter(function (v) { return v != null && isFinite(v); }));
+
+      var tableSrc = rows.slice().sort(function (a, b) {
+        var ra = TREND_RANK[a.class] == null ? 9 : TREND_RANK[a.class];
+        var rb = TREND_RANK[b.class] == null ? 9 : TREND_RANK[b.class];
+        if (ra !== rb) return ra - rb;
+        return Math.abs(Number(b.sen) || 0) - Math.abs(Number(a.sen) || 0);
+      });
+      var tableRows = tableSrc.slice(0, 200).map(function (c) {
+        var sens = c.sen == null ? "—" : signed(c.sen, 3);
+        var pTxt = c.mk_p == null ? "—" : (c.mk_p < 0.001 ? "<0.001" : c.mk_p.toFixed(3));
+        var hTxt = c.hurst == null ? "—" : c.hurst.toFixed(3);
+        var cls = c.valid ? (c.class.indexOf("up") === 0 ? "ok" : c.class.indexOf("down") === 0 ? "bad" : "mid") : "gray";
+        return [
+          esc(PROV_NAME[c.prov] || c.prov), esc(c.name),
+          c.crop_year ? "跨年" : "日历年",
+          (c.valid_years || 0) + " / " + (c.possible_years || 0),
+          '<span class="num">' + sens + "</span>",
+          '<span class="num">' + pTxt + "</span>",
+          '<span class="num">' + hTxt + "</span>",
+          badge(TREND_LABEL[c.class] || c.class_label || "—", cls),
+          '<button type="button" class="nq-trend-link" data-trend-gb="' + esc(c.code) + '">看序列</button>'
+        ];
+      });
+
+      var cropOptions = cropKeys.map(function (k) {
+        return '<option value="' + esc(k) + '"' + (k === cropKey ? " selected" : "") + ">" + esc(data.crops[k].name || k) + "</option>";
+      }).join("");
+      var provOptions = '<option value="">全国</option>' + provList.map(function (p) {
+        return '<option value="' + p + '"' + (drill.level !== "country" && p === drill.prov ? " selected" : "") + ">" + esc(PROV_NAME[p] || p) + "</option>";
+      }).join("");
+
+      var legend = '<span class="nq-g-legend-title">县趋势类型</span>' +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.up_strong + '"></i>' + TREND_LABEL.up_strong + "</span>" +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.up_weak + '"></i>' + TREND_LABEL.up_weak + "</span>" +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.stable + '"></i>' + TREND_LABEL.stable + "</span>" +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.down_weak + '"></i>' + TREND_LABEL.down_weak + "</span>" +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.down_strong + '"></i>' + TREND_LABEL.down_strong + "</span>" +
+        '<span class="nq-g-leg"><i style="background:' + TREND_COLOR.insufficient + '"></i>' + TREND_LABEL.insufficient + "</span>" +
+        '<span class="nq-g-leg"><i class="none"></i>无该作物记录</span>';
+
+      var scopeTxt = drillScopeTitle(drill);
+      var rightTitle = scopeTxt + " · 长期趋势";
+      var rightSub = esc(crop.name) + " · 县级作物年度 NDVI 趋势";
+      var rightMeta = '<span class="nq-g-pill">每年更新</span><span class="nq-g-pill">不占监测配额</span>';
+      var trendInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop.name) + "有效县 " + validRows.length + " 个，显著上升 " + sigUp.length + " 个、显著下降 " + sigDown.length + " 个、变化不显著 " + stableRows.length + " 个，有效年份不足 " + insuffRows.length + " 个" +
+        (medSen == null ? "。" : "；有效县 Sen 斜率中位数 " + signed(medSen, 3) + " NDVI/10a。") + "</div>";
+
+      var rightBody = trendInsight +
+        '<div class="nq-card"><div class="nq-card-head"><h3>趋势类型构成</h3><span>' + esc(crop.name) + " · " + esc(scopeTxt) + "</span></div>" +
+          stackBar([
+            { label: TREND_LABEL.up_strong, value: counts.upStrong, color: TREND_COLOR.up_strong },
+            { label: TREND_LABEL.up_weak, value: counts.upWeak, color: TREND_COLOR.up_weak },
+            { label: TREND_LABEL.stable, value: counts.stable, color: TREND_COLOR.stable },
+            { label: TREND_LABEL.down_weak, value: counts.downWeak, color: TREND_COLOR.down_weak },
+            { label: TREND_LABEL.down_strong, value: counts.downStrong, color: TREND_COLOR.down_strong },
+            { label: TREND_LABEL.insufficient, value: counts.insuff, color: TREND_COLOR.insufficient }
+          ]) + "</div>" +
+        '<div class="nq-card" id="nqTrendChartCard"><div class="nq-card-head"><h3>县级年度 NDVI 序列</h3><span>' + (drill.level === "county" ? "点击表格其他县可切换" : "点击地图县级单元或表格“看序列”") + "</span></div>" +
+          '<div id="nqTrendChart">' + (drill.level === "county" && drill.county ? '<div class="nq-empty">加载县级年度 NDVI 序列…</div>' : '<div class="nq-empty">点击地图县级单元或表格“看序列”查看该县年度 NDVI 序列与 Sen 趋势线</div>') + "</div></div>" +
+        '<details class="nq-card nq-trend-method"><summary>口径说明</summary><div class="nq-trend-method-body">' +
+          '<p><b>数据源：</b>MODIS MOD13Q1 16 天合成（Terra，250 m），复用县级作物稳定区掩膜按 2 km 概览网格面积加权；缺期用 GEE 同源 MOD13Q1 补齐。</p>' +
+          '<p><b>年值：</b>作物年度内所有活跃物候期县级 NDVI 的等权平均；单年至少 4 个有效期且有效率≥50% 才记为有效年。跨年冬作物按上年 7 月—当年 6 月归为同一作物年度。</p>' +
+          '<p><b>有效年份掩膜：</b>有效年≥20 年且≥80% 可能年份；不足者显示为“有效年份不足”，不参与趋势判读。</p>' +
+          '<p><b>趋势与持续性：</b>Sen 斜率（NDVI/10a）与 Mann–Kendall 双侧检验（p&lt;0.05 显著）；Hurst 指数为多窗口 R/S（n=6..N//2）全序列平均并经 Anis–Lloyd 校正，H≥0.55 为强持续、0.45—0.55 为弱持续/不确定、&lt;0.45 为反持续。</p>' +
+          '<p><b>提示：</b>年值序列长度约 25—26 年，Hurst 指数仅作持续性方向参考；每年随监测数据追加更新趋势指标，不占用日常监测配额。</p>' +
+        "</div></details>" +
+        '<div class="nq-card"><div class="nq-card-head"><h3>县级长期趋势明细</h3><span>' + esc(crop.name) + " · 共 " + tableSrc.length + " 条（显示前 " + tableRows.length + "）</span></div>" +
+          table([{ label: "省份" }, { label: "县名" }, { label: "年度口径" }, { label: "有效年", num: true }, { label: "Sen (NDVI/10a)", num: true }, { label: "MK p", num: true }, { label: "Hurst", num: true }, { label: "趋势类型" }, { label: "序列" }], tableRows, { maxHeight: 330, empty: "当前范围无记录" }) +
+        "</div>";
+
+      var trendSummary =
+        '<div class="stat-bar">' +
+          '<div class="stat-kpi"><span>有效县数</span><b class="good">' + validRows.length + '</b><span>有效年份达标</span></div>' +
+          '<div class="stat-kpi"><span>显著上升县</span><b class="good">' + sigUp.length + '</b><span>MK p&lt;0.05</span></div>' +
+          '<div class="stat-kpi"><span>显著下降县</span><b class="bad">' + sigDown.length + '</b><span>MK p&lt;0.05</span></div>' +
+          '<div class="stat-kpi"><span>变化不显著</span><b class="gray">' + stableRows.length + '</b><span>p≥0.05</span></div>' +
+          '<div class="stat-kpi"><span>有效年份不足</span><b class="warn">' + insuffRows.length + '</b><span>≥20 年且≥80%</span></div>' +
+        "</div>";
+      el.innerHTML = growthSplitHtml({
+        controls: '<label class="nq-field">作物 <select id="nqTrendCrop">' + cropOptions + "</select></label>" +
+          '<label class="nq-field">省份 <select id="nqTrendProv">' + provOptions + "</select></label>" +
+          '<span class="nq-toolbar-note">年值 · 每年更新 · 不占用日常监测配额</span>',
+        crumbs: drillCrumbsHtml(drill, "nqTrendBack"),
+        summary: trendSummary,
+        legend: legend,
+        rightTitle: rightTitle,
+        rightSub: rightSub,
+        rightMeta: rightMeta,
+        rightBody: rightBody
+      });
+      bindGrowthSubTabs();
+      bindGrowthNav(el, drill, function () { renderTrend(el); }, "nqTrendBack");
+
+      if (drill.level === "county" && drill.county) paintTrendChart(el, cropKey, drill.county, drill.countyName);
+
+      loadDrillGeo(drill).catch(function () { return null; }).then(function (gi) {
+        if (S.top !== "growth" || S.sub.growth !== "trend" || el.hidden) return;
+        if (!$("nqMap")) return;
+        var nameByCode = {};
+        if (gi && gi.geo) (gi.geo.features || []).forEach(function (f) { nameByCode[gi.codeOf(f)] = (f.properties && f.properties.name) || ""; });
+        var dataMap = {};
+        if (drill.level === "country" || drill.level === "province") {
+          var isCountry = drill.level === "country";
+          var groups = {};
+          rows.forEach(function (c) {
+            var key = isCountry ? c.prov : c.city;
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(c);
+          });
+          Object.keys(groups).forEach(function (key) {
+            var a = trendAgg(groups[key]);
+            var nm = nameByCode[key] || (isCountry ? (PROV_NAME[key] || key) : key);
+            var med = medianNum(a.senVals);
+            dataMap[key] = {
+              value: a.valid, color: TREND_COLOR[a.dom],
+              tip: "<b>" + esc(nm) + "</b><br/>主导趋势：" + esc(TREND_LABEL[a.dom] || a.dom) +
+                "<br/>有效县：" + a.valid + " / " + a.total + "；显著上升：" + (a.upStrong + a.upWeak) + "，显著下降：" + (a.downWeak + a.downStrong) + "，不显著：" + a.stable + "，有效年份不足：" + a.insuff +
+                (med == null ? "" : "<br/>有效县 Sen 中位数：" + signed(med, 3) + " NDVI/10a") +
+                "<br/>" + (isCountry ? "点击下钻该省市级地图" : "点击下钻该市县级地图")
+            };
+          });
+        } else {
+          rows.forEach(function (c) {
+            var sens = c.sen == null ? "—" : signed(c.sen, 3);
+            dataMap[c.code] = {
+              value: c.valid ? 1 : 0, color: TREND_COLOR[c.class],
+              tip: "<b>" + esc((PROV_NAME[c.prov] || c.prov) + " · " + (nameByCode[c.code] || c.name)) + "</b><br/>趋势类型：" + esc(TREND_LABEL[c.class] || c.class_label) +
+                "<br/>有效年份：" + c.valid_years + " / " + c.possible_years + " · Sen：" + sens + " NDVI/10a" +
+                "<br/>MK p：" + (c.mk_p == null ? "—" : (c.mk_p < 0.001 ? "<0.001" : c.mk_p.toFixed(3))) + " · H：" + (c.hurst == null ? "—" : c.hurst.toFixed(3)) +
+                "<br/>点击查看该县年度 NDVI 序列"
+            };
+          });
+        }
+        drawGrowthMap({
+          geoInfo: gi, dataMap: dataMap, drill: drill,
+          selectedCode: drill.level === "county" ? drill.county : "",
+          onPick: function (code, name) {
+            if (drill.level === "country") {
+              if (!provSet[code]) return;
+              S.trendDrill = drillTargetProvince(code);
+              renderTrend(el);
+            } else if (drill.level === "province") {
+              S.trendDrill = { level: "city", prov: drill.prov, city: code, cityName: name, county: "", countyName: "" };
+              renderTrend(el);
+            } else {
+              S.trendDrill = { level: "county", prov: drill.prov, city: drill.city, cityName: drill.cityName, county: code, countyName: name };
+              renderTrend(el);
+            }
+          }
+        });
+      });
+
+      var tc = $("nqTrendCrop"), tp = $("nqTrendProv");
+      if (tc) tc.addEventListener("change", function () {
+        S.trendCrop = tc.value; S.trendDrill = initDrill();
+        renderTrend(el);
+      });
+      if (tp) tp.addEventListener("change", function () {
+        S.trendDrill = tp.value ? drillTargetProvince(tp.value) : initDrill();
+        renderTrend(el);
+      });
+      el.querySelectorAll("[data-trend-gb]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var code = b.getAttribute("data-trend-gb");
+          var c = byCode[code];
+          if (!c) return;
+          S.trendDrill = { level: "county", prov: c.prov, city: c.city, cityName: "", county: c.code, countyName: c.name };
+          renderTrend(el);
+        });
+      });
+    }).catch(function (e) {
+      if (S.top === "growth" && S.sub.growth === "trend") setError(el, e);
     });
   }
 

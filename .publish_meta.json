@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "source_commit": "7adcebfd81abcd0c5efec57d367cf5c3fefe4006",
-  "publisher": "cnb",
-  "published_at": "2026-12-24T02:03:19+00:00",
-  "content_sha256": "eb4b6fc28e7fc89da77b87ba04d0e2450e106fc55d8e98ba4b197f00f36a6974",
-  "file_count": 3960
+  "source_commit": "3fe0022a80e9f19830b1c7101a811c91c20b298f",
+  "publisher": "github-manual-static",
+  "published_at": "2026-12-24T04:25:37+00:00",
+  "content_sha256": "2c9fc1d81078ba411338c6f8dadfdd539b7cdfbeeb30e905a35991e0f36cc013",
+  "file_count": 6676
 }
