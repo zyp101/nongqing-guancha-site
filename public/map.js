@@ -12,166 +12,6 @@
 (function () {
   "use strict";
 
-  // ---------- 通用地图安全区适配（全国/省/市/县通用） ----------
-  // 目标：地图主体自动避开窗口边缘、图例、南海诸岛附图、导航/时间选择器等浮层，
-  // 行政边界不被裁切或压盖；无冲突时保持原尺寸与原居中位置不变。
-  window.NQMapFit = (function () {
-    function ringsOf(features) {
-      var rings = [];
-      function pushPoly(coords) {
-        if (!coords) return;
-        for (var i = 0; i < coords.length; i++) if (coords[i] && coords[i].length) rings.push(coords[i]);
-      }
-      for (var i = 0; i < (features || []).length; i++) {
-        var g = features[i] && features[i].geometry;
-        if (!g || !g.coordinates) continue;
-        if (g.type === "Polygon") pushPoly(g.coordinates);
-        else if (g.type === "MultiPolygon") {
-          for (var j = 0; j < g.coordinates.length; j++) pushPoly(g.coordinates[j]);
-        }
-      }
-      return rings;
-    }
-
-    // 计算浮层相对 baseEl 的矩形（已按 gap 外扩）
-    function overlays(baseEl, selectors, scope, gap) {
-      var out = [];
-      if (!baseEl) return out;
-      var br = baseEl.getBoundingClientRect();
-      var seen = [];
-      (selectors || []).forEach(function (sel) {
-        var list = [];
-        if (typeof sel === "string") list = Array.prototype.slice.call((scope || document).querySelectorAll(sel));
-        else if (sel) list = [sel];
-        list.forEach(function (el) {
-          if (!el || seen.indexOf(el) >= 0) return;
-          seen.push(el);
-          var cs = window.getComputedStyle ? getComputedStyle(el) : null;
-          if (cs && (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0)) return;
-          var r = el.getBoundingClientRect();
-          if (r.width < 2 || r.height < 2) return;
-          var g = gap == null ? 4 : gap;
-          out.push({
-            x0: r.left - br.left - g, y0: r.top - br.top - g,
-            x1: r.right - br.left + g, y1: r.bottom - br.top + g
-          });
-        });
-      });
-      return out;
-    }
-
-    function fits(aspect, factor, x0, y0, x1, y1) {
-      var mw = Math.max(1, x1 - x0), mh = Math.max(1, y1 - y0);
-      var s = (aspect >= 1 ? Math.min(mw, mh * aspect) : Math.min(mh, mw / aspect)) * (factor || 1);
-      var w = aspect >= 1 ? s : s * aspect;
-      var h = aspect >= 1 ? s / aspect : s;
-      var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      return { size: s, cx: cx, cy: cy, w: w, h: h, x: cx - w / 2, y: cy - h / 2 };
-    }
-
-    function hitsOverlay(rings, bbox, lay, rects) {
-      if (!rings.length || !rects.length) return false;
-      var lon0 = bbox[0][0], lat0 = bbox[0][1], lon1 = bbox[1][0], lat1 = bbox[1][1];
-      var dLon = Math.max(1e-9, lon1 - lon0), dLat = Math.max(1e-9, lat1 - lat0);
-      var sx = lay.w / dLon, sy = lay.h / dLat;
-      var x0 = lay.x, y1 = lay.y;
-      function insideRect(px, py, r) {
-        return px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1;
-      }
-      function insideBBox(lon, lat) {
-        return lon >= lon0 - 1e-6 && lon <= lon1 + 1e-6 && lat >= lat0 - 1e-6 && lat <= lat1 + 1e-6;
-      }
-      for (var ri = 0; ri < rings.length; ri++) {
-        var ring = rings[ri];
-        if (!ring || !ring.length) continue;
-        var ppx = 0, ppy = 0, hasPrev = false, prevIn = false;
-        for (var k = 0; k < ring.length; k++) {
-          var pt = ring[k];
-          if (!pt || pt.length < 2) { hasPrev = false; prevIn = false; continue; }
-          // 全国图使用固定 boundingCoords：框外（如南海诸岛）由右下附图展示，不参与主图避让
-          if (!insideBBox(pt[0], pt[1])) { hasPrev = false; prevIn = false; continue; }
-          var px = x0 + (pt[0] - lon0) * sx;
-          var py = y1 + (lat1 - pt[1]) * sy;
-          for (var r = 0; r < rects.length; r++) {
-            if (insideRect(px, py, rects[r])) return true;
-          }
-          if (hasPrev && prevIn) {
-            var dx = px - ppx, dy = py - ppy;
-            var segLen = Math.sqrt(dx * dx + dy * dy);
-            if (segLen > 3) {
-              var segX0 = Math.min(px, ppx), segX1 = Math.max(px, ppx);
-              var segY0 = Math.min(py, ppy), segY1 = Math.max(py, ppy);
-              for (var r2 = 0; r2 < rects.length; r2++) {
-                var rc = rects[r2];
-                if (segX1 < rc.x0 || segX0 > rc.x1 || segY1 < rc.y0 || segY0 > rc.y1) continue;
-                var steps = Math.ceil(segLen / 3);
-                for (var s = 1; s < steps; s++) {
-                  var tt = s / steps;
-                  if (insideRect(ppx + dx * tt, ppy + dy * tt, rc)) return true;
-                }
-              }
-            }
-          }
-          ppx = px; ppy = py; hasPrev = true; prevIn = true;
-        }
-      }
-      return false;
-    }
-
-    function layout(opt) {
-      opt = opt || {};
-      var W = opt.W || 600, H = opt.H || 400;
-      var aspect = opt.aspect;
-      if (!isFinite(aspect) || aspect <= 0) aspect = 1.5;
-      var pad = opt.pad == null ? 4 : opt.pad;
-      var factor = opt.factor == null ? 1 : opt.factor;
-      var rings = opt.rings || ringsOf(opt.features);
-      var bbox = opt.bbox || [[73, 15], [135.5, 54]];
-      var rects = opt.overlays || [];
-      var inner = { x0: pad, y0: pad, x1: W - pad, y1: H - pad };
-      var base = fits(aspect, factor, inner.x0, inner.y0, inner.x1, inner.y1);
-      if (!hitsOverlay(rings, bbox, base, rects)) return withCenter(base, W, H);
-
-      // 构建候选安全矩形：上方 / 左侧 / 避开顶部浮层等组合，按面积从大到小尝试
-      var bottomY = inner.y1, topY = inner.y0, rightX = inner.x1, leftX = inner.x0;
-      rects.forEach(function (r) {
-        var cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
-        if (cy > H * 0.5 && r.y0 > pad) bottomY = Math.min(bottomY, r.y0);
-        if (cy < H * 0.5 && r.y1 < H - pad) topY = Math.max(topY, r.y1);
-        if (cx > W * 0.5 && r.x0 > pad) rightX = Math.min(rightX, r.x0);
-        if (cx < W * 0.5 && r.x1 < W - pad) leftX = Math.max(leftX, r.x1);
-      });
-      var xRanges = [[inner.x0, inner.x1], [inner.x0, rightX], [leftX, inner.x1]];
-      var yRanges = [[inner.y0, inner.y1], [inner.y0, bottomY], [topY, inner.y1], [topY, bottomY]];
-      var cands = [];
-      xRanges.forEach(function (xr, xi) {
-        yRanges.forEach(function (yr, yi) {
-          if (xr[1] - xr[0] < 80 || yr[1] - yr[0] < 80) return;
-          var l = fits(aspect, factor, xr[0], yr[0], xr[1], yr[1]);
-          l._order = xi * 10 + yi;
-          cands.push(l);
-        });
-      });
-      cands.sort(function (a, b) { return (b.size - a.size) || (a._order - b._order); });
-      for (var i = 0; i < cands.length; i++) {
-        if (!hitsOverlay(rings, bbox, cands[i], rects)) return withCenter(cands[i], W, H);
-      }
-      // 兜底：完全避开底部、顶部、右侧浮层的安全矩形
-      var safe = fits(aspect, factor, Math.max(inner.x0, leftX), Math.min(inner.y1, Math.max(topY, inner.y0)), rightX, bottomY);
-      return withCenter(safe, W, H);
-    }
-
-    function withCenter(l, W, H) {
-      return {
-        size: l.size,
-        center: [(l.cx / W * 100).toFixed(4) + "%", (l.cy / H * 100).toFixed(4) + "%"],
-        cx: l.cx, cy: l.cy, x: l.x, y: l.y, w: l.w, h: l.h
-      };
-    }
-
-    return { layout: layout, ringsOf: ringsOf, overlays: overlays };
-  })();
-
   var mapEl = document.getElementById("map");
   if (!mapEl) return;
   if (typeof echarts === "undefined") {
@@ -695,7 +535,7 @@ function renderLegend(data) {
     if (!box) return;
     if (!metaReady) { box.innerHTML = '<div class="lg-note">图例加载中…</div>'; return; }
     if (!hasActiveCropInView()) {
-      box.innerHTML = '<div class="lg-note">当前区域本旬无生长期作物</div>';
+      box.innerHTML = '<div class="lg-note">当前地图区域本旬暂无处于生长期的作物；可切换旬期或返回上级区域查看。</div>';
       box.style.display = "";
       var belowEmpty = document.getElementById("mapLegendBelow");
       if (belowEmpty) { belowEmpty.hidden = true; belowEmpty.innerHTML = ""; }
@@ -733,7 +573,7 @@ function renderLegend(data) {
         (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
       '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2/HLS像元 ' + noS2 + "</span>" +
       "</div>";
-    html += '<div class="lg-note">灰：无有效 S2/HLS 像元 · 透明：非生长期 / 无分布</div>';
+    html += '<div class="lg-note">P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -1492,22 +1332,6 @@ function renderLegend(data) {
     });
   }
 
-  // DEM 山体阴影：底图（无数据区浅色地形）与专题填色上的低对比纹理
-  function drawDemBase() {
-    if (!window.NQDem || !overlayCtx || !overlayW || !overlayH) return false;
-    return window.NQDem.paint(overlayCtx, {
-      W: overlayW, H: overlayH, features: lastFeatures, geoToPixel: geoToPixel,
-      blend: "source-over", opacity: 0.52
-    });
-  }
-  function drawDemRelief() {
-    if (!window.NQDem || !overlayCtx || !overlayW || !overlayH) return false;
-    return window.NQDem.paint(overlayCtx, {
-      W: overlayW, H: overlayH, features: lastFeatures, geoToPixel: geoToPixel,
-      blend: "multiply", opacity: 0.24
-    });
-  }
-
   function drawPixelOverlay() {
     ensureOverlayCanvas();
     if (!overlayCanvas || !overlayCtx) return;
@@ -1533,7 +1357,6 @@ function renderLegend(data) {
     overlayH = H;
     overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
     overlayCtx.clearRect(0, 0, W, H);
-    drawDemBase();
     drawBoundaryOverlay();
     if (!hasActiveCropInView()) return;
     var spec = getRasterSpec();
@@ -1546,7 +1369,6 @@ function renderLegend(data) {
       var p1 = geoToPixel(spec.bbox[2], spec.bbox[1]);
       if (!p0 || !p1) { drawBoundaryOverlay(); return; }
       overlayCtx.clearRect(0, 0, W, H);
-      drawDemBase();
       var dw = p1[0] - p0[0], dh = p1[1] - p0[1];
       // 缩小时保留平滑过滤；放大显示像元时关闭插值，避免边缘糊成一片
       var upscaling = dw * overlayScale >= colored.width || dh * overlayScale >= colored.height;
@@ -1554,10 +1376,8 @@ function renderLegend(data) {
       overlayCtx.imageSmoothingQuality = "high";
       overlayCtx.drawImage(colored, p0[0], p0[1], dw, dh);
       clipOverlayToFeatures(lastFeatures);
-      drawDemRelief();
       drawBoundaryOverlay();
     }).catch(function (e) {
-      drawDemBase();
       drawBoundaryOverlay();
       console.warn("像元长势栅格加载失败：", e && e.message);
     });
@@ -1743,15 +1563,12 @@ function renderLegend(data) {
     var stageW = mapEl.clientWidth || 600;
     var stageH = mapEl.clientHeight || 400;
     var geoAspect;
-    var mapBBox;
     if (state.level === "country") {
       geoAspect = (135.5 - 73) / (54 - 15);
-      mapBBox = [[73, 15], [135.5, 54]];
     } else {
       var bb = lonLatBounds(feats);
       geoAspect = (bb && bb.latMax > bb.latMin)
         ? (bb.lonMax - bb.lonMin) / (bb.latMax - bb.latMin) : 1.5;
-      mapBBox = bb ? [[bb.lonMin, bb.latMin], [bb.lonMax, bb.latMax]] : [[73, 15], [135.5, 54]];
     }
     if (!isFinite(geoAspect) || geoAspect <= 0) geoAspect = 1.5;
     // ECharts 地图纵向比例 = 经纬宽高比 × aspectScale；0.75 为标准中国地图比例
@@ -1759,16 +1576,6 @@ function renderLegend(data) {
     var mapSize = mapAspect >= 1
       ? Math.min(stageW, stageH * mapAspect)
       : Math.min(stageH, stageW / mapAspect);
-    var mapCenter = ["50%", "50%"];
-    if (window.NQMapFit) {
-      var fit = window.NQMapFit.layout({
-        W: stageW, H: stageH, aspect: mapAspect, bbox: mapBBox, features: feats,
-        overlays: window.NQMapFit.overlays(mapEl, ["#mapLegend", "#mapSouthInset"], document, 4),
-        pad: 4
-      });
-      mapSize = fit.size;
-      mapCenter = fit.center;
-    }
 
     var mapSeries = {
       name: "分作物像元级长势",
@@ -1776,7 +1583,7 @@ function renderLegend(data) {
       map: MAP_NAME,
       roam: true,
       zoom: 1,
-      layoutCenter: mapCenter,
+      layoutCenter: ["50%", "50%"],
       layoutSize: Math.round(mapSize),
       aspectScale: 0.75,
       scaleLimit: { min: 0.8, max: 20 },
@@ -1813,9 +1620,9 @@ function renderLegend(data) {
           if (d.value == null) {
             var ek = emptyKind(d);
             var noDataMsg = ek === "off"
-              ? "该作物处于非生长期"
+              ? "所选旬该作物处于非生长期，不进行长势同比计算"
               : (ek === "s2"
-                ? "无有效 S2/HLS 像元（云/雪遮挡或缺景）"
+                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云/雪遮挡或缺景），不参与长势统计"
                 : "无该作物稳定种植分布");
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
               "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +
@@ -1823,12 +1630,16 @@ function renderLegend(data) {
           }
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
           var extra = d.level === "county"
-            ? "（有值像元 " + d.valid_px + " 个）"
-            : "（" + d.n_valid + " 个有值县均值）";
+            ? "（县界内有值像元 " + d.valid_px + " 个）"
+            : "（下辖 " + d.n_valid + " 个有值县级单元，算术平均）";
+          var caliber = d.level === "county"
+            ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
+            : "下辖有值县级单元算术平均，不按像元数/面积加权";
           return "<b>" + p.name + "</b>（" + regionLevelName(d.level) + "）" +
             "<br/>作物：" + escapeHtml(curCropName) +
             "<br/>长势等级：<span style='color:" + g.color + "'>" + g.key + "</span>" +
             "<br/>均值 P：<b>" + fmtDiff(d.value) + "</b> " + extra +
+            "<br/>口径：" + caliber +
             "<br/>" + adminCodeLine(d.gb, d.level);
         }
       },
@@ -2004,7 +1815,6 @@ function renderLegend(data) {
 
   // 缩放/拖动地图后，名称与指引线跟随重排
   chart.on("georoam", function () { scheduleLabels(); schedulePixelOverlay(); });
-  if (window.NQDem) window.NQDem.onReady(function () { schedulePixelOverlay(); });
 
   document.getElementById("btnUp").addEventListener("click", function () {
     if (btDrill) { resetTo("country"); return; }
@@ -2265,13 +2075,11 @@ function renderLegend(data) {
       freshEl.className = "data-fresh warn";
       return;
     }
-    var T = window.NQTime;
-    var t = T ? T.parse(gen) : new Date(gen);
-    var days = t ? Math.floor((Date.now() - t.getTime()) / 86400000) : null;
-    var dateStr = (T && T.fmtDate(gen)) || String(gen).slice(0, 10);
-    freshEl.textContent = (dateStr && dateStr !== "—" ? dateStr.slice(5) : String(gen).slice(5, 10)) +
+    var t = new Date(gen);
+    var days = isNaN(t.getTime()) ? null : Math.floor((Date.now() - t.getTime()) / 86400000);
+    freshEl.textContent = String(gen).slice(5, 10) +
       (days == null ? "" : (days > 0 ? "（" + days + " 天前）" : "（今日）"));
-    freshEl.title = "分作物像元级长势数据生成时间（北京时间），不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
+    freshEl.title = "分作物像元级长势数据生成时间，不是实时流；页面每 6 小时自动检查更新，也可点右上角刷新";
     freshEl.className = "data-fresh" + (days != null && days >= 2 ? " warn" : "");
     if (days != null && days >= 2) freshEl.textContent += " · 每6小时自动检查";
   }
@@ -2501,9 +2309,62 @@ function renderLegend(data) {
     PERIOD_PENDING = null;
     setBackfillButton(false);
   }
+  var NQ_TS_SCRIPT = "";
+  function loadTurnstileScript() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (NQ_TS_SCRIPT) return NQ_TS_SCRIPT;
+    NQ_TS_SCRIPT = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = function () { window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile_load_failed")); };
+      s.onerror = function () { reject(new Error("turnstile_load_failed")); };
+      document.head.appendChild(s);
+    });
+    return NQ_TS_SCRIPT;
+  }
+  function getTurnstileToken(ep) {
+    var root = String(ep).replace(/\/ensure.*$/, "");
+    var infoUrl = root + "/";
+    return fetch(infoUrl, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (cfg) {
+      if (!cfg || !cfg.turnstile_required) return "";
+      if (!cfg.turnstile_site_key) throw new Error("人机校验尚未配置，请联系管理员");
+      return loadTurnstileScript().then(function (ts) {
+        return new Promise(function (resolve, reject) {
+          var box = document.createElement("div");
+          box.style.display = "none";
+          document.body.appendChild(box);
+          var done = false;
+          var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            try { ts.remove(box); } catch (e) { box.remove(); }
+            reject(new Error("人机校验超时，请稍后重试"));
+          }, 40000);
+          var finish = function (fn, arg) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { ts.remove(box); } catch (e) { box.remove(); }
+            fn(arg);
+          };
+          var widget = ts.render(box, {
+            sitekey: cfg.turnstile_site_key,
+            size: "invisible",
+            callback: function (token) { finish(resolve, token); },
+            "error-callback": function () { finish(reject, new Error("人机校验失败，请刷新页面后重试")); },
+            "timeout-callback": function () { finish(reject, new Error("人机校验超时，请稍后重试")); }
+          });
+          try { ts.execute(widget); } catch (e) { finish(reject, e); }
+        });
+      });
+    });
+  }
   function pollPeriodReady(key) {
     stopPeriodPoll();
     var tries = 0;
+    // 工作流超时 360 分钟，轮询覆盖 6 小时；超时后保留 PERIOD_PENDING，再点“获取”可继续轮询
+    var maxTries = 1080;
     PERIOD_POLL = setInterval(function () {
       tries += 1;
       NQData.pixelHistory().then(function (m) {
@@ -2512,10 +2373,10 @@ function renderLegend(data) {
         if (key !== PERIOD_PENDING) { stopPeriodPoll(); return; }
         var e = m.periods && m.periods[key];
         if (!e || !e.base) {
-          if (tries >= 180) {
+          if (tries >= maxTries) {
             stopPeriodPoll();
             setBackfillButton(false);
-            setPeriodStatus("该期回算仍在排队或处理中，完成后刷新页面即可查看", true);
+            setPeriodStatus("该期回算仍在排队或处理中，完成后刷新页面或再次点击“获取”即可查看", true);
           }
           return;
         }
@@ -2528,7 +2389,7 @@ function renderLegend(data) {
   }
   function confirmBackfill(key) {
     var label = periodLabel(key) || key;
-    var msg = "“" + label + "”尚未生成。\n回算将消耗平台计算配额，是否确定回算？";
+    var msg = "“" + label + "”尚未生成。\n仅在该期没有缓存时才会触发回算；回算将消耗平台计算配额（免费额度有限），是否确定回算？";
     try { return window.confirm(msg); } catch (e) { return false; }
   }
   function requestBackfill(key) {
@@ -2539,19 +2400,24 @@ function renderLegend(data) {
     }
     if (PERIOD_PENDING === key) {
       setPeriodStatus("该期回算申请已提交，请等待完成", true);
+      if (!PERIOD_POLL) pollPeriodReady(key);
       return true;
     }
     PERIOD_PENDING = key;
     setBackfillButton(true);
-    setPeriodStatus("该期暂无结果，已提交回算申请（消耗配额）…", true, "回算申请已提交，完成后自动加载");
-    fetch(ep, {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", "X-NQ-Client": "web" },
-      body: JSON.stringify({ period: key })
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+    setPeriodStatus("该期暂无结果，正在进行人机校验并提交回算申请…", true, "回算申请已提交，完成后自动加载");
+    getTurnstileToken(ep).then(function (token) {
+      return fetch(ep, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-NQ-Client": "web" },
+        body: JSON.stringify({ period: key, turnstile_token: token })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.message) || ("HTTP " + r.status));
+          return j;
+        });
+      });
     }).then(function (j) {
       if (j && (j.status === "ready" || j.status === "exists")) {
         stopPeriodPollAndReset();
@@ -2562,10 +2428,12 @@ function renderLegend(data) {
         });
       } else if (j && j.status === "pending") {
         setPeriodStatus("该期回算已在队列中，请等待完成", true);
+      } else if (j && j.status === "queued") {
+        setPeriodStatus("回算申请已提交（消耗配额），通常需 30–120 分钟，完成后自动加载", true);
       }
     }).catch(function (e) {
       console.warn("回算申请失败：", e);
-      setPeriodStatus("回算申请失败，请稍后再试", true);
+      setPeriodStatus("回算申请失败：" + (e && e.message ? e.message : "请稍后再试"), true);
       stopPeriodPollAndReset();
     });
     pollPeriodReady(key);
