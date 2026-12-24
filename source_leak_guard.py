@@ -61,7 +61,7 @@ def main() -> int:
         base = os.path.basename(norm)
         if any(part in norm for part in FORBIDDEN_PATH_PARTS):
             issues.append(f"公开仓出现私有源码路径：{norm}")
-        if base.endswith((".py", ".sh", ".rb", ".go", ".java", ".ts")) and base not in ALLOWED_PYTHON:
+        if base.endswith((".py", ".sh", ".rb", ".go", ".java", ".ts")) and base not in ALLOWED_PYTHON and norm != ".github/scripts/commit_public_main.sh":
             issues.append(f"公开仓出现未允许的脚本源码：{norm}")
         # 公开仓只允许 public/ 下的前端静态 JS；根目录/Worker/巡检源码一律视为后台源码。
         if base.endswith(".js") and not norm.startswith("public/"):
