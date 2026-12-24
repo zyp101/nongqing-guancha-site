@@ -1,0 +1,177 @@
+name: 备用轨：GEE Sentinel-2 250 m 像元长势（公开 runner）
+
+# 原私有仓备用轨迁移到公开仓免费 runner；也可由公开 PC 主轨失败时触发。
+# 数据：Google Earth Engine COPERNICUS/S2_SR_HARMONIZED（B8/B4, SCL 4/5/7）。
+# 源代码通过 SRC_READ_DEPLOY_KEY 只读、稀疏检出私有仓，不进入公开仓；
+# GEE 凭据使用公开仓 Actions Secret EE_GOOGLE_CREDENTIALS。
+# 产物格式与 PC 主轨完全一致，直接复用公开仓主轨 merge / 分作物 / 统计 / 归档 / 部署链路。
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "合并后是否归档并提交到 main（true/false）"
+        default: "true"
+      prov:
+        description: "只跑某省测试（如 34）；留空=全国 32 省"
+        default: ""
+      period:
+        description: "追溯期次 YYYY-MM-1/2/3；留空=当前日期上一旬"
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: refresh-pixel-growth-gee-public
+  cancel-in-progress: false
+
+jobs:
+  province:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        prov: ${{ (inputs.prov != '' && fromJSON(format('["{0}"]', inputs.prov))) || fromJSON('["11","12","13","14","15","21","22","23","31","32","33","34","35","36","37","41","42","43","44","45","46","50","51","52","53","54","61","62","63","64","65","71"]') }}
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: 安装依赖
+        run: pip install --quiet earthengine-api google-auth google-auth-httplib2 google-api-python-client numpy rasterio shapely pyproj
+      - name: 写入 GEE 凭据
+        env:
+          EE_CRED_JSON: ${{ secrets.EE_GOOGLE_CREDENTIALS }}
+        run: |
+          if [ -z "$EE_CRED_JSON" ]; then echo "缺少公开仓 Secret EE_GOOGLE_CREDENTIALS" >&2; exit 1; fi
+          python - <<'PY'
+          import os
+          d = os.path.join(os.path.expanduser('~'), '.config', 'earthengine')
+          os.makedirs(d, exist_ok=True)
+          p = os.path.join(d, 'credentials')
+          open(p, 'w', encoding='utf-8').write(os.environ['EE_CRED_JSON'])
+          os.chmod(p, 0o600)
+          PY
+      - name: 计算本省 GEE 250 m 像元长势
+        env:
+          EE_PROJECT: my-project-35852-zsd
+          PERIOD: ${{ inputs.period }}
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          if [ -n "$PERIOD" ]; then
+            python -u src/refresh_pixel_growth_gee.py --prov "${{ matrix.prov }}" --out-dir out --period "$PERIOD"
+          else
+            python -u src/refresh_pixel_growth_gee.py --prov "${{ matrix.prov }}" --out-dir out
+          fi
+      - name: 上传本省结果
+        uses: actions/upload-artifact@v5
+        with:
+          name: pixel-gee-${{ matrix.prov }}
+          path: out/
+          retention-days: 14
+
+  merge:
+    needs: province
+    if: always() && !cancelled() && needs.province.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出公开站点仓（完整，用于更新历史与 public 数据）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: 安装依赖
+        run: pip install --quiet numpy rasterio shapely pyproj boto3
+      - name: 下载各省结果
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: pixel-gee-*
+          merge-multiple: true
+      - name: 合并、分作物统计并归档到公开仓历史
+        id: merge
+        env:
+          STRICT: ${{ (inputs.prov == '' && inputs.publish == 'true') && 'true' || 'false' }}
+          PERIOD: ${{ inputs.period }}
+          PIXEL_DATA_SOURCE: "Google Earth Engine · Sentinel-2 SR Harmonized (B8/B4, SCL 4/5/7)"
+          PYTHONPATH: ${{ github.workspace }}/src
+          NQ_GEO_DIR: ${{ github.workspace }}/public/geo
+        run: |
+          set -euo pipefail
+          if [ -n "$PERIOD" ]; then
+            python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict "$STRICT" --period "$PERIOD"
+          else
+            python -u src/refresh_pixel_growth.py --merge --in-dir artifacts --out-dir pixel_growth --strict "$STRICT"
+          fi
+          PERIOD=$(python -c "import json; print(json.load(open('pixel_growth/meta.json', encoding='utf-8'))['period'])")
+          echo "本期期次：$PERIOD"
+          echo "period=$PERIOD" >> "$GITHUB_OUTPUT"
+          python -u src/rebuild_pixel_national.py --dir pixel_growth
+          python -u src/build_crop_pixel_growth.py --dir pixel_growth --geo-dir public/geo
+          python -u src/build_crop_admin_stats.py --dir pixel_growth --geo-dir public/geo
+          if [ "${{ inputs.prov }}" = "" ] && [ "${{ inputs.publish }}" = "true" ]; then
+            python -u src/archive_pixel_growth.py \
+              --dir pixel_growth \
+              --period "$PERIOD" \
+              --manifest pixel_growth_history.json \
+              --history-dir pixel_growth_history \
+              --history-mirror-dir public/data/pixel-growth-history \
+              --keep-history 18 \
+              --backend github \
+              --raw-base "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history"
+            cp pixel_growth_history.json public/data/pixel-growth-history.json
+            NEW_LATEST=$(python -c "import json; print(json.load(open('pixel_growth_history.json', encoding='utf-8')).get('latest') or '')")
+            if [ "$NEW_LATEST" = "$PERIOD" ]; then
+              rm -rf public/data/pixel-growth
+              cp -r pixel_growth public/data/pixel-growth
+              echo "目标期为最新期，已同步 public/data/pixel-growth"
+            else
+              echo "历史补算完成：$PERIOD（当前最新期仍为 $NEW_LATEST）"
+            fi
+            python -u src/bump_versions.py
+          else
+            echo "测试或 publish=false：不归档、不修改公开数据"
+          fi
+      - name: 提交并推送公开仓 main
+        id: commit
+        if: ${{ inputs.prov == '' && inputs.publish == 'true' }}
+        run: |
+          bash .github/scripts/commit_public_main.sh \
+            "chore(gee-backup): 归档 GEE 备用像元长势 ${{ steps.merge.outputs.period }}" \
+            src/bump_versions.py pixel_growth_history pixel_growth_history.json public
+      - name: 触发统一部署（gh-pages + Workers）
+        if: ${{ inputs.prov == '' && inputs.publish == 'true' && steps.commit.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main

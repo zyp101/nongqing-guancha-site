@@ -1,0 +1,469 @@
+name: 250m 作物先验重建（公开 runner，私有源码只读检出）
+
+# 原私有仓年度重任务迁移到公开仓免费 runner。
+# 源代码通过 SRC_READ_DEPLOY_KEY 只读、稀疏检出私有仓，不在公开仓保存；
+# 只把最终公开产物 crop_masks_250m/ 提交回公开仓 main。
+# 水稻 zip、GEE 凭据等来源凭据均通过公开仓 Secrets / Variables 注入，不写入仓库。
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "test-anhui / all / xj-cotton"
+        required: true
+        default: "test-anhui"
+      reuse_run_id:
+        description: "可选：复用已有 run 的 rice-250m / wheat-250m 产物"
+        required: false
+        default: ""
+      rice_zip_url:
+        description: "可选：NESDC 2025 水稻 zip 的临时下载地址（未填 reuse_run_id 时必填）"
+        required: false
+        default: ""
+      rice_drive_id:
+        description: "可选：Google Drive 上的水稻 zip 文件 ID（默认读公开仓变量 CROP_SRC_RICE_DRIVE_ID）"
+        required: false
+        default: ""
+  schedule:
+    # 每年 1 月 16 日 02:00（北京时间）自动重建一次；新源发布后可手动 dispatch
+    - cron: "0 18 15 1 *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: build-crop-masks-public
+  cancel-in-progress: false
+
+jobs:
+  rice:
+    if: ${{ github.event_name == 'schedule' || inputs.action == 'test-anhui' || inputs.action == 'all' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        if: ${{ steps.reuse_rice.outputs.ok != '1' }}
+        run: python3 -m pip install -q rasterio numpy requests google-auth google-auth-httplib2 google-api-python-client
+      - name: Try reuse rice-250m artifact from earlier run
+        id: reuse_rice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/rice250
+          ok=0
+          if [ -n "${{ inputs.reuse_run_id }}" ] && gh run download "${{ inputs.reuse_run_id }}" -n rice-250m -D work/old 2>/dev/null; then
+            cp work/old/*.tif work/rice250/ 2>/dev/null && ok=1
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          ls -lh work/rice250 2>/dev/null || true
+      - name: Download NESDC rice zip (URL or private Drive)
+        if: ${{ steps.reuse_rice.outputs.ok != '1' }}
+        env:
+          RICE_ZIP_URL: ${{ inputs.rice_zip_url }}
+          RICE_DRIVE_ID: ${{ inputs.rice_drive_id || vars.CROP_SRC_RICE_DRIVE_ID }}
+          EE_CRED_JSON: ${{ secrets.EE_GOOGLE_CREDENTIALS }}
+        run: |
+          mkdir -p work
+          if [ -n "$RICE_ZIP_URL" ]; then
+            curl -sS -L --fail --retry 3 -A "Mozilla/5.0" -o work/rice.zip "$RICE_ZIP_URL"
+          elif [ -n "$RICE_DRIVE_ID" ]; then
+            if [ -n "$EE_CRED_JSON" ]; then
+              python3 - <<'PY'
+          import os
+          d = os.path.join(os.path.expanduser('~'), '.config', 'earthengine')
+          os.makedirs(d, exist_ok=True)
+          p = os.path.join(d, 'credentials')
+          open(p, 'w', encoding='utf-8').write(os.environ['EE_CRED_JSON'])
+          os.chmod(p, 0o600)
+          PY
+            fi
+            python3 src/download_drive_source.py --file-id "$RICE_DRIVE_ID" --out work/rice.zip
+          else
+            echo "未配置水稻源：请设置公开仓变量 CROP_SRC_RICE_DRIVE_ID（私有 Google Drive 上的 NESDC 水稻 zip），或手动填 rice_zip_url" >&2
+            exit 1
+          fi
+          ls -lh work/rice.zip
+      - name: Build two-class rice masks (250m)
+        if: ${{ steps.reuse_rice.outputs.ok != '1' }}
+        run: |
+          python3 src/build_crop_masks_250m.py rice-zip --zip work/rice.zip --out-dir work/rice250 --tmp work/tmp
+          rm -f work/rice.zip
+          ls -lh work/rice250
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rice-250m
+          path: work/rice250/*.tif
+          retention-days: 14
+
+  wheat-year:
+    if: ${{ (github.event_name == 'schedule' || inputs.action == 'test-anhui' || inputs.action == 'all') && inputs.reuse_run_id == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {year: 2018, fid: 53950754}
+          - {year: 2019, fid: 53950862}
+          - {year: 2020, fid: 53951060}
+          - {year: 2021, fid: 53951303}
+          - {year: 2022, fid: 53951807}
+          - {year: 2023, fid: 53954525}
+          - {year: 2024, fid: 53955743}
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install gdal + python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin p7zip-full
+          python3 -m pip install -q rasterio numpy
+      - name: Download CN_Wheat10 ${{ matrix.year }}
+        run: |
+          mkdir -p work/extract work/out work/tmp
+          curl -sS -L --fail --retry 3 -A "Mozilla/5.0" -o work/w.rar \
+            "https://figshare.com/ndownloader/files/${{ matrix.fid }}"
+          ls -lh work/w.rar
+          df -h / | tail -1
+      - name: Extract + warp to 250m
+        run: |
+          7z x -y -owork/extract work/w.rar >/dev/null
+          rm -f work/w.rar
+          WW=$(find work/extract -name '*WW_H.tif' | head -1)
+          SW=$(find work/extract -name '*SW_H.tif' | head -1)
+          echo "WW=$WW"; echo "SW=$SW"; ls -lh "$WW" "$SW"
+          python3 src/build_crop_masks_250m.py wheat-year --year ${{ matrix.year }} --ww "$WW" --sw "$SW" --out-dir work/out --tmp work/tmp
+          rm -rf work/extract
+          ls -lh work/out
+          df -h / | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheat-${{ matrix.year }}
+          path: work/out/*.tif
+          retention-days: 14
+
+  xj-cotton-year:
+    if: ${{ github.event_name == 'schedule' || inputs.action == 'all' || inputs.action == 'xj-cotton' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {year: 2018, zip: Cotton_2018_TOA_10m_filter.zip}
+          - {year: 2019, zip: Cotton_2019_BOA_10m_filter.zip}
+          - {year: 2020, zip: Cotton_2020_BOA_10m_filter.zip}
+          - {year: 2021, zip: Cotton_2021_BOA_10m_filter.zip}
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy shapely
+      - name: Download XJ_COTTON10 ${{ matrix.year }}
+        run: |
+          mkdir -p work/zip work/out work/tmp
+          curl -sS -L --fail --retry 3 -A "Mozilla/5.0" -o "work/zip/${{ matrix.zip }}" \
+            "https://zenodo.org/api/records/7856467/files/${{ matrix.zip }}/content"
+          ls -lh "work/zip/${{ matrix.zip }}"
+      - name: Build 250m XJ cotton ${{ matrix.year }}
+        run: |
+          python3 src/build_crop_masks_250m.py xj-cotton-year --year ${{ matrix.year }} \
+            --zip "work/zip/${{ matrix.zip }}" --out-dir work/out --tmp work/tmp --prov 65
+          ls -lh work/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xj-cotton-${{ matrix.year }}
+          path: work/out/xj_cotton_${{ matrix.year }}.tif
+          retention-days: 14
+
+  xj-cotton-merge:
+    needs: [xj-cotton-year]
+    if: ${{ always() && !failure() && !cancelled() && (github.event_name == 'schedule' || inputs.action == 'all' || inputs.action == 'xj-cotton') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: xj-cotton-20*
+          path: years
+          merge-multiple: true
+      - name: Merge XJ_COTTON10 years with multi-year frequency rule
+        run: |
+          find years -name 'xj_cotton_*.tif' -ls
+          python3 src/build_crop_masks_250m.py xj-cotton-merge --in-dir years --out work/xj_cotton_250m.tif
+          ls -lh work/xj_cotton_250m.tif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xj-cotton-250m
+          path: work/xj_cotton_250m.tif
+          retention-days: 14
+
+  patch-xj-cotton:
+    needs: [xj-cotton-merge]
+    if: ${{ always() && !failure() && !cancelled() && inputs.action == 'xj-cotton' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy shapely
+      - uses: actions/download-artifact@v4
+        with:
+          name: xj-cotton-250m
+          path: work
+      - name: Patch Xinjiang county npz cotton arrays
+        run: |
+          python3 src/build_crop_masks_250m.py patch-xj-cotton \
+            --mask work/xj_cotton_250m.tif --masks-dir crop_masks_250m --prov 65
+          du -sh crop_masks_250m/65
+      - name: 提交新疆棉花先验掩膜到公开仓
+        id: commit
+        run: |
+          bash .github/scripts/commit_public_main.sh \
+            "feat: 新疆棉花先验改用 XJ_COTTON10 多年稳定掩膜" - crop_masks_250m
+
+  wheat-merge:
+    needs: [wheat-year, rice]
+    if: ${{ always() && !failure() && !cancelled() && (github.event_name == 'schedule' || inputs.action == 'test-anhui' || inputs.action == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy
+      - name: Reuse rice/wheat artifacts from earlier run
+        if: ${{ inputs.reuse_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/old years
+          if gh run download "${{ inputs.reuse_run_id }}" -n wheat-250m -D work/old 2>/dev/null; then
+            cp work/old/wheat_250m.tif wheat_250m.tif
+          else
+            gh run download "${{ inputs.reuse_run_id }}" -p 'wheat-*' -D work/wy
+            find work/wy -name 'wheat_*.tif' -exec cp {} years/ \;
+            python3 src/build_crop_masks_250m.py wheat-merge --in-dir years --out wheat_250m.tif
+          fi
+          ls -lh wheat_250m.tif
+      - name: Download wheat-year artifacts
+        if: ${{ inputs.reuse_run_id == '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheat-*
+          path: years
+          merge-multiple: true
+      - name: Merge 7 years with stable-area threshold
+        if: ${{ inputs.reuse_run_id == '' }}
+        run: |
+          ls -lh years
+          python3 src/build_crop_masks_250m.py wheat-merge --in-dir years --out wheat_250m.tif
+          ls -lh wheat_250m.tif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheat-250m
+          path: wheat_250m.tif
+          retention-days: 14
+
+  province-test:
+    needs: [wheat-merge, rice]
+    if: ${{ !failure() && !cancelled() && inputs.action == 'test-anhui' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy remotezip shapely
+      - uses: actions/download-artifact@v4
+        with: {name: wheat-250m, path: work/in}
+      - uses: actions/download-artifact@v4
+        with: {name: rice-250m, path: work/in}
+      - name: Build Anhui county masks
+        run: |
+          python3 src/build_crop_masks_250m.py province --prov 34 --wheat work/in/wheat_250m.tif --rice work/in --out-dir crop_masks_250m/34 --tmp work/tmp
+          ls -lh crop_masks_250m/34 | head
+          du -sh crop_masks_250m/34
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crop-mask-test-34
+          path: crop_masks_250m/34
+          retention-days: 14
+
+  province-all:
+    needs: [wheat-merge, rice, xj-cotton-merge]
+    if: ${{ always() && !failure() && !cancelled() && (github.event_name == 'schedule' || inputs.action == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        prov: ["11","12","13","14","15","21","22","23","31","32","33","34","35","36","37","41","42","43","44","45","46","50","51","52","53","54","61","62","63","64","65","71","81","82"]
+    steps:
+      - name: 检出私有计算脚本（只读）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+          sparse-checkout-cone-mode: false
+      - name: Install python deps
+        run: python3 -m pip install -q rasterio numpy remotezip shapely
+      - uses: actions/download-artifact@v4
+        with: {name: wheat-250m, path: work/in}
+      - uses: actions/download-artifact@v4
+        with: {name: rice-250m, path: work/in}
+      - uses: actions/download-artifact@v4
+        with: {name: xj-cotton-250m, path: work/in}
+      - name: Build ${{ matrix.prov }} county masks
+        run: |
+          python3 src/build_crop_masks_250m.py province --prov ${{ matrix.prov }} --wheat work/in/wheat_250m.tif --rice work/in --xj-cotton work/in/xj_cotton_250m.tif --out-dir crop_masks_250m/${{ matrix.prov }} --tmp work/tmp
+          du -sh crop_masks_250m/${{ matrix.prov }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crop-mask-${{ matrix.prov }}
+          path: crop_masks_250m/${{ matrix.prov }}
+          retention-days: 14
+
+  commit-all:
+    needs: [province-all]
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'schedule' || inputs.action == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Install validation deps
+        run: python3 -m pip install -q numpy
+      - name: Download all province artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/masks
+          gh run download "$GITHUB_RUN_ID" -p 'crop-mask-*' -D /tmp/masks
+          rm -rf crop_masks_250m
+          mkdir -p crop_masks_250m
+          for d in /tmp/masks/crop-mask-*; do
+            prov="${d##*-}"
+            mkdir -p "crop_masks_250m/$prov"
+            cp "$d"/*.npz "crop_masks_250m/$prov/"
+          done
+          du -sh crop_masks_250m
+          find crop_masks_250m -name '*.npz' | wc -l
+      - name: Validate rebuilt masks
+        run: |
+          python3 - <<'PY'
+          import glob, sys, numpy as np
+          files = sorted(glob.glob('crop_masks_250m/*/*.npz'))
+          provs = {p.replace('\\', '/').split('/')[-2] for p in files}
+          keys = {'winter_wheat','spring_wheat','middle_rice','late_rice','maize','soybean','rapeseed','sugarcane','cotton'}
+          if len(provs) < 32 or len(files) < 2700:
+              raise SystemExit(f"掩膜规模异常：{len(provs)} 省，{len(files)} 县文件")
+          bad = []
+          for f in files:
+              z = np.load(f, allow_pickle=True)
+              missing = keys - set(z.files)
+              if missing:
+                  bad.append((f, sorted(missing)))
+                  if len(bad) >= 5:
+                      break
+          if bad:
+              print(bad, file=sys.stderr)
+              raise SystemExit("掩膜数组缺失")
+          print(f"校验通过：{len(provs)} 省，{len(files)} 个县文件，9 类作物键齐全")
+          PY
+      - name: 提交重建后的作物先验掩膜到公开仓
+        id: commit
+        run: |
+          bash .github/scripts/commit_public_main.sh \
+            "chore: 自动重建 250m 县级作物先验掩膜" - crop_masks_250m
+      - name: 先验更新后重算最新旬像元长势（公开仓）
+        if: ${{ steps.commit.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run manual-pixel-backfill.yml --ref main -f publish=true

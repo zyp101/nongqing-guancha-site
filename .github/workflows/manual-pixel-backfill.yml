@@ -255,3 +255,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-static-site.yml --ref main
+
+  fallback:
+    needs: [guard, province, merge]
+    if: ${{ always() && !cancelled() && needs.guard.outputs.run_needed == 'true' && (needs.province.result != 'success' || needs.merge.result != 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: 主轨失败时触发公开 GEE 备用轨
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERIOD: ${{ inputs.period }}
+          PROV: ${{ inputs.prov }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --ref main -f publish=true)
+          if [ -n "${PERIOD:-}" ]; then args+=(-f "period=$PERIOD"); fi
+          if [ -n "${PROV:-}" ]; then args+=(-f "prov=$PROV"); fi
+          gh workflow run refresh-pixel-growth-gee.yml "${args[@]}"
