@@ -285,6 +285,11 @@
 .nq-g-right .nq-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .nq-g-right .nq-kpi b{font-size:18px}
 .nq-g-right .nq-card{flex:0 0 auto}
+/* 物候进度：县级明细卡片填满右侧剩余高度，表格内部滚动，避免面板底部留白 */
+.nq-g-right-scroll .nq-g-fill-card{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.nq-g-right-scroll .nq-g-fill-card>.nq-card-head{flex:0 0 auto}
+.nq-g-right-scroll .nq-g-fill-card .nq-table-wrap{flex:1 1 0;min-height:0;max-height:none;overflow:auto}
+
 @media (max-width:1024px){
   .nq-growth-sub,.nq-disaster-sub,.nq-agromet-view{overflow:auto;padding:10px 12px 16px}
   .nq-growth-split{height:auto;grid-template-columns:1fr}
