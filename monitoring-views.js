@@ -125,7 +125,7 @@
   function table(headers, rows, opts) {
     opts = opts || {};
     if (!rows || !rows.length) return '<div class="nq-empty">' + esc(opts.empty || "暂无数据") + "</div>";
-    return '<div class="nq-table-wrap" style="' + (opts.maxHeight ? "max-height:" + opts.maxHeight + "px" : "") + '"><table class="nq-table"><thead><tr>' +
+    return '<div class="nq-table-wrap' + (opts.fill ? ' nq-table-fill' : '') + '" style="' + (opts.maxHeight ? "max-height:" + opts.maxHeight + "px" : "") + '"><table class="nq-table"><thead><tr>' +
       headers.map(function (h) { return "<th" + (h.num ? ' class="num"' : "") + ">" + esc(h.label || h) + "</th>"; }).join("") +
       "</tr></thead><tbody>" + rows.map(function (r) {
         return "<tr>" + r.map(function (c, i) {
@@ -1086,8 +1086,8 @@
       var rightBody = phInsight +
         '<div class="nq-card"><div class="nq-card-head"><h3>各物候阶段县级数量</h3><span>' + esc(crop) + " · " + total + " 个县级记录</span></div>" +
           bars(dist.slice(0, 12), { digits: 0 }) + "</div>" +
-        '<div class="nq-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 共 " + total + " 条（显示前 " + tableRows.length + "）</span></div>" +
-          table([{ label: "省份" }, { label: "县名" }, { label: "当前物候阶段" }, { label: "遥感校验结果" }, { label: "遥感 P", num: true }, { label: "说明" }], tableRows, { maxHeight: 300, empty: "当前范围无记录" }) +
+        '<div class="nq-card nq-g-fill-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 共 " + total + " 条（显示前 " + tableRows.length + "）</span></div>" +
+          table([{ label: "省份" }, { label: "县名" }, { label: "当前物候阶段" }, { label: "遥感校验结果" }, { label: "遥感 P", num: true }, { label: "说明" }], tableRows, { fill: true, empty: "当前范围无记录" }) +
         "</div>";
 
       var leftSummary =
