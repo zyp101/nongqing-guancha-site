@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: refresh-light-climate
@@ -153,5 +154,12 @@ jobs:
         run: python src/bump_versions.py
 
       - name: 提交并推送公开仓 main
+        id: commit
         run: |
           bash .github/scripts/commit_public_main.sh "chore(climate): 每日刷新农业气象/气候快照" src/bump_versions.py public
+
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main

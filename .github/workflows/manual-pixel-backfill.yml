@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: pixel-growth-${{ github.event_name }}
@@ -247,3 +248,9 @@ jobs:
             MSG="chore(backfill): 按需回算像元长势历史期 ${{ steps.merge.outputs.period }}"
           fi
           bash .github/scripts/commit_public_main.sh "$MSG" src/bump_versions.py pixel_growth_history pixel_growth_history.json public
+
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main
