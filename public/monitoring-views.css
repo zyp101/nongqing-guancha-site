@@ -302,6 +302,8 @@
   .nq-g-map-card{height:52vh;min-height:330px;flex:0 0 auto}
   .nq-g-legend{max-width:min(calc(100% - 34px),300px);bottom:22px}
   .nq-g-right-scroll{overflow:visible}
+  .nq-g-right-scroll .nq-g-fill-card{flex:0 0 auto}
+  .nq-g-right-scroll .nq-g-fill-card .nq-table-wrap{flex:0 0 auto;max-height:445px}
 }
 @media (max-width:720px){
   .nq-g-map-card{height:56vh;min-height:360px}
