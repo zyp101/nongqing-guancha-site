@@ -11,20 +11,20 @@
     "source": "Open-Meteo（forecast + ERA5）· 34 省面积加权（省界球面面积）"
   },
   "disaster": {
-    "built_at": "2026-12-24T19:07:39+08:00",
+    "built_at": "2026-12-25T07:08:24+08:00",
     "data_timing": {
-      "built_at": "2026-12-24T19:07:39+08:00",
+      "built_at": "2026-12-25T07:08:24+08:00",
       "era5_land_cutoff": "2026-12-16",
       "imerg_cutoff": "",
       "quick_response_note": "快速响应以 0.1° 气象格点层（ERA5-Land / IMERG）为主，页面标注数据截止时间；遥感像元层（MODIS）存在云/重访滞后，仅作滞后展示参考。"
     },
     "era_cutoff": "2026-12-16",
-    "generated_at": "2026-12-24T19:07:29+08:00",
+    "generated_at": "2026-12-25T07:08:16+08:00",
     "provider": "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样 + Open-Meteo 24h/72h 回退",
     "provider_class": "github_openmeteo_fallback",
     "soil_moisture": {
       "cutoff": "2026-12-16",
-      "generated_at": "2026-12-24T19:07:29+08:00",
+      "generated_at": "2026-12-25T07:08:16+08:00",
       "source": "ECMWF ERA5-Land 逐日聚合（volumetric_soil_water_layer_1，0–7 cm 表层土壤湿度，0.1° 格点）",
       "window": "近 5 天均值，对比前 10 年同日历窗口均值与标准差"
     },
