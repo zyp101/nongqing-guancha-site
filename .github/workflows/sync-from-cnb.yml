@@ -4,7 +4,7 @@ name: 从 CNB 镜像同步最新数据（备用通道兜底）
 # 本工作流每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
 #   - 先做完整性校验（必需文件/PNG/JSON/期次/严格窗口/来源），不完整直接保留本地；
 #   - 长势按期次 + generated_at + 来源等级比较，只进不退；灾害按 generated_at + 来源等级比较；
-#   - 历史长势按期合并，保留全部历史期（不再裁剪 18 期），保留 GitHub 独有历史期；
+#   - 历史长势按期合并，默认保留最近 18 期，保留 GitHub 独有历史期；
 #   - 拒绝 peer_fallback / 本平台回传数据回灌，避免两平台来回覆盖；
 #   - 仅提交公开仓 main，由 deploy-static-site.yml 统一发布 gh-pages 与 Workers（单一发布入口）。
 
@@ -24,6 +24,9 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: public-main-commit
+      cancel-in-progress: false
     steps:
       - name: 检出公开站点仓
         uses: actions/checkout@v4

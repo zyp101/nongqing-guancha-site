@@ -1,0 +1,73 @@
+name: 安全基线巡检（公开仓执行）
+
+# 每日安全检查移到公开仓免费 runner；公开仓基线 + 私有仓工作流白名单本地一致性校验。
+# 私有仓账号/仓库权限基线仍可在私有仓手动触发 security-guard.yml 全量巡检。
+on:
+  schedule:
+    - cron: "0 0 * * *" # 每日 08:00（北京时间）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-guard-public
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+
+      - name: 检出私有源码（只读部署密钥，仅取巡检脚本与工作流清单）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            security_guard.py
+            .github/workflows
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安全基线检查（公开仓 + 工作流白名单本地校验）
+        id: guard
+        env:
+          SECURITY_GUARD_PUBLIC_ONLY: "1"
+          NQ_WORKFLOWS_DIR: ${{ github.workspace }}/src/.github/workflows
+        run: |
+          set +e
+          python src/security_guard.py > guard_out.txt 2>&1
+          code=$?
+          cat guard_out.txt
+          cp guard_out.txt report.txt
+          if [ "$code" -eq 0 ]; then changed="false"; else changed="true"; fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 安全基线巡检：$([ "$changed" = "true" ] && echo 有变更 || echo 正常)"
+            echo '```'
+            cat guard_out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: 上传巡检报告
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: security-guard-report
+          path: |
+            report.txt
+            guard_out.txt
+          retention-days: 90
+          if-no-files-found: warn

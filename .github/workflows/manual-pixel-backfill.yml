@@ -157,6 +157,9 @@ jobs:
 
   merge:
     needs: [guard, province]
+    concurrency:
+      group: public-main-commit
+      cancel-in-progress: false
     if: ${{ always() && !cancelled() && needs.guard.outputs.run_needed == 'true' && needs.province.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -221,6 +224,7 @@ jobs:
             --manifest pixel_growth_history.json \
             --history-dir pixel_growth_history \
             --history-mirror-dir public/data/pixel-growth-history \
+            --keep-history 18 \
             --backend github \
             --raw-base "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history"
           cp pixel_growth_history.json public/data/pixel-growth-history.json

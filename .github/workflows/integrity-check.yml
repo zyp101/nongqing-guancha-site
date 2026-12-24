@@ -1,0 +1,67 @@
+name: 完整性与署名核对（公开仓执行）
+
+# 轻量核对，移到公开仓免费 runner 执行；私有源码只读检出，不向公开仓写入任何文件。
+on:
+  schedule:
+    - cron: "0 1 * * 1" # 每周一 09:00（北京时间）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-check-public
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+
+      - name: 检出私有源码（只读部署密钥，仅用于运行核对脚本）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            integrity_check.py
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 运行完整性与署名核对
+        id: check
+        run: |
+          set +e
+          python src/integrity_check.py > report.txt 2>&1
+          code=$?
+          cat report.txt
+          if [ "$code" -eq 0 ]; then status="未发现异常"; else status="发现异常"; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 农情观察每周核对：$status"
+            echo '```'
+            cat report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: 上传核对报告与快照
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: integrity-report
+          path: |
+            report.txt
+            src/integrity_out/
+          retention-days: 90
+          if-no-files-found: warn
