@@ -1,0 +1,61 @@
+{
+ "prov": "43",
+ "period": "2026-12-1",
+ "period_label": "2026年12月上旬",
+ "file": "43.png",
+ "bbox": [
+  108.78148933045176,
+  24.634050878767194,
+  114.25447519894986,
+  30.12949462936828
+ ],
+ "width": 2437,
+ "height": 2447,
+ "res": 0.0022457882102987687,
+ "year": 2026,
+ "prev_year": 2025,
+ "window": "12-01~12-10",
+ "window_cur": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "window_prev": [
+  "2025-12-01",
+  "2025-12-11"
+ ],
+ "window_primary": [
+  "2026-12-01",
+  "2026-12-11"
+ ],
+ "strict_window": true,
+ "window_pad_days": 0,
+ "hls_fallback": true,
+ "hls_filled_cur_px": 145464,
+ "hls_filled_prev_px": 315152,
+ "hls_tiles": 28,
+ "modis_gap_fill": false,
+ "modis_filled_px": 0,
+ "modis_items": [],
+ "modis_note": "MODIS 补测默认关闭（PIXEL_MODIS_GAP_FILL=0）；无有效 S2/HLS 的耕地像元保持空白",
+ "gap_px": 395071,
+ "cur_scenes": 202,
+ "prev_scenes": 205,
+ "valid_px": 244445,
+ "mean_p": 0.099733,
+ "class_px": [
+  26525,
+  100351,
+  117569
+ ],
+ "formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
+ "grade_bins": [
+  -0.1,
+  0.1
+ ],
+ "enc_min": -1.0,
+ "enc_max": 1.0,
+ "nodata": 255,
+ "png_bytes": 377777,
+ "runtime_sec": 3481.9,
+ "recompute": "strict_parallel_full_scenes"
+}
