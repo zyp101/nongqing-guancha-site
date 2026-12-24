@@ -9,7 +9,7 @@ name: 每日轻量刷新·农业气象（气候快照）
 
 on:
   schedule:
-    - cron: "40 1 * * *" # 北京时间 09:40：农业气象/气候快照
+    - cron: "0 17 * * *" # 北京时间 01:00：农业气象/气候快照（GitHub 主通道先跑）
   workflow_dispatch:
 
 permissions:

@@ -5,12 +5,13 @@ name: 从 CNB 镜像同步最新数据（备用通道兜底）
 #   - 先做完整性校验（必需文件/PNG/JSON/期次/严格窗口/来源），不完整直接保留本地；
 #   - 长势按期次 + generated_at + 来源等级比较，只进不退；灾害按 generated_at + 来源等级比较；
 #   - 历史长势按期合并，默认保留最近 18 期，保留 GitHub 独有历史期；
+#   - 气候快照与农气数据按 generated_at 只进不退，同步后重算版本指纹；
 #   - 拒绝 peer_fallback / 本平台回传数据回灌，避免两平台来回覆盖；
 #   - 仅提交公开仓 main，由 deploy-static-site.yml 统一发布 gh-pages 与 Workers（单一发布入口）。
 
 on:
   schedule:
-    - cron: "30 4 * * *"   # 每日 12:30 北京时间，避开 CNB 定时任务；有更新才提交
+    - cron: "0 13 * * *"   # 每日 21:00 北京时间：GitHub 01:00/02:20、CNB 13:00/13:40 之后留足重试与同步窗口
   workflow_dispatch:
 
 permissions:
@@ -55,6 +56,9 @@ jobs:
       - name: 校验并同步比 GitHub 更新的数据组
         run: |
           python3 sync_from_cnb.py --cnb-root /tmp/cnb-site --dest-root .
+
+      - name: 更新资源版本指纹与 health.json
+        run: python3 src/bump_versions.py
 
       - name: 有差异才提交并推送 main
         id: commit

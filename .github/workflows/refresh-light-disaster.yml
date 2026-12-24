@@ -8,7 +8,7 @@ name: 每日轻量刷新·灾害监测（Open-Meteo 回退通道）
 
 on:
   schedule:
-    - cron: "20 3 * * *" # 北京时间 11:20：灾害监测轻量数据
+    - cron: "20 18 * * *" # 北京时间 02:20：灾害监测轻量数据（GitHub 主通道先跑）
   workflow_dispatch:
 
 permissions:

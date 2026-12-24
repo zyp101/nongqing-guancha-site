@@ -29,6 +29,9 @@ jobs:
       - name: 检出公开站点仓
         uses: actions/checkout@v5
 
+      - name: 校验资源版本一致性
+        run: python3 publish_guard.py check-versions --public-dir public
+
       - name: 发布 gh-pages（带内容哈希守卫）
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

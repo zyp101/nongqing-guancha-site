@@ -31,7 +31,7 @@ git commit -q -m "$msg"
 
 is_fingerprint_file() {
   case "$1" in
-    public/index.html|public/data.js|public/sw.js|public/dem-hillshade.js|public/phenology-kpi.js|public/data/version.json|public/data/health.json)
+    public/index.html|public/data.js|public/sw.js|public/dem-hillshade.js|public/phenology-kpi.js|public/map.js|public/report.js|public/disaster-monitor.js|public/monitoring-views.js|public/ndvi-curve.js|public/pixel-pilot.js|public/*.css|public/data/version.json|public/data/health.json)
       return 0
       ;;
     *)

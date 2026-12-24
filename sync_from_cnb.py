@@ -22,6 +22,81 @@ def log(msg: str) -> None:
     print(f"[sync-from-cnb] {msg}", flush=True)
 
 
+def _ts(value):
+    try:
+        return guard.parse_ts(value)
+    except Exception:
+        return None
+
+
+def sync_climate(cnb_public: str, dest_public: str) -> bool:
+    """气候数据按 generated_at 只进不退；整套目录校验后原子替换。"""
+    src_dir = os.path.join(cnb_public, "data", "climate")
+    dst_dir = os.path.join(dest_public, "data", "climate")
+    nat_path = os.path.join(src_dir, "national.json")
+    if not os.path.isfile(nat_path):
+        log("CNB 气候缺少 national.json，跳过")
+        return False
+    try:
+        national = guard.load_json(nat_path)
+        src_ts = _ts(national.get("generated_at"))
+        if not src_ts:
+            raise guard.GuardError("national.generated_at 无法解析")
+        json_files = [f for f in os.listdir(src_dir) if f.endswith(".json")]
+        if len(json_files) < 30:
+            raise guard.GuardError(f"气候省级文件不足（{len(json_files)} 个）")
+        for fn in json_files:
+            doc = guard.load_json(os.path.join(src_dir, fn))
+            ts = _ts(doc.get("generated_at") if isinstance(doc, dict) else None)
+            if not ts:
+                raise guard.GuardError(f"{fn} 缺少可解析的 generated_at")
+    except Exception as exc:  # noqa: BLE001
+        log(f"CNB 气候未通过校验，保留 GitHub 本地版本：{exc}")
+        return False
+    local_path = os.path.join(dst_dir, "national.json")
+    try:
+        local_ts = _ts(guard.load_json(local_path).get("generated_at"))
+    except Exception:
+        local_ts = None
+    if local_ts and src_ts <= local_ts:
+        log(f"气候比较：跳过（CNB {national.get('generated_at')} <= GitHub 本地）")
+        return False
+    guard.replace_dir(src_dir, dst_dir)
+    log(f"气候已同步：generated_at={national.get('generated_at')} files={len(json_files)}")
+    return True
+
+
+def sync_agromet(cnb_public: str, dest_public: str) -> bool:
+    """农气数据按 provinces.json 的 generated_at 只进不退；逐文件 JSON 校验。"""
+    src_dir = os.path.join(cnb_public, "data", "agromet")
+    dst_dir = os.path.join(dest_public, "data", "agromet")
+    src_manifest = os.path.join(src_dir, "provinces.json")
+    if not os.path.isfile(src_manifest):
+        return False
+    try:
+        manifest = guard.load_json(src_manifest)
+        src_ts = _ts(manifest.get("generated_at"))
+        if not src_ts:
+            raise guard.GuardError("provinces.generated_at 无法解析")
+        for root, _dirs, files in os.walk(src_dir):
+            for fn in files:
+                if fn.endswith(".json"):
+                    guard.load_json(os.path.join(root, fn))
+    except Exception as exc:  # noqa: BLE001
+        log(f"CNB 农气未通过校验，保留 GitHub 本地版本：{exc}")
+        return False
+    try:
+        local_ts = _ts(guard.load_json(os.path.join(dst_dir, "provinces.json")).get("generated_at"))
+    except Exception:
+        local_ts = None
+    if local_ts and src_ts <= local_ts:
+        log(f"农气比较：跳过（CNB {manifest.get('generated_at')} <= GitHub 本地）")
+        return False
+    guard.replace_dir(src_dir, dst_dir)
+    log(f"农气已同步：generated_at={manifest.get('generated_at')}")
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnb-root", required=True, help="CNB 镜像仓克隆根目录")
@@ -33,7 +108,7 @@ def main() -> int:
     if not os.path.isdir(os.path.join(cnb_public, "data")):
         log(f"CNB 镜像目录不完整，跳过：{cnb_public}")
         return 0
-    changed = {"pixel": False, "history": False, "disaster": False, "frontend": False}
+    changed = {"pixel": False, "history": False, "disaster": False, "climate": False, "agromet": False, "frontend": False}
 
     # ---------- 1) 长势当前期 ----------
     cnb_p_dir = os.path.join(cnb_public, "data", "pixel-growth")
@@ -127,6 +202,18 @@ def main() -> int:
             changed["disaster"] = True
     except Exception as exc:  # noqa: BLE001
         log(f"灾害历史同步失败（保留 GitHub 本地灾害历史）：{exc}")
+
+    # ---------- 3c) 气候与农气（按 generated_at 只进不退） ----------
+    try:
+        if sync_climate(cnb_public, dest_public):
+            changed["climate"] = True
+    except Exception as exc:  # noqa: BLE001
+        log(f"气候同步失败（保留 GitHub 本地气候）：{exc}")
+    try:
+        if sync_agromet(cnb_public, dest_public):
+            changed["agromet"] = True
+    except Exception as exc:  # noqa: BLE001
+        log(f"农气同步失败（保留 GitHub 本地农气）：{exc}")
 
     # ---------- 4) 顶层前端构建产物 ----------
     try:

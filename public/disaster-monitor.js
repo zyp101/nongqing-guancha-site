@@ -390,8 +390,15 @@
     var timing = state.data.data_timing || {};
     var eraCut = timing.era5_land_cutoff || state.data.era_cutoff || "";
     var imergCut = timing.imerg_cutoff || state.data.imerg_cutoff || "";
-    var timingLine = eraCut ? "<br>ERA5-Land 截至 " + esc(eraCut) + " · " +
-      (imergCut ? "IMERG 截至 " + esc(imergCut) : "IMERG 未使用（24h/72h 降水回退）") : "";
+    function lagText(cut) {
+      if (!cut || !window.NQTime || !window.NQTime.ageHours) return "";
+      var h = window.NQTime.ageHours(cut);
+      if (h == null) return "";
+      var days = Math.max(0, Math.floor(h / 24));
+      return days > 0 ? "（较今日滞后 " + days + " 天）" : "（当日）";
+    }
+    var timingLine = eraCut ? "<br>ERA5-Land 截至 " + esc(eraCut) + lagText(eraCut) + " · " +
+      (imergCut ? "IMERG 截至 " + esc(imergCut) + lagText(imergCut) : "IMERG 未使用（24h/72h 降水回退）") : "";
     var cutEl = document.getElementById("dmCut");
     cutEl.innerHTML =
       "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || state.data.era_cutoff || "—") +

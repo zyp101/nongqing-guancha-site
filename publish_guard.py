@@ -6,8 +6,9 @@
   1. push-gh-pages：以 CNB main 最新提交为发布序号，向 GitHub gh-pages 发布；
      不 force push，先比较远端 .publish_meta.json，旧提交不会覆盖新提交；
   2. check-health：比较 Cloudflare Workers 与 GitHub Pages 的长势/灾害健康数据，
-     发现两个站点数据不一致时返回非零；
-  3. cnb-head：查询 CNB main 当前 HEAD，用于发布前判断当前构建是否过期。
+     并校验 version.json / sw.js / index.html 资源版本一致；
+  3. check-versions：发布前检查本地 public 目录的版本号是否统一；
+  4. cnb-head：查询 CNB main 当前 HEAD，用于发布前判断当前构建是否过期。
 
 仅依赖 Python 标准库和 git 命令。
 """
@@ -33,34 +34,6 @@ DEFAULT_CNB_URL = "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
 DEFAULT_WORKERS_URL = "https://nongqing-guancha.zyp101nongqing.workers.dev/"
 DEFAULT_PAGES_URL = "https://zyp101.github.io/nongqing-guancha-site/"
 META_NAME = ".publish_meta.json"
-
-POST_PUBLISH_WORKFLOW = """name: 发布后线上一致性检查（gh-pages 自动触发）
-
-on:
-  push:
-    branches: [gh-pages]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: gh-pages-health
-  cancel-in-progress: false
-
-jobs:
-  health-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: 检出公开仓库 main 获取校验脚本
-        uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: 校验 Workers 与 GitHub Pages 数据一致
-        run: python3 publish_guard.py check-health --timeout 300 --interval 10
-"""
-
 
 def log(msg: str) -> None:
     print(f"[publish-guard] {msg}", flush=True)
@@ -200,10 +173,6 @@ def publish_gh_pages(args: argparse.Namespace) -> int:
             clean_worktree(work)
             shutil.copytree(public_dir, work, dirs_exist_ok=True)
             open(os.path.join(work, ".nojekyll"), "a", encoding="utf-8").close()
-            wf_dir = os.path.join(work, ".github", "workflows")
-            os.makedirs(wf_dir, exist_ok=True)
-            with open(os.path.join(wf_dir, "post-publish-health.yml"), "w", encoding="utf-8") as f:
-                f.write(POST_PUBLISH_WORKFLOW)
             meta = {
                 "schema": 1,
                 "source_commit": source_sha,
@@ -301,6 +270,7 @@ def fetch_json(url: str, timeout: int = 20) -> dict:
 def site_snapshot(base: str) -> dict:
     base = base.rstrip("/") + "/"
     health = fetch_json(base + "data/health.json")
+    version = fetch_json(base + "data/version.json")
     pixel = fetch_json(base + "data/pixel-growth/meta.json")
     alerts = fetch_json(base + "data/disaster/alerts.json")
     climate = fetch_json(base + "data/climate/national.json")
@@ -313,8 +283,10 @@ def site_snapshot(base: str) -> dict:
     )
     m = re.search(r'const\s+CACHE_VERSION\s*=\s*"([^"]*)"', sw_text)
     sw_version = m.group(1) if m else ""
+    index_versions = sorted(set(re.findall(r"\?v=([0-9A-Za-z_.:-]+)", index_text)))
     return {
         "health": health,
+        "version": {"build": version.get("build")},
         "conflict_markers": conflict_markers,
         "pixel": {
             "period": pixel.get("period"),
@@ -332,6 +304,7 @@ def site_snapshot(base: str) -> dict:
             "count": climate.get("count"),
         },
         "sw_version": sw_version,
+        "index_versions": index_versions,
     }
 
 
@@ -344,6 +317,21 @@ def self_warnings(site: dict) -> list[str]:
     out: list[str] = []
     if site.get("conflict_markers"):
         out.append("站点页面包含 Git 冲突标记")
+    ver = site.get("version") or {}
+    build = _norm(ver.get("build"))
+    sw_version = _norm(site.get("sw_version"))
+    if not build:
+        out.append("version.json 缺少 build")
+    else:
+        if sw_version != "v" + build:
+            out.append(f"sw CACHE_VERSION={sw_version!r} != version.build 对应的 'v{build}'")
+        index_versions = site.get("index_versions") or []
+        if not index_versions:
+            out.append("index.html 未找到 ?v= 资源版本")
+        else:
+            bad = [v for v in index_versions if v != build]
+            if bad:
+                out.append(f"index.html 资源版本 {bad!r} 与 version.build={build!r} 不一致")
     hdoc = site.get("health") or {}
     hd = hdoc.get("disaster") or {}
     d = site.get("disaster") or {}
@@ -434,6 +422,68 @@ def check_health(args: argparse.Namespace) -> int:
     return 1
 
 
+def check_versions(args: argparse.Namespace) -> int:
+    """本地发布前检查：version.json、sw.js、根目录 html/js 的资源版本必须一致。"""
+    public_dir = os.path.abspath(args.public_dir)
+    issues: list[str] = []
+    try:
+        version = fetch_local_json(os.path.join(public_dir, "data", "version.json"))
+        build = _norm(version.get("build"))
+    except Exception as exc:  # noqa: BLE001
+        log(f"读取 version.json 失败：{exc}")
+        return 1
+    if not build:
+        issues.append("version.json 缺少 build")
+    sw_path = os.path.join(public_dir, "sw.js")
+    sw_text = ""
+    if os.path.isfile(sw_path):
+        sw_text = open(sw_path, encoding="utf-8", errors="ignore").read()
+    m = re.search(r'const\s+CACHE_VERSION\s*=\s*"([^"]*)"', sw_text)
+    sw_version = m.group(1) if m else ""
+    if build and sw_version != "v" + build:
+        issues.append(f"sw.js CACHE_VERSION={sw_version!r}，应为 'v{build}'")
+    if not os.path.isdir(public_dir):
+        issues.append(f"目录不存在：{public_dir}")
+        public_dir_files: list[str] = []
+    else:
+        public_dir_files = sorted(
+            name for name in os.listdir(public_dir)
+            if os.path.isfile(os.path.join(public_dir, name))
+            and name.endswith((".html", ".js", ".css"))
+            and name != "sw.js"
+        )
+    for name in public_dir_files:
+        path = os.path.join(public_dir, name)
+        text = open(path, encoding="utf-8", errors="ignore").read()
+        vals = re.findall(r"\?v=([0-9A-Za-z_.:-]+)", text)
+        bad = sorted({v for v in vals if v != build})
+        if bad:
+            issues.append(f"{name} 资源版本与 version.build={build!r} 不一致：{bad[:8]}")
+        for vm in re.findall(r'version:\s*"([^"]*)"', text):
+            if vm != build:
+                issues.append(f"{name} version 常量={vm!r} 与 version.build={build!r} 不一致")
+        for vm in re.findall(r'var\s+PIXEL_VER\s*=\s*"([^"]*)"', text):
+            if vm != build:
+                issues.append(f"{name} PIXEL_VER={vm!r} 与 version.build={build!r} 不一致")
+    index_path = os.path.join(public_dir, "index.html")
+    if not os.path.isfile(index_path):
+        issues.append("缺少 index.html")
+    elif not re.search(r"\?v=" + re.escape(build), open(index_path, encoding="utf-8", errors="ignore").read()):
+        issues.append("index.html 未引用当前版本资源")
+    if issues:
+        for issue in issues:
+            log("版本检查失败：" + issue)
+        return 1
+    log(f"版本检查通过：build={build} sw={sw_version} 文件={len(public_dir_files)}")
+    return 0
+
+
+def fetch_local_json(path: str) -> dict:
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    return doc if isinstance(doc, dict) else {}
+
+
 def cnb_head(args: argparse.Namespace) -> int:
     remote = ls_remote_head(args.cnb_url, args.ref)
     print(remote)
@@ -477,6 +527,10 @@ def main() -> int:
     p3.add_argument("--ref", default="refs/heads/main")
     p3.add_argument("--expected", default="")
     p3.set_defaults(func=cnb_head)
+
+    p5 = sub.add_parser("check-versions")
+    p5.add_argument("--public-dir", default="public")
+    p5.set_defaults(func=check_versions)
 
     args = ap.parse_args()
     try:
