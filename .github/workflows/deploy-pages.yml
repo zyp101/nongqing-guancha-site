@@ -4,7 +4,7 @@ name: 发布后一致性健康检查（Workers / GitHub Pages）
 # 本工作流只做定时健康检查，不再由 push 触发，避免部署前检查旧站造成“假绿”。
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 * * * *"   # 每小时巡检一次，控制 Actions 额度
   workflow_dispatch:
 
 permissions:

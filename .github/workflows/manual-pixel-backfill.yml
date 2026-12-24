@@ -28,7 +28,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: pixel-growth-refresh
+  group: pixel-growth-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -222,8 +222,7 @@ jobs:
             --history-dir pixel_growth_history \
             --history-mirror-dir public/data/pixel-growth-history \
             --backend github \
-            --raw-base "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history" \
-            --keep-history 18
+            --raw-base "https://raw.githubusercontent.com/zyp101/nongqing-guancha-site/main/pixel_growth_history"
           cp pixel_growth_history.json public/data/pixel-growth-history.json
           NEW_LATEST=$(python -c "import json; print(json.load(open('pixel_growth_history.json', encoding='utf-8')).get('latest') or '')")
           if [ "$NEW_LATEST" = "$PERIOD" ]; then
@@ -244,34 +243,3 @@ jobs:
             MSG="chore(backfill): 按需回算像元长势历史期 ${{ steps.merge.outputs.period }}"
           fi
           bash .github/scripts/commit_public_main.sh "$MSG" src/bump_versions.py pixel_growth_history pixel_growth_history.json public
-
-      - name: 发布 gh-pages
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NEW_SHA: ${{ steps.commit.outputs.sha }}
-        run: |
-          set -euo pipefail
-          python3 publish_guard.py push-gh-pages \
-            --public-dir public \
-            --source-sha "$NEW_SHA" \
-            --publisher github-manual-backfill \
-            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            --cnb-url ""
-
-      - name: 部署 Cloudflare Workers（同步公开侧）
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "缺少 Cloudflare secrets" >&2
-            exit 1
-          fi
-          npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19
-
-      - name: 发布后双站点一致性检查
-        if: steps.commit.outputs.changed == 'true'
-        run: python3 publish_guard.py check-health --timeout 300 --interval 15

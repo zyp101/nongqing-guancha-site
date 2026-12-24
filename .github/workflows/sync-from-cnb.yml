@@ -1,18 +1,16 @@
-name: 从 CNB 镜像同步最新数据（双向兜底）
+name: 从 CNB 镜像同步最新数据（备用通道兜底）
 
-# 背景：CNB 公开镜像仓按与 GitHub Actions 相同的规则独立执行定时刷新，
-# 并在更新后通过带守卫的发布脚本直接推送 GitHub Pages 的 gh-pages 分支。
-# 本工作流是 GitHub 侧的兜底同步：每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
+# 背景：CNB 公开镜像仓为备用通道，按相同规则独立产出数据。
+# 本工作流每天检查 CNB 镜像中的数据是否比 GitHub 公开仓更新：
 #   - 先做完整性校验（必需文件/PNG/JSON/期次/严格窗口/来源），不完整直接保留本地；
 #   - 长势按期次 + generated_at + 来源等级比较，只进不退；灾害按 generated_at + 来源等级比较；
-#   - 历史长势按期合并，保留 GitHub 独有历史期，不整目录覆盖；
+#   - 历史长势按期合并，保留全部历史期（不再裁剪 18 期），保留 GitHub 独有历史期；
 #   - 拒绝 peer_fallback / 本平台回传数据回灌，避免两平台来回覆盖；
-#   - 使用 publish_guard.py 发布 gh-pages（不 force push）和 Workers，旧提交不会覆盖新提交；
-#   - 发布后校验 Workers 与 GitHub Pages 数据一致。
+#   - 仅提交公开仓 main，由 deploy-static-site.yml 统一发布 gh-pages 与 Workers（单一发布入口）。
 
 on:
   schedule:
-    - cron: "30 4 * * *"   # 每日 12:30 北京时间，避开 CNB 08:30 灾害与 09:10 像元任务；有更新才提交
+    - cron: "30 4 * * *"   # 每日 12:30 北京时间，避开 CNB 定时任务；有更新才提交
   workflow_dispatch:
 
 permissions:
@@ -30,6 +28,18 @@ jobs:
       - name: 检出公开站点仓
         uses: actions/checkout@v4
 
+      - name: 检出私有源码（只读部署密钥，仅用于版本指纹脚本）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            bump_versions.py
+          sparse-checkout-cone-mode: false
+
       - name: 拉取 CNB 公开镜像仓
         run: |
           set -euo pipefail
@@ -46,62 +56,6 @@ jobs:
       - name: 有差异才提交并推送 main
         id: commit
         run: |
-          bash .github/scripts/commit_public_main.sh "chore: 从 CNB 镜像同步最新数据（完整性/期次/来源校验）" - public pixel_growth pixel_growth_history pixel_growth_history.json
+          bash .github/scripts/commit_public_main.sh "chore: 从 CNB 镜像同步最新数据（完整性/期次/来源校验）" src/bump_versions.py public pixel_growth pixel_growth_history pixel_growth_history.json
 
-      - name: 推送 gh-pages（带最新提交守卫，不 force push）
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          python3 publish_guard.py push-gh-pages \
-            --public-dir public \
-            --source-sha "$CNB_SHA" \
-            --publisher github-public-sync \
-            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            --cnb-url "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
-
-      - name: 部署/兜底同步 Cloudflare Workers（部署后收敛校验）
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "缺少 Cloudflare secrets（CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID），无法执行 Workers 兜底部署" >&2
-            exit 1
-          fi
-          CNB_URL="https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
-          REMOTE="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
-          if [ "$REMOTE" != "$CNB_SHA" ]; then
-            echo "CNB main 已前进到 $REMOTE，跳过旧快照 Workers 部署"
-            exit 0
-          fi
-          CURRENT_SHA="$CNB_SHA"
-          attempt=1
-          while [ "$attempt" -le 3 ]; do
-            OUT="$(npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19 2>&1)"
-            printf '%s\n' "$OUT"
-            VER="$(printf '%s\n' "$OUT" | sed -n 's/.*Current Version ID: *\([A-Za-z0-9-]*\).*/\1/p' | tail -1)"
-            AFTER="$(git ls-remote "$CNB_URL" refs/heads/main | awk 'NR==1{print $1}')"
-            if [ "$AFTER" = "$CURRENT_SHA" ]; then
-              if [ -z "$VER" ]; then echo "未能解析 Current Version ID" >&2; exit 1; fi
-              npx --yes wrangler@4.177.0 deployments status --name nongqing-guancha --json > /tmp/nq-deploy-status.json
-              VER="$VER" node -e 'const fs=require("fs"); const txt=fs.readFileSync("/tmp/nq-deploy-status.json","utf8"); const s=txt.indexOf("{"); const e=txt.lastIndexOf("}"); if(s<0||e<s){console.error("部署状态不是 JSON");process.exit(1)} const d=JSON.parse(txt.slice(s,e+1)); const arr=d.versions||(d.result&&d.result.versions)||[]; const live=arr.filter(v=>v&&v.percentage===100).map(v=>v.version_id); if(!live.includes(process.env.VER)){console.error("线上生效版本不匹配: live="+JSON.stringify(live)+" expected="+process.env.VER);process.exit(1)} console.log("Workers 发布校验通过：version="+process.env.VER+" commit="+process.argv[1])' "$CURRENT_SHA"
-              echo "Workers 部署已收敛：commit=$CURRENT_SHA version=$VER"
-              break
-            fi
-            echo "!! Workers 部署期间 CNB main 已前进到 $AFTER，第 $attempt 次拉取最新快照重新部署" >&2
-            git -C /tmp/cnb-site fetch -q origin main
-            git -C /tmp/cnb-site reset --hard -q FETCH_HEAD
-            CURRENT_SHA="$(git -C /tmp/cnb-site rev-parse HEAD)"
-            attempt=$((attempt+1))
-          done
-          if [ "$attempt" -gt 3 ]; then
-            echo "Workers 部署 3 次仍未收敛到最新提交" >&2
-            exit 1
-          fi
-
-      - name: 发布后健康检查（Workers / GitHub Pages）
-        run: |
-          set -euo pipefail
-          python3 publish_guard.py check-health --timeout 300 --interval 10
+      # 发布统一由公开仓 deploy-static-site.yml 在 main push 后完成（单一发布入口）。

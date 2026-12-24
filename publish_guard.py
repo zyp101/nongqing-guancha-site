@@ -303,6 +303,7 @@ def site_snapshot(base: str) -> dict:
     health = fetch_json(base + "data/health.json")
     pixel = fetch_json(base + "data/pixel-growth/meta.json")
     alerts = fetch_json(base + "data/disaster/alerts.json")
+    climate = fetch_json(base + "data/climate/national.json")
     sw_text = fetch_text(base + "sw.js")
     index_text = fetch_text(base + "index.html")
     data_js_text = fetch_text(base + "data.js")
@@ -325,6 +326,10 @@ def site_snapshot(base: str) -> dict:
             "provider_class": alerts.get("provider_class"),
             "era_cutoff": alerts.get("era_cutoff") or "",
             "imerg_cutoff": alerts.get("imerg_cutoff") or None,
+        },
+        "climate": {
+            "generated_at": climate.get("generated_at"),
+            "count": climate.get("count"),
         },
         "sw_version": sw_version,
     }
@@ -352,6 +357,12 @@ def self_warnings(site: dict) -> list[str]:
     p = site.get("pixel") or {}
     if _norm(hp.get("generated_at")) != _norm(p.get("generated_at")):
         out.append(f"health.pixel_growth.generated_at={hp.get('generated_at')!r} != pixel.generated_at={p.get('generated_at')!r}")
+    hc = hdoc.get("climate") or {}
+    c = site.get("climate") or {}
+    if _norm(hc.get("generated_at")) != _norm(c.get("generated_at")):
+        out.append(f"health.climate.generated_at={hc.get('generated_at')!r} != climate.generated_at={c.get('generated_at')!r}")
+    if _norm(hc.get("count")) != _norm(c.get("count")):
+        out.append(f"health.climate.count={hc.get('count')!r} != climate.count={c.get('count')!r}")
     return out
 
 
@@ -389,7 +400,8 @@ def check_health(args: argparse.Namespace) -> int:
                 log(
                     "健康检查通过：两站点一致且 health 自洽 "
                     f"pixel={w['pixel'].get('period')}/{w['pixel'].get('generated_at')} "
-                    f"disaster={w['disaster'].get('generated_at')} sw={w['sw_version']}"
+                    f"disaster={w['disaster'].get('generated_at')} "
+                    f"climate={w['climate'].get('generated_at')} sw={w['sw_version']}"
                 )
                 return 0
             if canonical(w) != canonical(p):
