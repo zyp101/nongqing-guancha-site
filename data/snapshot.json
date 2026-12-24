@@ -1,0 +1,13 @@
+{
+  "artifact_sha256": "e9fc77fcf4f68ac775880fa9509a193b0bc4221cd1be6c341be139aa6d6213b5",
+  "data_as_of": {
+    "climate": "2026-12-24T16:42:44+08:00",
+    "disaster": "2026-12-24T19:07:29+08:00",
+    "ndvi_curve": "2026-12-20T09:10:21+08:00",
+    "pixel_growth": "2026-12-24T08:06:58+00:00"
+  },
+  "file_count": 6939,
+  "schema": 1,
+  "snapshot_id": "e9fc77fcf4f68ac7",
+  "total_bytes": 248784220
+}
