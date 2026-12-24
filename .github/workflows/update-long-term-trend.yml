@@ -1,0 +1,132 @@
+name: 更新长期趋势（年度）
+
+# 年度长期趋势（2000—上一年）运行在公开仓免费标准 runner 上，不消耗私有仓 Actions 额度。
+# 数据源：Microsoft Planetary Computer 的 MODIS MOD13Q1；GEE 凭据可用时仅用于个别缺期补齐。
+# 输出写入 public/data/long-term-trend，统一 bump snapshot_id 后提交并部署现有两个入口。
+# 手动触发时可输入 end_year（留空=上一年）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      end_year:
+        description: "趋势结束年（留空=上一年，例如 2025）"
+        required: false
+        default: ""
+        type: string
+  schedule:
+    # 北京时间 1 月 6 日 04:00（UTC 1 月 5 日 20:00），等上一年 MODIS 年末合成入库后执行
+    - cron: "0 20 5 1 *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: long-term-trend-annual
+  cancel-in-progress: false
+
+jobs:
+  update-long-term-trend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: 检出公开站点仓（完整历史，用于提交年度数据）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 检出私有源码（只读部署密钥，仅取脚本与引导断点）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+            bootstrap/**
+          sparse-checkout-cone-mode: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy rasterio pyproj planetary-computer earthengine-api
+
+      - name: 写入 GEE 凭据（可选，仅用于 MODIS 缺期补齐）
+        env:
+          EE_CRED_JSON: ${{ secrets.EE_GOOGLE_CREDENTIALS }}
+        run: |
+          if [ -z "$EE_CRED_JSON" ]; then
+            echo "::warning::公开仓未配置 EE_GOOGLE_CREDENTIALS，缺期将只使用 Planetary Computer"
+            exit 0
+          fi
+          python - <<'PY'
+          import json, os
+          d = os.path.join(os.path.expanduser("~"), ".config", "earthengine")
+          os.makedirs(d, exist_ok=True)
+          with open(os.path.join(d, "credentials"), "w", encoding="utf-8") as f:
+              json.dump(json.loads(os.environ["EE_GOOGLE_CREDENTIALS"]), f)
+          print("GEE 凭据已写入")
+          PY
+
+      - name: 恢复断点缓存
+        uses: actions/cache@v4
+        with:
+          path: .cache/long-term-trend
+          key: lt-trend-public-${{ github.run_id }}
+          restore-keys: |
+            lt-trend-public-
+
+      - name: 准备引导断点缓存（首次无 Actions cache 时使用）
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/long-term-trend
+          if [ ! -f .cache/long-term-trend/state.npz ] && [ -f src/bootstrap/long-term-trend-state.npz ]; then
+            cp -f src/bootstrap/long-term-trend-state.npz .cache/long-term-trend/state.npz
+            echo "已写入引导断点缓存"
+          else
+            echo "已有断点缓存或无需引导断点"
+          fi
+
+      - name: 计算并校验长期趋势（2000—上一年）
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          EE_PROJECT: my-project-35852-zsd
+          INPUT_END_YEAR: ${{ inputs.end_year }}
+        run: |
+          set -euo pipefail
+          ARGS=(--masks crop_masks_250m --phenology public/data/phenology-county.json --out public/data/long-term-trend --cache-dir .cache/long-term-trend --workers 4 --resume)
+          if [ -n "${INPUT_END_YEAR:-}" ]; then
+            ARGS+=(--end-year "$INPUT_END_YEAR")
+          fi
+          python -u src/build_long_term_trend.py "${ARGS[@]}"
+          python -u src/validate_long_term_trend.py public/data/long-term-trend
+
+      - name: 更新统一快照版本并校验
+        run: |
+          set -euo pipefail
+          python src/bump_versions.py
+          python3 publish_guard.py check-versions --public-dir public
+
+      - name: 提交并推送公开仓 main
+        id: commit
+        env:
+          INPUT_END_YEAR: ${{ inputs.end_year }}
+        run: |
+          set -euo pipefail
+          YEAR_TXT="上一年"
+          if [ -n "${INPUT_END_YEAR:-}" ]; then YEAR_TXT="$INPUT_END_YEAR"; fi
+          bash .github/scripts/commit_public_main.sh "chore(trend): 年度更新长期趋势（至 ${YEAR_TXT}）" src/bump_versions.py public
+
+      - name: 触发统一部署（gh-pages + Workers）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main
