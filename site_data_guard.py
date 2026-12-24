@@ -447,7 +447,7 @@ def merge_pixel_history(
     reject_origin: Iterable[str] = (),
     keep_periods: int = 18,
 ) -> Dict[str, Any]:
-    """按期合并历史目录与清单：只补新/更新期，不回退旧期；超过 keep_periods 时自动删除最早一期。"""
+    """按期合并历史目录与清单：只补新/更新期，不回退旧期；默认保留最近 18 期，keep_periods<=0 也按 18 期处理。"""
     if not os.path.isdir(src_history_root):
         return {"changed": False, "reason": "源历史目录不存在", "taken": [], "kept": []}
     dst_manifest = load_json(dst_manifest_path) if os.path.isfile(dst_manifest_path) else {}
@@ -519,8 +519,8 @@ def merge_pixel_history(
             continue
     ordered_valid = sorted(valid_periods, key=period_sort_key)
     removed = []
-    keep = max(1, int(keep_periods or 0))
-    if len(ordered_valid) > keep:
+    keep = max(1, int(keep_periods or 18))
+    if keep > 0 and len(ordered_valid) > keep:
         for p in ordered_valid[:-keep]:
             dst_periods.pop(p, None)
             old_dir = os.path.join(dst_history_root, p)
