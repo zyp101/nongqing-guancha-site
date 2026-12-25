@@ -1,0 +1,81 @@
+name: 部署数据维护后台（Cloudflare Worker）
+
+# 仅在手动触发或本工作流文件变更时部署；源码从私有仓只读检出，不进入公开仓。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-admin.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-data-admin
+  cancel-in-progress: false
+
+jobs:
+  deploy-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 检出私有源码（只读部署密钥，仅用于部署后台）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: 准备 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 运行后台单元测试
+        working-directory: src/admin
+        run: npm test
+
+      - name: 部署数据维护后台 Worker
+        working-directory: src/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少公开仓 secret CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID" >&2
+            exit 1
+          fi
+          npx --yes wrangler@4.177.0 deploy
+
+      - name: 上线检查（本地账号入口 + GitHub 备用入口）
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          base = "https://nongqing-data-admin.zyp101nongqing.workers.dev"
+          html = urllib.request.urlopen(base + "/", timeout=30).read().decode("utf-8", "ignore")
+          assert "localForm" in html, "登录页缺少本地账号登录表单"
+          assert "使用 GitHub 登录" in html, "登录页缺少 GitHub 备用登录入口"
+          req = urllib.request.Request(
+              base + "/auth/local/login",
+              data=json.dumps({"username": "__no_such_user__", "password": "bad-password"}).encode(),
+              headers={"Content-Type": "application/json", "Origin": base},
+              method="POST",
+          )
+          try:
+              urllib.request.urlopen(req, timeout=30)
+              raise SystemExit("无效账号登录不应成功")
+          except urllib.error.HTTPError as e:
+              assert e.code in (400, 401), f"无效登录状态码异常：{e.code}"
+          print("数据维护后台上线检查通过：本地账号入口 + GitHub 备用入口")
+          PY
