@@ -15,6 +15,7 @@
   white-space: nowrap;
 }
 .nq-sub-open:hover { background: rgba(255, 255, 255, .24); }
+.nq-admin-link { display: inline-flex; align-items: center; text-decoration: none; }
 
 .nq-sub-dialog { width: min(620px, 94vw); }
 .nq-sub-body { padding: 16px 22px 20px; }
