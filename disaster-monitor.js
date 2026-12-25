@@ -412,7 +412,7 @@
     var wrap = document.getElementById("dmPeriodWrap");
     if (wrap) {
       var keys = (state.history && state.history.periods) ? Object.keys(state.history.periods).sort().reverse() : [];
-      var opts = '<option value="">最新（每日滚动）</option>';
+      var opts = '<option value="">' + esc(eraCut ? ("最新可用（数据截至 " + eraCut + "）") : "最新可用") + '</option>';
       for (var hi = 0; hi < keys.length; hi++) {
         var hk = keys[hi], he = state.history.periods[hk] || {};
         var hlabel = (he.label || hk) + (he.end_date ? " · 截止 " + he.end_date : "");
