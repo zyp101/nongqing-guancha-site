@@ -113,6 +113,7 @@
           var widget = ts.render(box, {
             sitekey: cfg.turnstile_site_key,
             size: "invisible",
+            execution: "execute",
             callback: function (token) { finish(resolve, token); },
             "error-callback": function () { finish(reject, new Error("人机校验失败，请刷新页面后重试")); },
             "timeout-callback": function () { finish(reject, new Error("人机校验超时，请稍后重试")); }
