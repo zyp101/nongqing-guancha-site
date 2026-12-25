@@ -63,13 +63,15 @@ jobs:
           python3 - <<'PY'
           import json, urllib.request, urllib.error
           base = "https://nongqing-data-admin.zyp101nongqing.workers.dev"
-          html = urllib.request.urlopen(base + "/", timeout=30).read().decode("utf-8", "ignore")
+          ua = "nongqing-admin-healthcheck/1.0"
+          open_req = urllib.request.Request(base + "/", headers={"User-Agent": ua, "Cache-Control": "no-cache"})
+          html = urllib.request.urlopen(open_req, timeout=30).read().decode("utf-8", "ignore")
           assert "localForm" in html, "登录页缺少本地账号登录表单"
           assert "使用 GitHub 登录" in html, "登录页缺少 GitHub 备用登录入口"
           req = urllib.request.Request(
               base + "/auth/local/login",
-              data=json.dumps({"username": "__no_such_user__", "password": "bad-password"}).encode(),
-              headers={"Content-Type": "application/json", "Origin": base},
+              data=json.dumps({"username": "nosuchuser", "password": "bad-password"}).encode(),
+              headers={"Content-Type": "application/json", "Origin": base, "User-Agent": ua},
               method="POST",
           )
           try:
