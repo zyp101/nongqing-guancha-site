@@ -78,6 +78,7 @@ jobs:
               urllib.request.urlopen(req, timeout=30)
               raise SystemExit("无效账号登录不应成功")
           except urllib.error.HTTPError as e:
-              assert e.code in (400, 401), f"无效登录状态码异常：{e.code}"
+              # 401=账号密码错误；429=同一出口 IP 失败次数已达限流阈值，均说明接口正常生效。
+              assert e.code in (400, 401, 429), f"无效登录状态码异常：{e.code}"
           print("数据维护后台上线检查通过：本地账号入口 + GitHub 备用入口")
           PY
