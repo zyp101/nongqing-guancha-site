@@ -9,7 +9,7 @@ name: 每日轻量刷新·农业气象（气候快照）
 
 on:
   schedule:
-    - cron: "0 17 * * *" # 北京时间 01:00：农业气象/气候快照（GitHub 主通道先跑）
+    - cron: "40 1 * * *" # 北京时间 09:40：农业气象/气候快照（GitHub 主通道先跑，避开 Archive API 凌晨未更新时段）
   workflow_dispatch:
 
 permissions:
@@ -64,6 +64,12 @@ jobs:
           python -u src/refresh_climate_daily.py --mirror-dir "$GITHUB_WORKSPACE"
           echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
 
+      - name: 刷新农业气象省级摘要（积温/无霜期/越冬/年降水）
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          python -u src/build_agromet.py --root "$GITHUB_WORKSPACE"
+
       - name: 校验气候快照完整性
         run: |
           set -euo pipefail
@@ -85,14 +91,27 @@ jobs:
                  if json.load(open(p, encoding="utf-8")).get("generated_at") != gen]
           if bad:
               raise SystemExit("这些省级文件未同步刷新：" + ", ".join(bad))
+          ag = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "data", "agromet", "provinces.json")
+          adoc = json.load(open(ag, encoding="utf-8"))
+          if len(adoc.get("provinces") or {}) < 31:
+              raise SystemExit(f"农业气象省级摘要不足 31 个：{len(adoc.get('provinces') or {})}")
+          print(f"农业气象摘要校验通过：{len(adoc.get('provinces') or {})} 个省级单元，period={adoc.get('period')}")
           print(f"气候快照校验通过：{len(files)} 省 + national.json，generated_at={gen} source={nat.get('fallback_from') or 'github'}")
           PY
 
-      - name: 上传待提交产物
+      - name: 上传气候待提交产物
         uses: actions/upload-artifact@v4
         with:
           name: climate-snapshot
           path: public/data/climate
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: 上传农业气象待提交产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: agromet-snapshot
+          path: public/data/agromet/provinces.json
           retention-days: 1
           if-no-files-found: error
 
@@ -135,6 +154,12 @@ jobs:
         with:
           name: climate-snapshot
           path: public/data/climate
+
+      - name: 下载农业气象产物并覆盖
+        uses: actions/download-artifact@v4
+        with:
+          name: agromet-snapshot
+          path: public/data/agromet
 
       - name: 更新统一快照版本并校验
         run: |

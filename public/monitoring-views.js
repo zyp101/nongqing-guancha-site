@@ -157,6 +157,15 @@
   function ensureAlerts() {
     return cached("alerts", function () { return fetchJSON("data/disaster/alerts.json"); });
   }
+  function alertsCutoffText(alerts) {
+    var t = (alerts && alerts.data_timing) || {};
+    var era = t.era5_land_cutoff || (alerts && alerts.era_cutoff) || "";
+    var imerg = t.imerg_cutoff || (alerts && alerts.imerg_cutoff) || "";
+    var parts = [];
+    if (era) parts.push("ERA5-Land 截至 " + era);
+    if (imerg) parts.push("IMERG 截至 " + imerg);
+    return parts.length ? parts.join("；") + "（每日刷新）" : "—";
+  }
   function ensureSoil() {
     return cached("soil", function () { return fetchJSON("data/disaster/soil_moisture.json"); });
   }
@@ -1840,7 +1849,7 @@
       el.innerHTML = '<div class="nq-inner">' +
         pageHead("核查优先序", "把当前灾害告警县按“灾种等级 + 多灾种叠加 + 当前物候期高敏感在田作物”排序，辅助现场核查与保险初筛；为<b>定性优先序</b>，不是灾损定量或产量损失。") +
         '<div class="nq-toolbar"><div class="nq-seg" id="nqPriType">' + typeBtns + '</div><div class="nq-seg" id="nqPriMin">' + minBtns + "</div>" +
-          '<span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "</span></div>" +
+          '<span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "</span></div>" +
         '<div class="nq-kpis">' +
           kpi("筛选范围告警县", rows.length, S.priType === "all" ? "四类灾种并集" : TYPE_SHORT[S.priType] + "风险", "bad") +
           kpi("严重县", lv3, "max 等级 = 严重", "bad") +
@@ -2382,7 +2391,7 @@
       var minSel = [[0, "全部等级"], [1, "关注及以上"], [2, "预警及以上"], [3, "严重"]].map(function (m) { return '<option value="' + m[0] + '"' + (Number(S.priMin) === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
       var topName = rows[0] ? rows[0].name + "（" + rows[0].score + " 分，" + rows[0].advice + "）" : "当前筛选无告警县";
       var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前筛选共 <b>' + rows.length + '</b> 个告警县，严重县 <b>' + lv3 + '</b> 个、多灾种叠加 <b>' + multi + '</b> 个；最高优先：<b>' + esc(topName) + '</b>。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-      var priControls = '<label class="nq-field">灾种 <select id="nqPriTypeSel">' + typeSel + '</select></label><label class="nq-field">最低等级 <select id="nqPriMinSel">' + minSel + '</select></label><span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "</span>";
+      var priControls = '<label class="nq-field">灾种 <select id="nqPriTypeSel">' + typeSel + '</select></label><label class="nq-field">最低等级 <select id="nqPriMinSel">' + minSel + '</select></label><span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "</span>";
       var leftBody = summary + '<div class="nq-dm3-controls">' + priControls + "</div>" +
         '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>高优先核查县 TOP 10</h3><span>' + esc(drillScopeTitle(drill)) + " · 优先分越高越靠前</span></div>" + bars(top, { max: 400 }) +
           '<p class="nq-note">优先分 = 最高灾种等级×100 + 多灾种叠加×20 + min(30, 高敏感在田作物数×4 + 在田作物种数)。</p></div>';
@@ -2393,7 +2402,7 @@
           '<p class="nq-note"><b>立即核查：</b>严重等级且当前旬有高敏感在田作物，优先安排现场核查或电话调度。</p>' +
           '<p class="nq-note"><b>优先核查：</b>严重等级或预警等级叠加高敏感作物，列入近 1–2 日核查清单。</p>' +
           '<p class="nq-note"><b>关注排查：</b>预警等级或一般敏感作物，可结合县域长势 P、土壤墒情和水域面积复核；无在田作物记录的县仍保留告警等级，但不强行解释为当季作物受灾。</p>' +
-          '<p class="nq-note">评估时点：' + esc(x.label) + " · 告警数据截至 " + esc((window.NQTime && NQTime.fmtDateTime(alerts.generated_at)) || alerts.generated_at || "—") + "；定性优先序，不是灾损定量或产量损失。</p></div></details>";
+          '<p class="nq-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "；定性优先序，不是灾损定量或产量损失。</p></div></details>";
       el.innerHTML = disasterSplitHtml({
         tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
         mapId: "nqMapD", insetId: "nqSouthInsetD",
