@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>农情观察 · 分作物像元级长势监测</title>
   <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 逐县均值±2σ 缩尾，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权；好/差仅表示长势相对变化，不直接等同增产/减产）。" />
-  <link rel="stylesheet" href="styles.css?v=97d3f566f4f4836e" />
+  <link rel="stylesheet" href="styles.css?v=bb5736f200d7b8d8" />
   <link rel="preload" as="fetch" href="geo/china_province.geojson" fetchpriority="high" />
   <link rel="preload" as="script" href="vendor/echarts.min.js" fetchpriority="high" />
-  <link rel="preload" as="script" href="map.js?v=97d3f566f4f4836e" fetchpriority="high" />
+  <link rel="preload" as="script" href="map.js?v=bb5736f200d7b8d8" fetchpriority="high" />
 </head>
 <body class="dashboard-page">
   <header class="topbar">
@@ -21,6 +21,7 @@
       </div>
       <div class="topbar-right">
         <span class="src-badge">长势：Sentinel-2 L2A 分作物像元 P · 气象：Open-Meteo</span>
+        <button id="nqSubOpen" class="nq-sub-open" type="button" title="订阅每日监测简报">订阅简报</button>
       </div>
     </div>
   </header>
@@ -176,11 +177,44 @@
       </div>
     </div>
   </div>
+
+  <div class="nq-method-modal" id="nqSubModal" hidden>
+    <div class="nq-method-backdrop" data-sub-close></div>
+    <div class="nq-method-dialog nq-sub-dialog" role="dialog" aria-modal="true" aria-labelledby="nqSubTitle">
+      <div class="nq-method-head">
+        <div><h3 id="nqSubTitle">每日监测简报订阅</h3><p>按所选省份发送当日气象、灾害风险与最新长势摘要</p></div>
+        <button type="button" class="nq-method-close" data-sub-close aria-label="关闭">×</button>
+      </div>
+      <div class="nq-method-body nq-sub-body">
+        <form id="nqSubForm" novalidate>
+          <div class="nq-sub-field">
+            <label for="nqSubEmail">接收邮箱</label>
+            <input id="nqSubEmail" class="nq-sub-input" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required />
+          </div>
+          <div class="nq-sub-field">
+            <span class="nq-sub-label">选择省份（可多选）</span>
+            <div class="nq-sub-actions">
+              <button type="button" class="nq-sub-mini" id="nqSubAll">全选</button>
+              <button type="button" class="nq-sub-mini" id="nqSubClear">清空</button>
+            </div>
+            <div id="nqSubProvinces" class="nq-sub-provinces" role="group" aria-label="订阅省份"></div>
+          </div>
+          <label class="nq-sub-consent" for="nqSubConsent">
+            <input id="nqSubConsent" type="checkbox" required />
+            <span>我同意接收每日监测简报邮件；每封邮件均附取消订阅链接，可随时退订。</span>
+          </label>
+          <button type="submit" id="nqSubSubmit" class="nq-sub-submit">提交订阅</button>
+          <div id="nqSubMsg" class="nq-sub-msg" role="status" aria-live="polite"></div>
+          <p class="nq-sub-note">每天 09:00 后发送当日数据摘要；仅在当日数据刷新完成后发送。平台不会公开你的邮箱。</p>
+        </form>
+      </div>
+    </div>
+  </div>
 <script src="vendor/echarts.min.js" defer></script>
-  <script src="dem-hillshade.js?v=97d3f566f4f4836e" defer></script>
-  <script src="data.js?v=97d3f566f4f4836e" defer></script>
-  <script src="map.js?v=97d3f566f4f4836e" defer></script>
-  <script src="report.js?v=97d3f566f4f4836e" defer></script>
+  <script src="dem-hillshade.js?v=bb5736f200d7b8d8" defer></script>
+  <script src="data.js?v=bb5736f200d7b8d8" defer></script>
+  <script src="map.js?v=bb5736f200d7b8d8" defer></script>
+  <script src="report.js?v=bb5736f200d7b8d8" defer></script>
 </body>
 </html>
 

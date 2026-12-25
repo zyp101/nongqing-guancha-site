@@ -42,6 +42,20 @@ jobs:
           cd src/worker
           npx --yes wrangler@4.177.0 deploy
 
+      - name: 同步订阅管理令牌到 Worker Secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUB_ADMIN_TOKEN: ${{ secrets.SUB_ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUB_ADMIN_TOKEN" ]; then
+            echo "缺少 SUB_ADMIN_TOKEN（用于保护订阅管理接口）" >&2
+            exit 1
+          fi
+          cd src/worker
+          printf '%s' "$SUB_ADMIN_TOKEN" | npx --yes wrangler@4.177.0 secret put SUB_ADMIN_TOKEN
+
 # 说明：Worker 的 GITHUB_TOKEN 不再由已废弃的 WORKER_GH_DISPATCH_PAT 或 classic token 自动写入；
 # 请在 GitHub 创建仅限 zyp101/nongqing-guancha-site、Actions: Read and write 的 fine-grained PAT 后，
 # 手动执行：wrangler secret put GITHUB_TOKEN --name nongqing-pixel-backfill

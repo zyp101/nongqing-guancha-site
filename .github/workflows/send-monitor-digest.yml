@@ -1,0 +1,67 @@
+name: 每日监测简报发信（QQ 邮箱）
+
+# 每天 09:00（北京时间）发送，确保 01:00 气候/灾害刷新已完成。
+# 分批节流：每批 20 封、批次间隔 30 分钟（约每小时 40 封，不超过 40/小时）。
+# 遇到 550 Sender/IP frequency limited 等限流错误：立即写入当日停止标志并退出，不重试。
+on:
+  schedule:
+    - cron: "0 1 * * *" # 北京时间 09:00
+  workflow_dispatch:
+    inputs:
+      send_test_to:
+        description: "只发送一封测试邮件到该邮箱（留空则执行正式发送）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: send-monitor-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: 检出公开站点数据
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 只读检出私有发信脚本
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 发送每日监测简报
+        env:
+          WORKER_BASE: https://nongqing-pixel-backfill.zyp101nongqing.workers.dev
+          SITE_URL: https://zyp101.github.io/nongqing-guancha-site/
+          SUB_ADMIN_TOKEN: ${{ secrets.SUB_ADMIN_TOKEN }}
+          QQ_MAIL_ACCOUNT: ${{ secrets.QQ_MAIL_ACCOUNT }}
+          QQ_MAIL_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
+          MAIL_BATCH_SIZE: "20"
+          MAIL_BATCH_INTERVAL_SEC: "1800"
+          MAIL_HOURLY_CAP: "40"
+          MAIL_MAX_RUNTIME_MIN: "330"
+          TEST_TO: ${{ inputs.send_test_to }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TEST_TO" ]; then
+            python3 -u src/send_monitor_digest.py --site-root . --test-email "$TEST_TO" --test-provinces 34
+          else
+            python3 -u src/send_monitor_digest.py --site-root .
+          fi
