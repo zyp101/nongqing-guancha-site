@@ -170,7 +170,7 @@ jobs:
           bash .github/scripts/commit_public_main.sh \
             "chore(gee-backup): 归档 GEE 备用像元长势 ${{ steps.merge.outputs.period }}" \
             src/bump_versions.py pixel_growth_history pixel_growth_history.json public
-      - name: 触发统一部署（gh-pages + Workers）
+      - name: 触发统一部署（gh-pages）
         if: ${{ inputs.prov == '' && inputs.publish == 'true' && steps.commit.outputs.changed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}

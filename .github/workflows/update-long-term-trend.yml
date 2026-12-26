@@ -126,7 +126,7 @@ jobs:
           bash .github/scripts/commit_public_main.sh "chore(trend): 年度更新长期趋势（至 ${YEAR_TXT}）" src/bump_versions.py public
 
       # 注意：GITHUB_TOKEN 推送 main 不会触发其他工作流的 push 事件，必须显式触发统一部署。
-      - name: 触发统一部署（gh-pages + Workers）
+      - name: 触发统一部署（gh-pages）
         if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}

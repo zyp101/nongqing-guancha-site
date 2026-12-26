@@ -1,7 +1,7 @@
-name: 部署当前公开站点（gh-pages + Workers）
+name: 部署当前公开站点（gh-pages）
 
 # 公开仓 main 的 public/ 是唯一发布快照来源：一次采集/标准化 → snapshot_id；
-# 本工作流由 GitHub 主通道把同一快照发布到现有两个入口（gh-pages + Workers），发布网址不变。
+# 本工作流由 GitHub 主通道把同一快照发布到 GitHub Pages（gh-pages 分支）；帽子云从公开仓 main 自动构建加速入口。
 # CNB 平时只校验不发布；仅当 GitHub 当日快照缺失时由 CNB 备用任务接管发布同一格式快照。
 on:
   push:
@@ -48,14 +48,6 @@ jobs:
             --publisher github-manual-static \
             --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             --cnb-url ""
-
-      - name: 部署 Cloudflare Workers
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4.177.0 deploy public --name nongqing-guancha --compatibility-date 2026-12-19
 
       - name: 发布后健康检查
         run: python3 publish_guard.py check-health --timeout 300 --interval 10

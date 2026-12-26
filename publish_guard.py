@@ -5,8 +5,7 @@
 功能：
   1. push-gh-pages：以 CNB main 最新提交为发布序号，向 GitHub gh-pages 发布；
      不 force push，先比较远端 .publish_meta.json，旧提交不会覆盖新提交；
-  2. check-health：比较 Cloudflare Workers 与 GitHub Pages 的长势/灾害健康数据，
-     并校验 version.json / sw.js / index.html 资源版本一致；
+  2. check-health：校验 GitHub Pages 的长势/灾害健康数据与版本指纹自洽，
   3. check-versions：发布前检查本地 public 目录的版本号是否统一；
   4. cnb-head：查询 CNB main 当前 HEAD，用于发布前判断当前构建是否过期。
 
@@ -31,7 +30,6 @@ import urllib.parse
 import urllib.request
 
 DEFAULT_CNB_URL = "https://cnb.cool/nongqing-guancha/nongqing-guancha-site.git"
-DEFAULT_WORKERS_URL = "https://nongqing-guancha.zyp101nongqing.workers.dev/"
 DEFAULT_PAGES_URL = "https://zyp101.github.io/nongqing-guancha-site/"
 META_NAME = ".publish_meta.json"
 SNAPSHOT_SCHEMA = 1
@@ -473,45 +471,25 @@ def canonical(doc: dict) -> str:
     return json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def diff_keys(a: dict, b: dict, prefix: str = "") -> list[str]:
-    out: list[str] = []
-    keys = sorted(set(a.keys()) | set(b.keys()))
-    for k in keys:
-        va, vb = a.get(k), b.get(k)
-        path = f"{prefix}.{k}" if prefix else str(k)
-        if isinstance(va, dict) and isinstance(vb, dict):
-            out.extend(diff_keys(va, vb, path))
-        elif canonical({"v": va}) != canonical({"v": vb}):
-            out.append(f"{path}: Workers={va!r} / Pages={vb!r}")
-    return out
-
-
 def check_health(args: argparse.Namespace) -> int:
     deadline = time.time() + max(10, args.timeout)
-    last_workers = last_pages = None
+    last_pages = None
     last_err = ""
     attempt = 0
     while True:
         attempt += 1
         try:
-            w = site_snapshot(args.workers_url)
             p = site_snapshot(args.pages_url)
-            last_workers, last_pages = w, p
-            sw = self_warnings(w)
+            last_pages = p
             sp = self_warnings(p)
-            if canonical(w) == canonical(p) and not sw and not sp:
+            if not sp:
                 log(
-                    "健康检查通过：两站点一致且 health 自洽 "
-                    f"pixel={w['pixel'].get('period')}/{w['pixel'].get('generated_at')} "
-                    f"disaster={w['disaster'].get('generated_at')} "
-                    f"climate={w['climate'].get('generated_at')} sw={w['sw_version']}"
+                    "健康检查通过：GitHub Pages health 自洽 "
+                    f"pixel={p['pixel'].get('period')}/{p['pixel'].get('generated_at')} "
+                    f"disaster={p['disaster'].get('generated_at')} "
+                    f"climate={p['climate'].get('generated_at')} sw={p['sw_version']}"
                 )
                 return 0
-            if canonical(w) != canonical(p):
-                diffs = diff_keys(w, p)
-                log("两站点暂不一致：" + "；".join(diffs[:8]))
-            for item in sw:
-                log("Workers health 不自洽：" + item)
             for item in sp:
                 log("Pages health 不自洽：" + item)
         except Exception as exc:  # noqa: BLE001
@@ -522,16 +500,12 @@ def check_health(args: argparse.Namespace) -> int:
         time.sleep(max(1, args.interval))
 
     log("健康检查未通过（等待超时）")
-    if last_workers is not None and last_pages is not None:
-        for line in diff_keys(last_workers, last_pages)[:30]:
-            log("  DIFF " + line)
-        for line in self_warnings(last_workers)[:20]:
-            log("  SELF-Workers " + line)
+    if last_pages is not None:
         for line in self_warnings(last_pages)[:20]:
             log("  SELF-Pages " + line)
     elif last_err:
         log("  最后错误：" + last_err[:500])
-    if args.allow_unreachable and last_workers is None and last_pages is None:
+    if args.allow_unreachable and last_pages is None:
         log("WARN: 当前 CI 出口无法访问公网站点（网络受限），跳过在线健康检查；发布序号、内容指纹与远端 HEAD 校验已通过")
         return 0
     return 1
@@ -651,7 +625,6 @@ def main() -> int:
     p1.set_defaults(func=publish_gh_pages)
 
     p2 = sub.add_parser("check-health")
-    p2.add_argument("--workers-url", default=DEFAULT_WORKERS_URL)
     p2.add_argument("--pages-url", default=DEFAULT_PAGES_URL)
     p2.add_argument("--timeout", type=int, default=300)
     p2.add_argument("--interval", type=int, default=10)

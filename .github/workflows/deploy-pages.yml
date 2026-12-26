@@ -1,7 +1,7 @@
-name: 发布后一致性健康检查（Workers / GitHub Pages）
+name: 发布后一致性健康检查（GitHub Pages）
 
-# 公开仓库 main 只作为公开构建产物镜像；gh-pages 与 Workers 发布由 deploy-static-site.yml 在 push 时自动完成，
-# 本工作流只做定时健康检查，不再由 push 触发，避免部署前检查旧站造成“假绿”。
+# 公开仓库 main 只作为公开构建产物镜像；gh-pages 发布由 deploy-static-site.yml 在 push 时自动完成；
+# 帽子云从 main 的 public/ 自动构建国内加速入口；本工作流只做 GitHub Pages 定时健康检查。
 on:
   schedule:
     - cron: "17 * * * *"   # 每小时巡检一次，控制 Actions 额度
@@ -22,5 +22,5 @@ jobs:
       - name: 检出公开仓库
         uses: actions/checkout@v4
 
-      - name: 校验 Workers 与 GitHub Pages 数据一致
+      - name: 校验 GitHub Pages 健康数据自洽
         run: python3 publish_guard.py check-health --timeout 300 --interval 10
