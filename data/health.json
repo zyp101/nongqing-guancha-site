@@ -1,13 +1,13 @@
 {
   "climate": {
     "count": 34,
-    "generated_at": "2026-12-25T06:27:04+08:00",
+    "generated_at": "2026-12-26T16:21:25+08:00",
     "period": {
-      "day": 25,
+      "day": 26,
       "last_year_month": "2025-12",
       "month": "2026-12"
     },
-    "period_day": 25,
+    "period_day": 26,
     "source": "Open-Meteo（forecast + ERA5）· 34 省面积加权（省界球面面积）"
   },
   "disaster": {
