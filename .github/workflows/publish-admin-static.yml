@@ -1,0 +1,64 @@
+name: 同步静态维护后台到公开站点快照
+
+# 仅当 admin/nongqing-admin.html 或本工作流变化时触发：
+# 把静态后台页面复制到 public/，运行私有源码仓的 bump_versions.py 统一快照指纹与资源版本，
+# 再提交回 main；随后由 deploy-static-site.yml 正常部署到 gh-pages。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'admin/nongqing-admin.html'
+      - '.github/workflows/publish-admin-static.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-admin-static
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 检出私有源码（仅用于 bump_versions.py）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            bump_versions.py
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 写入后台页面并更新快照版本
+        run: |
+          set -euo pipefail
+          cp admin/nongqing-admin.html public/nongqing-admin.html
+          python3 src/bump_versions.py
+
+      - name: 提交并推送公开站点快照
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "没有需要提交的变化"
+            exit 0
+          fi
+          git add public
+          git commit -m "chore(admin): 发布静态维护后台并刷新公开站点快照"
+          git push origin HEAD:main

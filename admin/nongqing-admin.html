@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>农情观察 · 数据维护后台</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#15241c;background:#f4f8f5}
+body{margin:0}header{background:#145c39;color:#fff;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header span{font-size:12px;opacity:.95;line-height:1.8}header a{color:#fff;text-decoration:underline}
+main{max-width:900px;margin:18px auto;padding:0 14px 40px}
+.card{background:#fff;border:1px solid #dfe8e2;border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(21,36,28,.05)}
+h2{font-size:15px;margin:0 0 12px;padding-left:8px;border-left:3px solid #1f7a4d}
+h3{font-size:14px;margin:0 0 8px;color:#145c39}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:#4c5c52;margin-bottom:4px}
+input,select,textarea{width:100%;box-sizing:border-box;border:1px solid #cfdcd4;border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit;background:#fff}
+textarea{min-height:58px}button{border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;background:#1f7a4d;color:#fff}
+button.secondary{background:#e8f2ec;color:#145c39;border:1px solid #bfd6c8}button:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.hint{font-size:12px;color:#7a857e;line-height:1.6}
+.msg{margin-top:12px;padding:9px 11px;border-radius:8px;font-size:13px;display:none;white-space:pre-wrap;line-height:1.7}.msg.ok{display:block;background:#e8f2ec;color:#145c39}.msg.err{display:block;background:#fdecea;color:#a12a1f}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{border-bottom:1px solid #e6ede8;text-align:left;padding:5px 4px;vertical-align:top}th{color:#6b7a70;font-weight:600}
+.hidden{display:none!important}
+.login-wrap{max-width:620px;margin:40px auto;padding:0 14px}
+.login-wrap .card{padding:20px 22px}
+.login-wrap input{margin-top:2px}
+.warn{background:#fff8e6;border:1px solid #f1d79a;color:#72520c;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.75;margin-top:10px}
+.status{font-size:12px;color:#4c5c52;margin-top:8px;line-height:1.7}
+.badge{display:inline-block;background:#e8f2ec;color:#145c39;border-radius:999px;padding:2px 9px;font-size:11px;margin-left:6px}
+
+.methods-body h3{font-size:13.5px;margin:14px 0 6px;color:#145c39}
+.methods-body ul{margin:0;padding-left:20px}.methods-body li{font-size:13px;line-height:1.8;color:#33443b;margin:3px 0}
+.methods-body p{font-size:13px;line-height:1.8;color:#33443b;margin:6px 0}.methods-body b{color:#1d3327}
+.methods-body .top{background:#f7faf8;border:1px solid #dfe8e2;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.methods-body .top h2{font-size:14px;margin:0 0 6px;color:#145c39;border-left:0;padding-left:0}
+.methods-body .top p{margin:4px 0;font-size:12px;color:#5b6c61}
+.methods-body .card{border:0;box-shadow:none;padding:0;margin:12px 0 0}
+.methods-body .tip{font-size:12px;color:#7a857e;line-height:1.7;margin-top:8px}
+details summary{outline:none}
+</style></head><body>
+
+<div id="loginView" class="login-wrap">
+  <div class="card">
+    <h2>农情观察 · 数据维护后台（GitHub Pages 静态版）</h2>
+    <p class="hint">本页面没有后端服务器，也不保存任何账号或密钥。所有读写都通过你浏览器中的 GitHub Token 直接调用 GitHub API，以 Pull Request 方式提交到私有源码仓，审核合并后生效。建议使用仅授权给 <code>zyp101/nongqing-guancha-site-src</code> 的 fine-grained PAT。</p>
+    <label for="tokenInput">GitHub Token（仅保存在当前标签页）</label>
+    <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… 或 ghp_…">
+    <div class="row">
+      <button id="loginBtn" type="button">验证并进入</button>
+      <button id="loginClearBtn" class="secondary" type="button">清除已保存的 Token</button>
+      
+    </div>
+    <div id="loginMsg" class="msg"></div>
+    <div class="warn">
+      <b>Token 权限建议（仅限私有源码仓）：</b><br>
+      · Repository access：Only select repositories → <code>zyp101/nongqing-guancha-site-src</code><br>
+      · Contents：Read and write；Pull requests：Read and write；Metadata：Read-only<br>
+      · 不要使用包含其他仓库或云端密钥权限的宽泛 Token。<br>
+      Token 仅写入当前标签页的 sessionStorage，关闭标签页或点击“清除 Token”即删除；不会写入 localStorage、URL 或仓库。<br>
+      申请入口：<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained PAT</a>
+    </div>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+<header>
+  <h1>农情观察 · 数据维护后台</h1>
+  <span id="who">—</span>
+</header>
+<main>
+  <section class="card">
+    <h2>当前工作方式</h2>
+    <p class="hint">本页面为 GitHub Pages 静态页。提交数据时，浏览器直接通过 GitHub API 在私有源码仓 <code>zyp101/nongqing-guancha-site-src</code> 创建分支与 Pull Request；不会直接改写 <code>main</code>。PR 合并后由 GitHub Actions 校验 <code>data_src/</code>，并随下一次数据构建发布；CNB 备份由工作流派生同步。</p>
+    <p><a id="methodsLink" href="#methodsSection" style="display:inline-block;background:#1f7a4d;color:#fff;text-decoration:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600">打开口径与方法说明</a></p>
+  </section>
+
+  <section class="card"><h2>县级作物结构维护</h2>
+  <p class="hint">提交后自动创建私有源码仓 Pull Request，由审核员审核合并；不会直接修改线上数据。带 * 为必填。</p>
+  <div class="grid">
+  <div><label>* 县代码（6 位）</label><input id="gb" maxlength="6" placeholder="例如 510129"></div>
+  <div><label>* 县名称</label><input id="county" placeholder="例如 大邑县"></div>
+  <div><label>* 作物</label><select id="crop"></select></div>
+  <div><label>品种 / 熟制</label><input id="variety" placeholder="例如 冬小麦强冬性 / 春玉米；无则留空"></div>
+  <div><label>种植制度</label><input id="system" placeholder="例如 冬小麦-夏玉米轮作 / 稻麦轮作"></div>
+  <div><label>占比先验（%，0-100）</label><input id="share" type="number" min="0" max="100" step="0.1"></div>
+  <div><label>* 生效年份</label><input id="year" maxlength="4" placeholder="2026"></div>
+  <div><label>* 来源依据</label><input id="source" placeholder="例如 2026 县农业农村局统计 / 物候表修订"></div>
+  <div style="grid-column:1/-1"><label>备注</label><textarea id="note"></textarea></div>
+  </div>
+  <div class="row"><button id="submit">提交变更（创建 PR）</button><button id="query" class="secondary">查询该县现有记录</button></div>
+  <div id="msg" class="msg"></div>
+  <div id="existing"></div>
+  </section>
+
+  <section class="card"><h2>物候修订申请</h2>
+  <p class="hint">如发现某县作物物候期需要调整，可在此登记；提交后生成 PR，审核通过后由数据管理员同步到 Google Drive 物候源表并重新构建。</p>
+  <div class="grid">
+  <div><label>* 县代码（6 位）</label><input id="phGb" maxlength="6" placeholder="例如 510129"></div>
+  <div><label>县名称</label><input id="phCounty" placeholder="例如 大邑县"></div>
+  <div><label>* 作物名称</label><input id="phCrop" placeholder="例如 油菜 / 冬小麦 / 春玉米"></div>
+  <div><label>* 目标物候期</label><input id="phStage" placeholder="例如 蕾薹期 / 越冬期 / 分蘖期"></div>
+  <div><label>* 月份（1-12）</label><input id="phMonth" type="number" min="1" max="12" value="12"></div>
+  <div><label>* 旬</label><select id="phXun"><option value="0">上旬</option><option value="1">中旬</option><option value="2" selected>下旬</option></select></div>
+  <div><label>* 生效年份</label><input id="phYear" maxlength="4"></div>
+  <div><label>* 修订原因</label><input id="phReason" placeholder="例如 当地农技站反馈物候推迟"></div>
+  <div style="grid-column:1/-1"><label>* 来源依据</label><input id="phSource" placeholder="例如 县农技站调查 / 省级物候表 2026"></div>
+  <div style="grid-column:1/-1"><label>备注</label><textarea id="phNote"></textarea></div>
+  </div>
+  <div class="row"><button id="phSubmit">提交物候修订申请（创建 PR）</button><button id="phQuery" class="secondary">查询该县已有申请</button></div>
+  <div id="phMsg" class="msg"></div>
+  <div id="phExisting"></div>
+  </section>
+
+  <section class="card"><h2>模板下载与批量维护（提交为 GitHub PR）</h2>
+  <p class="hint">先下载模板，用 Excel 填写后另存为 CSV（UTF-8）再上传。上传时先在浏览器内做全量校验，全部通过才创建 PR；同一份数据写入私有源码仓的 <code>data_src/</code> 与 <code>public/data/maintenance/</code>。任意一行有错都会整批拒绝并提示行号。CNB 镜像不在此页面直接写入，由仓库工作流/手动同步处理。</p>
+  <div class="grid">
+  <div style="border:1px solid #dfe8e2;border-radius:10px;padding:12px">
+  <h3>县级作物结构</h3>
+  <p class="hint">按 gb_code + crop_key + variety_or_ripening + effective_year 覆盖更新；crop_key 必须取自作物目录（如 winter_wheat、maize、middle_rice、late_rice、soybean、rapeseed、sugarcane、cotton、spring_wheat）。</p>
+  <p><button id="tplCounty" class="secondary" type="button">下载县级作物结构模板（CSV）</button></p>
+  <input type="file" id="ccFile" accept=".csv,text/csv">
+  <div class="row"><button id="ccBatch">批量提交县级作物结构</button></div>
+  <div id="ccBatchMsg" class="msg"></div>
+  </div>
+  <div style="border:1px solid #dfe8e2;border-radius:10px;padding:12px">
+  <h3>物候修订申请</h3>
+  <p class="hint">按行追加；同一县/作物/物候期/月/旬/年份重复的记录会自动跳过。month 为 1-12，xun 为 0（上旬）/1（中旬）/2（下旬）。</p>
+  <p><button id="tplPhen" class="secondary" type="button">下载物候修订模板（CSV）</button></p>
+  <input type="file" id="phFile" accept=".csv,text/csv">
+  <div class="row"><button id="phBatch">批量提交物候修订申请</button></div>
+  <div id="phBatchMsg" class="msg"></div>
+  </div>
+  </div>
+  </section>
+
+
+  <section class="card" id="methodsSection">
+    <details id="methodsDetails">
+      <summary style="cursor:pointer;font-weight:600;color:#145c39;font-size:14px">口径与方法说明（内部资料，点击展开）</summary>
+      <div class="methods-body">
+<div class="top"><h2>口径与方法说明（内部资料）</h2><p>以下完整指标定义、计算公式、阈值与使用限制作为内部资料集中维护，请勿对外公开链接。</p>
+</div>
+
+<section class="card" id="source"><h2>一、数据来源与通用口径</h2>
+<h3>数据来源</h3>
+<ul>
+<li><b>长势监测：</b>Sentinel-2 L2A（AWS Earth Search / Planetary Computer）、HLS L30/S30、Sentinel-1 RTC；作物稳定种植区先验 CN_Wheat10、NESDC 10 m 水稻、清华 CCOM（新疆棉花叠加 XJ_COTTON10，甘蔗多源一致性）；行政区界天地图；气象 Open-Meteo。</li>
+<li><b>灾害监测：</b>Open-Meteo ERA5-Land、NASA GPM IMERG Early、MODIS 250 m、JRC 永久水体、ESA WorldCover 耕地掩膜、县级物候历。</li>
+<li><b>农业气象：</b>Open-Meteo ERA5、ECMWF ERA5-Land。</li>
+</ul>
+<h3>评估时点与更新</h3>
+<p>评估时点以页面当前所选期次、或各模块标注的“数据截至/更新”时间为准；历史期可追溯。近实时 250 m 与 10 m 窗口相互独立，不混用；物候表标注“同市参考”等为参考口径。</p>
+<h3>通用限制</h3>
+<p>长势指数 P 仅表示相对长势变化，不等同增产/减产；气象灾害为平台自定义风险分级，不等同国家标准（GB/T）灾害等级，也不参与长势三级分级；监测覆盖面积不是统计部门播种面积，多作物可能重叠。</p>
+</section>
+
+<section class="card" id="growth"><h2>二、长势监测</h2>
+<h3>1. 长势总览</h3>
+<ul>
+<li><b>指数：</b>P = 所选严格时段（上旬 1–10 日、中旬 11–20 日、下旬 21–月末，不外扩）NDVI 最大值 ÷ 上年同期 NDVI 最大值 − 1。</li>
+<li><b>数据与补测：</b>Sentinel-2 L2A 为主，250 m 像元；云雪缺口在同一时段内用 HLS L30/S30 晴空像元补测；Sentinel-1 RTC 仅作缺失区辅助观测标记，不混入 NDVI 同比。</li>
+<li><b>作物先验：</b>稳定种植区先验 250 m 块内占比 ≥1%；缺年度作物分布图，新增/减少掩膜不可计算；同一像元可能属于多种作物。</li>
+<li><b>统计：</b>逐县按县均值 ±2σ 缩尾（保留像元）；县级 = 县界内有值像元 P 算术平均；市/省 = 下辖有值县级单元算术平均，不按像元数或面积加权。</li>
+<li><b>分级：</b>P &gt; +0.1 好、P &lt; −0.1 差、其余持平；仅作物生长周期内阶段参与（越冬期正常参与；休耕/非生长期不计；低纬晚稻/玉米/大豆保留成熟期晚熟例外）。</li>
+</ul>
+<h3>2. 物候进度</h3>
+<ul>
+<li>以县域农事历作物物候序列为候选阶段，结合 250 m 分作物遥感长势像元（Sentinel-2/HLS）校验：有有效像元视作处于生长季/物候期内；遥感判为非生长期而候选阶段为生长期的，按遥感修正为非生长期。</li>
+<li>严格时段无有效晴空像元、或县级遥感统计无该作物记录时，不判定为正常物候期，标注为“遥感缺测/无记录”并列入待复核；P &lt; −0.10 仅表示长势偏弱，不等同物候期异常。</li>
+</ul>
+<h3>3. 苗情分级</h3>
+<ul>
+<li>基于 250 m 分作物像元长势 P 的县级统计；差/弱苗 = P &lt; −0.10；无有效 Sentinel-2/HLS 像元的县不纳入好/持平/差，避免把缺测误判为弱苗。</li>
+<li>监测覆盖面积 area_wanmu：稳定种植区先验内有效像元按纬度校正后的估算面积，不是统计部门播种面积；多作物可能重叠。弱苗面积按县级 P &lt; −0.10 的监测面积汇总，不是像元级受灾面积。</li>
+</ul>
+<h3>4. 县级 NDVI 历史曲线</h3>
+<ul>
+<li>数据：MODIS MOD13Q1 16 天合成（Terra，250 m 源；在 2 km 概览网格上按同一 250 m 作物先验掩膜面积加权统计，非 250 m/10 m 像元级曲线）；NDVI &lt; 0 视为云/雪/水体等无效值，缺测期留空。</li>
+<li>传感器一致性：Sentinel-2/HLS 与 MODIS 的时相、空间尺度、云筛方式不同，本曲线与长势模块 S2/HLS 严格时段 P 产品独立、不混用。</li>
+<li>物候窗口：“全生长期”= 该作物全年全部活跃物候旬（排除非生长期/休耕/休眠/收获后清理等）；本县缺记录时按同省同作物县级物候并集回退。</li>
+<li>历史基准：2021–2025 年按每年第 k 个 16 天合成期同期对齐，给出 5 年均值与 ±1σ 波动带；距平 = 当前 − 5 年均值；分位/排名按近 5 年有值年数计算。</li>
+</ul>
+</section>
+
+<section class="card" id="disaster"><h2>三、灾害监测</h2>
+<h3>统一口径</h3>
+<ul>
+<li>灾害监测使用 0.1° 气象/土壤格点（约 11 km）；县级告警等级 = 县内格点最高等级；面积过小、无 0.1° 格点覆盖的县区单列，无法评估。</li>
+<li>干旱、高温、渍涝、冻害风险均为平台自定义风险分级，不等同国家标准（GB/T）灾害等级，不参与长势三级分级。</li>
+</ul>
+<h3>风险指标与阈值</h3>
+<ul>
+<li><b>干旱风险：</b>近 30 天累计降水 + 近 5 天 0–7 cm 土壤湿度，对比前 10 年同日历窗口（ERA5-Land / GPM IMERG Early）。关注：z30 ≤ −0.8 或 zSM ≤ −0.8；预警：z30 ≤ −1.3 且 zSM ≤ −0.5（或反向）；严重：z30 ≤ −1.8 且 zSM ≤ −1.0。</li>
+<li><b>高温风险：</b>近 10 天日最高气温 ≥35℃ 的天数。关注 ≥1 天；预警 ≥3 天；严重 ≥5 天。</li>
+<li><b>渍涝风险：</b>近 24 h / 72 h 累计降水对比前 10 年同期基准。关注：72h ≥ 50 mm 或 24h ≥ 25 mm（或 z72 ≥ 2.0 且 72h ≥ 20 mm）；预警：72h ≥ 100 mm 或 24h ≥ 50 mm（或 z72 ≥ 2.5 且 72h ≥ 50 mm）；严重：72h ≥ 200 mm 或 24h ≥ 100 mm。</li>
+<li><b>冻害风险：</b>近 10 天日最低气温 ≤0℃ 的天数与最低气温。关注：fdays ≥ 1；预警：fdays ≥ 3 或 tmin ≤ −5℃；严重：fdays ≥ 5 或 tmin ≤ −10℃。</li>
+</ul>
+<h3>影响研判与辅助指标</h3>
+<ul>
+<li><b>当前作物期影响研判：</b>依据县级物候历当前旬物候期与当前灾种告警等级做定性判断，仅用于风险提示，不等同实地灾情或定量产量损失预测。</li>
+<li><b>遥感像元层：</b>MODIS 250 m 遥感风险代理仅用于地图空间分布展示，不改变县级告警等级（县级仍按 0.1° 格点最大值与格点计数占比判定）。</li>
+<li><b>土壤墒情：</b>ECMWF ERA5-Land 0–7 cm 表层土壤湿度，为再分析产品，不是田间实测墒情；MODIS 像元干旱层未使用土壤墒情。</li>
+<li><b>地表水域面积：</b>MODIS 250 m 近 8 天耕地内疑似地表水体/积水（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），按三级水体指数阈值累计（a1 ≥ a2 ≥ a3）；不是全口径地表水域面积，不等同国标洪涝成灾面积；250 m 对细小坑塘/窄沟渠会漏计。</li>
+</ul>
+</section>
+
+<section class="card" id="agromet"><h2>四、农业气象</h2>
+<h3>墒情与灌溉</h3>
+<ul>
+<li>基于 ECMWF ERA5-Land 0–7 cm 表层土壤湿度近 5 天均值，对比前 10 年同期计算 zSM：zSM =（近 5 天土壤湿度 − 前 10 年同期均值）÷ 前 10 年同期标准差；负值表示较常年偏干。</li>
+<li>ERA5-Land 为再分析产品，不是田间实测墒情；灌溉建议仅按土壤湿度距平给出提示，需结合近期降水、作物需水关键期与水源条件判断。</li>
+<li>分级：缺墒 z ≤ −1.5；偏干 −1.5 &lt; z ≤ −0.5；正常 −0.5 &lt; z &lt; 0.5；偏湿 0.5 ≤ z &lt; 1.5；过湿 z ≥ 1.5。</li>
+</ul>
+<h3>积温与无霜期</h3>
+<ul>
+<li>基于 Open-Meteo ERA5 日值（省会/首府代表点，非全省面积加权）；2026 年为截至最新可用日期的年内累计值，对比上年同期。</li>
+<li>GDD10 = 日平均气温高于 10℃ 部分逐日累加；无霜期 = 春季最后一次日最低气温 &lt;0℃（终霜日）至秋季第一次日最低气温 &lt;0℃（初霜日）之间的天数；全年未出现 ≤0℃ 时显示“未见≤0℃”。</li>
+<li>无霜期仅反映温度条件，不含地形、品种抗寒性与实际农事安排。</li>
+</ul>
+<p class="tip">内部资料，仅限授权维护人员查阅；口径调整时请同步更新本页与对外数据口径。</p>
+</section>
+</div>
+    </details>
+  </section>
+
+  <section class="card"><h2>说明</h2><p class="hint">权限改由 GitHub 仓库权限与 PR 审核控制：能向私有源码仓提交分支并开启 PR 的 GitHub 账号即可提交，合并由审核员在 GitHub 上完成。修改记录与审核轨迹保存在 Pull Request 中；Token 只在你本机浏览器标签页内临时使用。</p></section>
+</main>
+</div>
+<script type="module">
+// 轻量 CSV 解析/序列化（支持引号、逗号、换行与双引号转义）
+
+function parseCsv(text) {
+  const src = String(text ?? "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field); field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    if (row.length > 1 || row[0] !== "") rows.push(row);
+  }
+  return rows;
+}
+
+function csvToObjects(text) {
+  const rows = parseCsv(text);
+  if (!rows.length) return { fields: [], objects: [] };
+  const fields = rows[0].map((s) => s.trim());
+  const objects = rows.slice(1).filter((r) => r.some((x) => String(x).trim() !== "")).map((r) => {
+    const o = {};
+    fields.forEach((f, i) => { o[f] = r[i] == null ? "" : r[i]; });
+    return o;
+  });
+  return { fields, objects };
+}
+
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function objectsToCsv(fields, objects, { bom = false } = {}) {
+  const lines = [fields.map(csvCell).join(",")];
+  for (const o of objects) lines.push(fields.map((f) => csvCell(o[f] ?? "")).join(","));
+  return (bom ? "\uFEFF" : "") + lines.join("\n") + "\n";
+}
+
+const COUNTY_CROP_FIELDS = [
+  "gb_code", "county_name", "prov_code", "crop_key", "crop_name",
+  "variety_or_ripening", "planting_system", "share_prior_pct",
+  "effective_year", "source", "reviewer", "note"
+];
+
+function rowKey(r) {
+  return [r.gb_code, r.crop_key, r.variety_or_ripening || "-", r.effective_year || ""].join("|");
+}
+
+function validateCountyCrop(input, catalogByKey) {
+  const errors = [];
+  const r = {
+    gb_code: String(input.gb_code || "").trim(),
+    county_name: String(input.county_name || "").trim(),
+    prov_code: "",
+    crop_key: String(input.crop_key || "").trim(),
+    crop_name: "",
+    variety_or_ripening: String(input.variety_or_ripening || "").trim() || "-",
+    planting_system: String(input.planting_system || "").trim(),
+    share_prior_pct: String(input.share_prior_pct ?? "").trim(),
+    effective_year: String(input.effective_year || "").trim(),
+    source: String(input.source || "").trim(),
+    reviewer: "",
+    note: String(input.note || "").trim(),
+  };
+  if (!/^\d{6}$/.test(r.gb_code)) errors.push("gb_code 必须为 6 位县级代码");
+  if (!r.county_name) errors.push("county_name 不能为空");
+  if (!Object.prototype.hasOwnProperty.call(catalogByKey, r.crop_key)) errors.push("crop_key 不在作物目录");
+  else r.crop_name = catalogByKey[r.crop_key];
+  if (r.share_prior_pct !== "") {
+    const v = Number(r.share_prior_pct);
+    if (!Number.isFinite(v) || v < 0 || v > 100) errors.push("share_prior_pct 必须为 0-100 数值或留空");
+    else r.share_prior_pct = String(v);
+  }
+  if (!/^\d{4}$/.test(r.effective_year)) errors.push("effective_year 必须为 4 位年份");
+  if (!r.source) errors.push("source 不能为空（请填写来源依据）");
+  r.prov_code = r.gb_code.slice(0, 2);
+  return { errors, row: r };
+}
+
+const PHENOLOGY_REVISION_FIELDS = [
+  "gb_code", "county_name", "crop_name", "stage_name", "month", "xun",
+  "reason", "source", "effective_year", "submitter", "reviewer", "note"
+];
+
+function validatePhenologyRevision(input, submitter) {
+  const errors = [];
+  const r = {
+    gb_code: String(input.gb_code || "").trim(),
+    county_name: String(input.county_name || "").trim(),
+    crop_name: String(input.crop_name || "").trim(),
+    stage_name: String(input.stage_name || "").trim(),
+    month: String(input.month || "").trim(),
+    xun: String(input.xun ?? "").trim(),
+    reason: String(input.reason || "").trim(),
+    source: String(input.source || "").trim(),
+    effective_year: String(input.effective_year || "").trim(),
+    submitter: String(submitter || "").trim(),
+    reviewer: "",
+    note: String(input.note || "").trim(),
+  };
+  if (!/^\d{6}$/.test(r.gb_code)) errors.push("gb_code 必须为 6 位县级代码");
+  if (!r.crop_name) errors.push("crop_name 不能为空");
+  if (!r.stage_name) errors.push("stage_name 不能为空");
+  if (!r.reason) errors.push("reason 不能为空");
+  if (!r.source) errors.push("source 不能为空");
+  const m = Number(r.month);
+  if (!r.month || !Number.isInteger(m) || m < 1 || m > 12) errors.push("month 必须为 1-12");
+  if (!["0", "1", "2"].includes(r.xun)) errors.push("xun 必须为 0（上旬）/ 1（中旬）/ 2（下旬）");
+  if (!/^\d{4}$/.test(r.effective_year)) errors.push("effective_year 必须为 4 位年份");
+  return { errors, row: r };
+}
+
+function appendRow(fields, objects, row) {
+  const next = objects.map((x) => {
+    const o = {};
+    fields.forEach((f) => { o[f] = x[f] ?? ""; });
+    return o;
+  });
+  const clean = {};
+  fields.forEach((f) => { clean[f] = row[f] ?? ""; });
+  next.push(clean);
+  return next;
+}
+
+function upsertRow(fields, objects, row) {
+  const key = rowKey(row);
+  const idx = objects.findIndex((x) => rowKey(x) === key);
+  const next = objects.map((x) => {
+    const o = {};
+    fields.forEach((f) => { o[f] = x[f] ?? ""; });
+    return o;
+  });
+  if (idx >= 0) next[idx] = row;
+  else next.push(row);
+  return { objects: next, action: idx >= 0 ? "updated" : "added" };
+}
+const PHENOLOGY_TEMPLATE_FIELDS = [
+  "gb_code", "county_name", "crop_name", "stage_name", "month", "xun",
+  "reason", "source", "effective_year", "note"
+];
+
+function applyCountyCropBatch(text, fields, objects, catalogByKey, { maxRows = 5000 } = {}) {
+  const parsed = csvToObjects(text);
+  const errors = [];
+  if (!parsed.fields.length) return { errors: ["文件为空或不是有效 CSV"], added: 0, updated: 0, total: 0, objects: null };
+  const required = ["gb_code", "county_name", "crop_key", "effective_year", "source"];
+  const missing = required.filter((f) => !parsed.fields.includes(f));
+  if (missing.length) return { errors: ["缺少必需列：" + missing.join("、")], added: 0, updated: 0, total: 0, objects: null };
+  if (!parsed.objects.length) return { errors: ["CSV 只有表头，没有数据行"], added: 0, updated: 0, total: 0, objects: null };
+  if (parsed.objects.length > maxRows) return { errors: [`单次最多导入 ${maxRows} 行，当前 ${parsed.objects.length} 行，请拆分后分批上传`], added: 0, updated: 0, total: parsed.objects.length, objects: null };
+  let next = objects.map((x) => { const o = {}; fields.forEach((f) => { o[f] = x[f] ?? ""; }); return o; });
+  let added = 0, updated = 0;
+  parsed.objects.forEach((raw, idx) => {
+    const { errors: e, row } = validateCountyCrop(raw, catalogByKey);
+    if (e.length) { errors.push(`第 ${idx + 2} 行：${e.join("；")}`); return; }
+    const res = upsertRow(fields, next, row);
+    next = res.objects;
+    if (res.action === "added") added++; else updated++;
+  });
+  return { errors: errors.slice(0, 100), error_count: errors.length, added, updated, total: parsed.objects.length, objects: errors.length ? null : next };
+}
+
+function applyPhenologyBatch(text, fields, objects, submitter, { maxRows = 5000 } = {}) {
+  const parsed = csvToObjects(text);
+  const errors = [];
+  if (!parsed.fields.length) return { errors: ["文件为空或不是有效 CSV"], appended: 0, skipped: 0, total: 0, objects: null };
+  const required = ["gb_code", "crop_name", "stage_name", "month", "xun", "reason", "source", "effective_year"];
+  const missing = required.filter((f) => !parsed.fields.includes(f));
+  if (missing.length) return { errors: ["缺少必需列：" + missing.join("、")], appended: 0, skipped: 0, total: 0, objects: null };
+  if (!parsed.objects.length) return { errors: ["CSV 只有表头，没有数据行"], appended: 0, skipped: 0, total: 0, objects: null };
+  if (parsed.objects.length > maxRows) return { errors: [`单次最多导入 ${maxRows} 行，当前 ${parsed.objects.length} 行，请拆分后分批上传`], appended: 0, skipped: 0, total: parsed.objects.length, objects: null };
+  const keyOf = (r) => [r.gb_code, r.crop_name, r.stage_name, r.month, r.xun, r.effective_year].join("|");
+  const seen = new Set(objects.map(keyOf));
+  let next = objects.map((x) => { const o = {}; fields.forEach((f) => { o[f] = x[f] ?? ""; }); return o; });
+  let appended = 0, skipped = 0;
+  parsed.objects.forEach((raw, idx) => {
+    const { errors: e, row } = validatePhenologyRevision(raw, submitter);
+    if (e.length) { errors.push(`第 ${idx + 2} 行：${e.join("；")}`); return; }
+    const k = keyOf(row);
+    if (seen.has(k)) { skipped++; return; }
+    seen.add(k);
+    next = appendRow(fields, next, row);
+    appended++;
+  });
+  return { errors: errors.slice(0, 100), error_count: errors.length, appended, skipped, total: parsed.objects.length, objects: errors.length ? null : next };
+}
+
+
+const REPO = "zyp101/nongqing-guancha-site-src";
+const BRANCH = "main";
+const COUNTY_CROP_PATH = "data_src/crops/county_crop_structure.csv";
+const CROP_CATALOG_PATH = "data_src/crops/crop_catalog.csv";
+const PHENOLOGY_REVISIONS_PATH = "data_src/phenology/phenology_revisions.csv";
+const PUBLIC_MAINTENANCE_DIR = "public/data/maintenance";
+const TOKEN_KEY = "nq_admin_token";
+const API = "https://api.github.com";
+const REPO_URL = `https://github.com/${REPO}`;
+
+const state = {
+  token: "",
+  user: null,
+  catalog: {},
+  catalogByName: {},
+  countyCache: null,
+  phenCache: null,
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function textToBase64(text) {
+  return bytesToBase64(new TextEncoder().encode(text));
+}
+
+function base64ToText(b64) {
+  const clean = String(b64 || "").replace(/\s+/g, "");
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function encPath(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+async function gh(path, options = {}) {
+  if (!state.token) throw new Error("尚未设置 GitHub Token");
+  const headers = {
+    Authorization: `Bearer ${state.token}`,
+    Accept: "application/vnd.github+json",
+    ...(options.headers || {}),
+  };
+  const init = { method: options.method || "GET", headers };
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+  let res;
+  try {
+    res = await fetch(API + path, init);
+  } catch (e) {
+    throw new Error("无法连接 GitHub API（请检查网络或代理）：" + e.message);
+  }
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = null; }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
+    if (res.status === 401) throw new Error("GitHub Token 无效或已过期：" + msg);
+    if (res.status === 403) throw new Error("GitHub 拒绝访问或权限不足：" + msg);
+    if (res.status === 404) throw new Error("仓库或文件不存在，或 Token 无私有源码仓权限：" + msg);
+    throw new Error(msg);
+  }
+  return data;
+}
+
+async function validateSession() {
+  const user = await gh("/user");
+  if (!user || !user.login) throw new Error("无法识别 GitHub 登录账号");
+  const repo = await gh(`/repos/${REPO}`);
+  if (!repo || !repo.full_name) throw new Error("无法访问私有源码仓 " + REPO);
+  state.user = user;
+  return { user, repo };
+}
+
+async function getRepoFile(path) {
+  const meta = await gh(`/repos/${REPO}/contents/${encPath(path)}?ref=${BRANCH}`);
+  if (Array.isArray(meta)) throw new Error(`路径是目录而不是文件：${path}`);
+  if (!meta || !meta.sha) throw new Error(`无法读取文件元数据：${path}`);
+  const blob = await gh(`/repos/${REPO}/git/blobs/${meta.sha}`);
+  if (!blob || blob.encoding !== "base64" || typeof blob.content !== "string") {
+    throw new Error(`文件内容不是 base64：${path}`);
+  }
+  return base64ToText(blob.content);
+}
+
+async function loadCatalog() {
+  const text = await getRepoFile(CROP_CATALOG_PATH);
+  const { objects } = csvToObjects(text);
+  const map = {};
+  const byName = {};
+  for (const row of objects) {
+    if (!row.crop_key) continue;
+    const name = row.platform_name || row.crop_key;
+    map[row.crop_key] = name;
+    byName[String(name).trim()] = row.crop_key;
+    String(row.aliases || "").split(/[;；,，]/).forEach((a) => {
+      const key = a.trim();
+      if (key && !byName[key]) byName[key] = row.crop_key;
+    });
+  }
+  state.catalog = map;
+  state.catalogByName = byName;
+  const sel = $("crop");
+  sel.innerHTML = "";
+  Object.entries(map).forEach(([key, name]) => {
+    const opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = `${name}（${key}）`;
+    sel.appendChild(opt);
+  });
+}
+
+async function loadCountyCache(force = false) {
+  if (state.countyCache && !force) return state.countyCache;
+  const text = await getRepoFile(COUNTY_CROP_PATH);
+  const parsed = csvToObjects(text);
+  state.countyCache = { text, fields: COUNTY_CROP_FIELDS, objects: parsed.objects };
+  return state.countyCache;
+}
+
+async function loadPhenCache(force = false) {
+  if (state.phenCache && !force) return state.phenCache;
+  const text = await getRepoFile(PHENOLOGY_REVISIONS_PATH);
+  const parsed = csvToObjects(text);
+  state.phenCache = { text, fields: PHENOLOGY_REVISION_FIELDS, objects: parsed.objects };
+  return state.phenCache;
+}
+
+function maintenanceFiles(path, nextText) {
+  return [
+    { path, text: nextText },
+    { path: `${PUBLIC_MAINTENANCE_DIR}/${path.split("/").pop()}`, text: nextText },
+  ];
+}
+
+function makeBranch(kind, key) {
+  const safe = String(key || "row").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24) || "row";
+  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+  return `admin/${kind}-${safe}-${stamp}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function createPullRequest({ title, body, files, kind, key }) {
+  const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
+  const baseSha = ref.object.sha;
+  const baseCommit = await gh(`/repos/${REPO}/git/commits/${baseSha}`);
+  const entries = [];
+  for (const file of files) {
+    const blob = await gh(`/repos/${REPO}/git/blobs`, {
+      method: "POST",
+      body: { content: textToBase64(file.text), encoding: "base64" },
+    });
+    entries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const tree = await gh(`/repos/${REPO}/git/trees`, {
+    method: "POST",
+    body: { base_tree: baseCommit.tree.sha, tree: entries },
+  });
+  const commit = await gh(`/repos/${REPO}/git/commits`, {
+    method: "POST",
+    body: { message: `${title}\n\n${body}`, tree: tree.sha, parents: [baseSha] },
+  });
+  const branch = makeBranch(kind, key);
+  await gh(`/repos/${REPO}/git/refs`, {
+    method: "POST",
+    body: { ref: `refs/heads/${branch}`, sha: commit.sha },
+  });
+  const compareUrl = `${REPO_URL}/compare/${BRANCH}...${branch}?expand=1`;
+  let pr;
+  try {
+    pr = await gh(`/repos/${REPO}/pulls`, {
+      method: "POST",
+      body: { title, body, head: branch, base: BRANCH },
+    });
+  } catch (e) {
+    if (/not accessible|Resource not accessible|403/i.test(e.message || "")) {
+      return {
+        pr_url: compareUrl,
+        manual_pr_url: compareUrl,
+        manual: true,
+        branch,
+        warning: `当前 Token 缺少 Pull requests 写权限，已创建分支 ${branch}。请打开下方链接手动点击“Create pull request”，或在 Token 权限中增加 Pull requests: Read and write 后重试。`,
+      };
+    }
+    throw new Error(`分支 ${branch} 已创建，但创建 PR 失败：${e.message}。可到 ${compareUrl} 手动发起 PR。`);
+  }
+  return { pr_url: pr.html_url, pr_number: pr.number, branch };
+}
+
+function actorLine() {
+  return `提交人：${state.user ? state.user.login : "unknown"}；提交时间：${new Date().toISOString()}`;
+}
+
+async function submitCountyCrop(input) {
+  const { errors, row } = validateCountyCrop(input, state.catalog);
+  if (errors.length) return { ok: false, errors };
+  const cache = await loadCountyCache(true);
+  const { objects, action } = upsertRow(COUNTY_CROP_FIELDS, cache.objects, row);
+  const nextText = objectsToCsv(COUNTY_CROP_FIELDS, objects);
+  const title = `数据维护：${action === "added" ? "新增" : "更新"}县级作物结构 ${row.gb_code} ${row.crop_name}`;
+  const body = [
+    `操作：${action === "added" ? "新增" : "更新"}`,
+    `县代码：${row.gb_code}；县名：${row.county_name}；作物：${row.crop_name}（${row.crop_key}）；品种/熟制：${row.variety_or_ripening}；生效年份：${row.effective_year}`,
+    actorLine(),
+    "",
+    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由 GitHub Actions 校验并随构建生效。",
+  ].join("\n");
+  const pr = await createPullRequest({
+    title, body, kind: "county", key: row.gb_code,
+    files: maintenanceFiles(COUNTY_CROP_PATH, nextText),
+  });
+  return { ok: true, action, ...pr };
+}
+
+async function submitPhenology(input) {
+  const { errors, row } = validatePhenologyRevision(input, state.user ? state.user.login : "");
+  if (errors.length) return { ok: false, errors };
+  const cache = await loadPhenCache(true);
+  const nextObjects = appendRow(PHENOLOGY_REVISION_FIELDS, cache.objects, row);
+  const nextText = objectsToCsv(PHENOLOGY_REVISION_FIELDS, nextObjects);
+  const title = `数据维护：物候修订申请 ${row.gb_code} ${row.crop_name} ${row.stage_name}`;
+  const body = [
+    `县代码：${row.gb_code}；县名：${row.county_name || "—"}；作物：${row.crop_name}；物候期：${row.stage_name}；时间：${row.month}月/${["上旬", "中旬", "下旬"][Number(row.xun)] || row.xun}；生效年份：${row.effective_year}`,
+    `修订原因：${row.reason}`,
+    `来源依据：${row.source}`,
+    actorLine(),
+    "",
+    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由数据管理员同步到 Google Drive 物候源表并重新构建。",
+  ].join("\n");
+  const pr = await createPullRequest({
+    title, body, kind: "phenology", key: row.gb_code,
+    files: maintenanceFiles(PHENOLOGY_REVISIONS_PATH, nextText),
+  });
+  return { ok: true, ...pr };
+}
+
+async function submitCountyBatch(csvText) {
+  const cache = await loadCountyCache(true);
+  const res = applyCountyCropBatch(csvText, COUNTY_CROP_FIELDS, cache.objects, state.catalog);
+  if (res.errors.length) return { ok: false, errors: res.errors };
+  const nextText = objectsToCsv(COUNTY_CROP_FIELDS, res.objects);
+  const title = `数据维护：批量更新县级作物结构（共 ${res.total} 行）`;
+  const body = [
+    `批量操作：总行数 ${res.total}，新增 ${res.added}，更新 ${res.updated}`,
+    actorLine(),
+    "",
+    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由 GitHub Actions 校验并随构建生效。",
+  ].join("\n");
+  const pr = await createPullRequest({
+    title, body, kind: "county-batch", key: "batch",
+    files: maintenanceFiles(COUNTY_CROP_PATH, nextText),
+  });
+  return { ok: true, total: res.total, added: res.added, updated: res.updated, ...pr };
+}
+
+async function submitPhenBatch(csvText) {
+  const cache = await loadPhenCache(true);
+  const res = applyPhenologyBatch(csvText, PHENOLOGY_REVISION_FIELDS, cache.objects, state.user ? state.user.login : "");
+  if (res.errors.length) return { ok: false, errors: res.errors };
+  const nextText = objectsToCsv(PHENOLOGY_REVISION_FIELDS, res.objects);
+  const title = `数据维护：批量提交物候修订申请（共 ${res.total} 行）`;
+  const body = [
+    `批量操作：总行数 ${res.total}，新增 ${res.appended}，跳过重复 ${res.skipped}`,
+    actorLine(),
+    "",
+    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由数据管理员同步到物候源表并重新构建。",
+  ].join("\n");
+  const pr = await createPullRequest({
+    title, body, kind: "phenology-batch", key: "batch",
+    files: maintenanceFiles(PHENOLOGY_REVISIONS_PATH, nextText),
+  });
+  return { ok: true, total: res.total, appended: res.appended, skipped: res.skipped, ...pr };
+}
+
+// ---------- UI ----------
+function prOutcomeHtml(res, suffix) {
+  const url = res.pr_url;
+  const link = `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(res.manual ? "点击手动创建 Pull Request" : url)}</a>`;
+  let html = res.manual
+    ? `已创建分支（${esc(res.branch)}）；当前 Token 缺少 Pull requests 写权限，未能自动开 PR。${link}<br>${esc(res.warning || "")}`
+    : `已创建 Pull Request：${link}`;
+  if (suffix) html += `<br>${suffix}`;
+  return html;
+}
+
+function showLoginMsg(text, ok) {
+  const el = $("loginMsg");
+  el.className = "msg " + (ok ? "ok" : "err");
+  el.textContent = text;
+}
+
+function showMsg(id, text, ok) {
+  const el = $(id);
+  if (!el) return;
+  el.className = "msg " + (ok ? "ok" : "err");
+  el.textContent = text;
+}
+
+function showMsgHtml(id, html, ok) {
+  const el = $(id);
+  if (!el) return;
+  el.className = "msg " + (ok ? "ok" : "err");
+  el.innerHTML = html;
+}
+
+function renderWho(repo) {
+  const login = state.user ? state.user.login : "";
+  const perms = repo && repo.permissions ? ` · push=${repo.permissions.push ? "yes" : "no"}` : "";
+  $("who").innerHTML = `当前 GitHub：<b>${esc(login)}</b>${esc(perms)} · 目标仓库：<a href="${REPO_URL}" target="_blank" rel="noopener">${REPO}</a> · <a href="${REPO_URL}/pulls" target="_blank" rel="noopener">Pull Requests</a> · <a href="#" id="logoutLink">清除 Token / 退出</a>`;
+  const logout = $("logoutLink");
+  if (logout) logout.addEventListener("click", (e) => { e.preventDefault(); logoutAdmin(); });
+}
+
+function showLoginView() {
+  $("loginView").classList.remove("hidden");
+  $("appView").classList.add("hidden");
+}
+
+function showAppView() {
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+}
+
+function logoutAdmin() {
+  state.token = "";
+  state.user = null;
+  state.catalog = {};
+  state.catalogByName = {};
+  state.countyCache = null;
+  state.phenCache = null;
+  try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+  $("tokenInput").value = "";
+  showLoginView();
+  showLoginMsg("已清除当前标签页中的 Token。", true);
+}
+
+async function enterWithToken(token) {
+  state.token = token;
+  const { user, repo } = await validateSession();
+  try { sessionStorage.setItem(TOKEN_KEY, token); } catch (_) {}
+  showAppView();
+  renderWho(repo);
+  await loadCatalog();
+  // 预热数据缓存（失败不阻断进入，提交/查询时会再次给出错误）
+  Promise.all([loadCountyCache(), loadPhenCache()]).catch(() => {});
+  if (repo.permissions && repo.permissions.push === false) {
+    showLoginMsg(`已连接 ${user.login}，但仓库权限显示 push=no；若提交报 403，请检查 Token 的 Contents / Pull requests 权限。`, true);
+  }
+}
+
+async function handleLogin() {
+  const token = $("tokenInput").value.trim();
+  if (!token) { showLoginMsg("请输入 GitHub Token", false); return; }
+  const btn = $("loginBtn");
+  btn.disabled = true;
+  showLoginMsg("正在验证 Token 与仓库访问权限…", true);
+  try {
+    await enterWithToken(token);
+    showLoginMsg("验证成功。", true);
+  } catch (e) {
+    state.token = "";
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+    showLoginMsg(e.message || String(e), false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function bindQuery() {
+  const existing = $("existing");
+  $("query").addEventListener("click", async () => {
+    const gb = $("gb").value.trim();
+    if (!/^\d{6}$/.test(gb)) { showMsg("msg", "请先输入 6 位县代码", false); return; }
+    existing.innerHTML = '<p class="hint">查询中…</p>';
+    try {
+      const cache = await loadCountyCache();
+      const rows = cache.objects.filter((r) => r.gb_code === gb);
+      if (!rows.length) { existing.innerHTML = '<p class="hint">该县暂无收录记录。</p>'; return; }
+      let html = "<table><tr><th>作物</th><th>品种/熟制</th><th>种植制度</th><th>占比%</th><th>年份</th><th>来源</th></tr>";
+      rows.forEach((r) => {
+        html += `<tr><td>${esc(r.crop_name)}</td><td>${esc(r.variety_or_ripening)}</td><td>${esc(r.planting_system || "—")}</td><td>${esc(r.share_prior_pct || "—")}</td><td>${esc(r.effective_year)}</td><td>${esc(r.source)}</td></tr>`;
+      });
+      existing.innerHTML = html + "</table>";
+    } catch (e) {
+      existing.innerHTML = '<p class="hint">查询失败：' + esc(e.message || e) + "</p>";
+    }
+  });
+}
+
+function bindSubmitCounty() {
+  $("submit").addEventListener("click", async function () {
+    const btn = this;
+    const payload = {
+      gb_code: $("gb").value.trim(),
+      county_name: $("county").value.trim(),
+      crop_key: $("crop").value,
+      variety_or_ripening: $("variety").value.trim(),
+      planting_system: $("system").value.trim(),
+      share_prior_pct: $("share").value.trim(),
+      effective_year: $("year").value.trim(),
+      source: $("source").value.trim(),
+      note: $("note").value.trim(),
+    };
+    btn.disabled = true;
+    showMsg("msg", "提交中，正在创建 Pull Request…", true);
+    try {
+      const res = await submitCountyCrop(payload);
+      if (!res.ok) { showMsg("msg", "提交失败：" + res.errors.join("；"), false); return; }
+      showMsgHtml("msg", prOutcomeHtml(res, `操作：${res.action === "added" ? "新增" : "更新"}；等待审核合并；合并后由 GitHub Actions 校验并生效。`), true);
+    } catch (e) {
+      showMsg("msg", "提交失败：" + (e.message || e), false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function bindPhenology() {
+  $("phQuery").addEventListener("click", async () => {
+    const gb = $("phGb").value.trim();
+    const box = $("phExisting");
+    if (!/^\d{6}$/.test(gb)) { showMsg("phMsg", "请先输入 6 位县代码", false); return; }
+    box.innerHTML = '<p class="hint">查询中…</p>';
+    try {
+      const cache = await loadPhenCache();
+      const rows = cache.objects.filter((r) => r.gb_code === gb);
+      if (!rows.length) { box.innerHTML = '<p class="hint">该县暂无物候修订申请记录。</p>'; return; }
+      let h = "<table><tr><th>作物</th><th>目标物候期</th><th>月/旬</th><th>年份</th><th>原因</th><th>来源</th><th>提交人</th></tr>";
+      rows.forEach((r) => {
+        h += `<tr><td>${esc(r.crop_name)}</td><td>${esc(r.stage_name)}</td><td>${esc(r.month)}月/${esc({ "0": "上旬", "1": "中旬", "2": "下旬" }[r.xun] || r.xun)}</td><td>${esc(r.effective_year)}</td><td>${esc(r.reason)}</td><td>${esc(r.source)}</td><td>${esc(r.submitter)}</td></tr>`;
+      });
+      box.innerHTML = h + "</table>";
+    } catch (e) {
+      box.innerHTML = '<p class="hint">查询失败：' + esc(e.message || e) + "</p>";
+    }
+  });
+
+  $("phSubmit").addEventListener("click", async function () {
+    const btn = this;
+    const payload = {
+      gb_code: $("phGb").value.trim(),
+      county_name: $("phCounty").value.trim(),
+      crop_name: $("phCrop").value.trim(),
+      stage_name: $("phStage").value.trim(),
+      month: $("phMonth").value.trim(),
+      xun: $("phXun").value,
+      effective_year: $("phYear").value.trim(),
+      reason: $("phReason").value.trim(),
+      source: $("phSource").value.trim(),
+      note: $("phNote").value.trim(),
+    };
+    btn.disabled = true;
+    showMsg("phMsg", "提交中，正在创建 Pull Request…", true);
+    try {
+      const res = await submitPhenology(payload);
+      if (!res.ok) { showMsg("phMsg", "提交失败：" + res.errors.join("；"), false); return; }
+      showMsgHtml("phMsg", prOutcomeHtml(res, "等待审核合并；合并后由数据管理员同步到物候源表并重新构建。"), true);
+    } catch (e) {
+      showMsg("phMsg", "提交失败：" + (e.message || e), false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function bindBatch(inputId, btnId, msgId, kind) {
+  const btn = $(btnId);
+  const fileEl = $(inputId);
+  btn.addEventListener("click", async () => {
+    const file = fileEl.files && fileEl.files[0];
+    if (!file) { showMsg(msgId, "请先选择填好的 CSV 文件", false); return; }
+    if (file.size > 4 * 1024 * 1024) { showMsg(msgId, "文件超过 4MB，请拆分后分批上传", false); return; }
+    btn.disabled = true;
+    showMsg(msgId, "正在读取并校验文件，创建 Pull Request，请稍候…", true);
+    try {
+      const txt = await file.text();
+      const res = kind === "county" ? await submitCountyBatch(txt) : await submitPhenBatch(txt);
+      if (!res.ok) {
+        const errs = res.errors && res.errors.length ? res.errors : ["未知错误"];
+        showMsg(msgId, "校验或提交失败：" + errs.join("；"), false);
+        return;
+      }
+      const info = kind === "county"
+        ? `总行数 ${res.total}，新增 ${res.added}，更新 ${res.updated}`
+        : `总行数 ${res.total}，新增 ${res.appended}，跳过重复 ${res.skipped}`;
+      showMsgHtml(msgId, `${esc(info)}<br>${prOutcomeHtml(res, "等待审核合并；合并后由 GitHub Actions 校验并生效。")}`, true);
+    } catch (e) {
+      showMsg(msgId, "提交失败：" + (e.message || e), false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function bindTemplates() {
+  $("tplCounty").addEventListener("click", () => {
+    downloadText("county_crop_structure_template.csv", "\uFEFF" + COUNTY_CROP_FIELDS.join(",") + "\n");
+  });
+  $("tplPhen").addEventListener("click", () => {
+    downloadText("phenology_revision_template.csv", "\uFEFF" + PHENOLOGY_TEMPLATE_FIELDS.join(",") + "\n");
+  });
+}
+
+async function init() {
+  $("loginBtn").addEventListener("click", handleLogin);
+  $("loginClearBtn").addEventListener("click", logoutAdmin);
+  $("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
+  bindQuery();
+  bindSubmitCounty();
+  bindPhenology();
+  bindBatch("ccFile", "ccBatch", "ccBatchMsg", "county");
+  bindBatch("phFile", "phBatch", "phBatchMsg", "phenology");
+  bindTemplates();
+  $("year").value = String(new Date().getFullYear());
+  $("phYear").value = String(new Date().getFullYear());
+  showLoginView();
+  let saved = "";
+  try { saved = sessionStorage.getItem(TOKEN_KEY) || ""; } catch (_) {}
+  if (saved) {
+    $("tokenInput").value = saved;
+    showLoginMsg("检测到当前标签页已保存 Token，正在自动验证…", true);
+    try {
+      await enterWithToken(saved);
+      showLoginMsg("验证成功。", true);
+    } catch (e) {
+      state.token = "";
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      showLoginView();
+      showLoginMsg("已保存的 Token 失效：" + (e.message || e), false);
+    }
+  }
+}
+
+
+function bindMethodsLink() {
+  const link = document.getElementById("methodsLink");
+  if (!link) return;
+  link.addEventListener("click", (e) => {
+    e.preventDefault();
+    const details = document.getElementById("methodsDetails");
+    const sec = document.getElementById("methodsSection");
+    if (details) details.open = true;
+    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+init();
+bindMethodsLink();
+</script>
+</body></html>
