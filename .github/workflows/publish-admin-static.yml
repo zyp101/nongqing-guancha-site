@@ -62,3 +62,25 @@ jobs:
           git add public
           git commit -m "chore(admin): 发布静态维护后台并刷新公开站点快照"
           git push origin HEAD:main
+
+      - name: 校验公开站点快照
+        run: python3 publish_guard.py check-versions --public-dir public
+
+      - name: 写入本次发布标记
+        run: python3 publish_guard.py stamp-deploy --public-dir public --publisher github-admin-static --source-sha "$(git rev-parse HEAD)"
+
+      - name: 发布 gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          python3 publish_guard.py push-gh-pages \
+            --public-dir public \
+            --source-sha "$SOURCE_SHA" \
+            --publisher github-admin-static \
+            --remote-url "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --cnb-url ""
+
+      - name: 发布后健康检查
+        run: python3 publish_guard.py check-health --timeout 300 --interval 10
