@@ -48,6 +48,14 @@ jobs:
         run: |
           set -euo pipefail
           cp admin/nongqing-admin.html public/nongqing-admin.html
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('public/index.html')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('https://nongqing-data-admin.zyp101nongqing.workers.dev/', 'nongqing-admin.html')
+          s = s.replace('title="进入数据维护后台（需 GitHub 授权登录）"', 'title="进入数据维护后台（需 GitHub Token 登录）"')
+          p.write_text(s, encoding='utf-8')
+          PY
           python3 src/bump_versions.py
 
       - name: 提交并推送公开站点快照
