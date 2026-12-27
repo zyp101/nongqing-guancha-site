@@ -1,5 +1,5 @@
 {
-  "artifact_sha256": "ba813245f2c8b290870cba26101ac52c1c6fa76be3228516aa0c9c17d6612449",
+  "artifact_sha256": "7a5ce939f3444fe511270feb847f12d7c38dc4fa692e6e2d4e8e87c65c07c04f",
   "data_as_of": {
     "climate": "2026-12-27T16:26:11+08:00",
     "disaster": "2026-12-27T17:17:48+08:00",
@@ -8,6 +8,6 @@
   },
   "file_count": 6942,
   "schema": 1,
-  "snapshot_id": "ba813245f2c8b290",
-  "total_bytes": 249433403
+  "snapshot_id": "7a5ce939f3444fe5",
+  "total_bytes": 249433606
 }
