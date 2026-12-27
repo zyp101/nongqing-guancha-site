@@ -177,8 +177,8 @@
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     var kpis = [
-      { label: avg ? "省级平均降水" : "本月累计降水", value: fmt(thisMonth && thisMonth.precip, 1), unit: "mm", delta: deltaPrecip(dP) },
-      { label: avg ? "省级平均气温" : "本月平均气温", value: fmt(thisMonth && thisMonth.temp, 1), unit: "℃", delta: deltaTemp(dT) },
+      { label: avg ? "省级代表点降水" : "代表点本月降水", value: fmt(thisMonth && thisMonth.precip, 1), unit: "mm", delta: deltaPrecip(dP) },
+      { label: avg ? "省级代表点气温" : "代表点本月气温", value: fmt(thisMonth && thisMonth.temp, 1), unit: "℃", delta: deltaTemp(dT) },
       { label: "上年同期降水", value: fmt(lyMonth && lyMonth.precip, 1), unit: "mm", delta: "" },
       { label: "上年同期气温", value: fmt(lyMonth && lyMonth.temp, 1), unit: "℃", delta: "" }
     ];
@@ -197,8 +197,8 @@
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     var items = [
-      { label: "省级平均降水", value: fmt(thisMonth && thisMonth.precip, 1), unit: "mm", delta: deltaPrecip(dP) },
-      { label: "省级平均气温", value: fmt(thisMonth && thisMonth.temp, 1), unit: "℃", delta: deltaTemp(dT) },
+      { label: "省级代表点降水", value: fmt(thisMonth && thisMonth.precip, 1), unit: "mm", delta: deltaPrecip(dP) },
+      { label: "省级代表点气温", value: fmt(thisMonth && thisMonth.temp, 1), unit: "℃", delta: deltaTemp(dT) },
       { label: "上年同期降水", value: fmt(lyMonth && lyMonth.precip, 1), unit: "mm" },
       { label: "上年同期气温", value: fmt(lyMonth && lyMonth.temp, 1), unit: "℃" }
     ];
@@ -461,13 +461,13 @@
     var dT = (thisMonth && lyMonth) ? (thisMonth.temp - lyMonth.temp) : null;
     var dP = (thisMonth && lyMonth) ? (thisMonth.precip - lyMonth.precip) : null;
     $("wxStats").innerHTML =
-      "本月均温 <b>" + fmt(thisMonth && thisMonth.temp, 1) + " ℃</b>" +
+      "代表点本月气温 <b>" + fmt(thisMonth && thisMonth.temp, 1) + " ℃</b>" +
       (dT != null && Math.abs(dT) >= 0.05
         ? ' <span class="' + (dT > 0 ? "up" : "down") + '">较上年' + (dT > 0 ? "偏高 " : "偏低 ") + Math.abs(dT).toFixed(1) + " ℃</span>" : "") +
-      " · 本月降水 <b>" + fmt(thisMonth && thisMonth.precip, 1) + " mm</b>" +
+      " · 代表点本月降水 <b>" + fmt(thisMonth && thisMonth.precip, 1) + " mm</b>" +
       (dP != null && Math.abs(dP) >= 0.05
         ? ' <span class="' + (dP > 0 ? "up" : "down") + '">较上年' + (dP > 0 ? "偏多 " : "偏少 ") + Math.abs(dP).toFixed(1) + " mm</span>" : "") +
-      " · 上年同期：降水 " + fmt(lyMonth && lyMonth.precip, 1) + " mm · 均温 " + fmt(lyMonth && lyMonth.temp, 1) + " ℃";
+      " · 上年同期：降水 " + fmt(lyMonth && lyMonth.precip, 1) + " mm · 气温 " + fmt(lyMonth && lyMonth.temp, 1) + " ℃（行政区几何中心附近）";
 
     // 图表：逐日优先，缺逐日数据时回退到上/中/下旬
     var d3 = thisDaily3m && thisDaily3m.length && lyDaily3m && lyDaily3m.length
@@ -503,8 +503,8 @@
   function buildAnalysis(thisMonth, lyMonth, thisTens, lyTens, curMonth, curDay, lyYear, thisDaily) {
     if (!thisMonth) return "暂无足够数据生成分析。";
     var m = +curMonth.slice(5, 7);
-    var s = "<b>" + m + " 月（截至 " + curDay + " 日）</b>平均气温 <b>" + thisMonth.temp.toFixed(1) +
-      "℃</b>，累计降水 <b>" + thisMonth.precip.toFixed(1) + " mm</b>。";
+    var s = "<b>" + m + " 月（截至 " + curDay + " 日）</b>代表点气温 <b>" + thisMonth.temp.toFixed(1) +
+      "℃</b>，代表点累计降水 <b>" + thisMonth.precip.toFixed(1) + " mm</b>（行政区几何中心附近）。";
     if (lyMonth) {
       var dt = thisMonth.temp - lyMonth.temp, dp = thisMonth.precip - lyMonth.precip;
       s += "较上年同期（" + lyYear + " 年）气温" +
@@ -855,7 +855,7 @@
     });
 
     if (wxBox) wxBox.innerHTML = wxStripHtml(cur, thisMonth, lyMonth);
-    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级样本面积加权平均。";
+    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级代表点（几何中心附近）按省面积加权平均。";
 
     var d3 = (nat.this && nat.this.daily3m && nat.last && nat.last.daily3m &&
       nat.this.daily3m.length && nat.last.daily3m.length)
