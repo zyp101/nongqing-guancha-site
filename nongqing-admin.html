@@ -562,7 +562,10 @@ async function api(path, options = {}) {
   try { text = await res.text(); data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
   if (!res.ok) {
     const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
-    if (res.status === 401) throw new Error("登录已失效：" + msg);
+    if (res.status === 401) {
+      if (path === "/api/login") throw new Error(msg);
+      throw new Error("登录已失效：" + msg);
+    }
     if (res.status === 403) throw new Error("访问被拒绝：" + msg);
     throw new Error(msg);
   }
