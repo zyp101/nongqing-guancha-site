@@ -14,6 +14,11 @@ on:
         required: false
         default: ""
         type: string
+      dry_run:
+        description: "仅检查数据新鲜度与订阅存储并渲染预览，不发送邮件"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -61,10 +66,13 @@ jobs:
           MAIL_HOURLY_CAP: "40"
           MAIL_MAX_RUNTIME_MIN: "330"
           TEST_TO: ${{ inputs.send_test_to }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ -n "$TEST_TO" ]; then
             python3 -u src/send_monitor_digest.py --site-root . --test-email "$TEST_TO" --test-provinces 34
+          elif [ "$DRY_RUN" = "true" ]; then
+            python3 -u src/send_monitor_digest.py --site-root . --dry-run --skip-freshness-check
           else
             python3 -u src/send_monitor_digest.py --site-root .
           fi
