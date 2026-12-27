@@ -1,0 +1,46 @@
+name: CloudBase 续期提醒（QQ 邮箱）
+
+# 2027-02-25 09:00（北京时间）发送续期窗口开始提醒；
+# 2027-03-20 09:00（北京时间）发送到期前备用提醒。
+on:
+  schedule:
+    - cron: "0 1 25 2 *" # 北京时间 2 月 25 日 09:00
+    - cron: "0 1 20 3 *" # 北京时间 3 月 20 日 09:00
+  workflow_dispatch:
+    inputs:
+      test_now:
+        description: "立即发送一封配置测试邮件（true / false）"
+        required: false
+        default: "false"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudbase-renewal-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出提醒脚本
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 发送 CloudBase 续期提醒邮件
+        env:
+          QQ_MAIL_ACCOUNT: ${{ secrets.QQ_MAIL_ACCOUNT }}
+          QQ_MAIL_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
+          REMIND_TO: "827854962@qq.com"
+          TEST_NOW: ${{ inputs.test_now }}
+        run: python3 .github/scripts/send_cloudbase_renewal_reminder.py
