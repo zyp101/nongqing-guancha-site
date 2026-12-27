@@ -11,7 +11,7 @@
 
 .pk-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
@@ -52,6 +52,32 @@
   text-overflow: ellipsis;
 }
 .pk-sub #pkAsOf { color: #2b7fa8; font-weight: 600; }
+.pk-tools {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+.pk-tools-label {
+  color: #6b7f70;
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.pk-select {
+  height: 22px;
+  padding: 0 16px 0 6px;
+  border: 1px solid #cfe0d4;
+  border-radius: 6px;
+  background: #f7fbf8;
+  color: #1c3a29;
+  font: inherit;
+  font-size: 10px;
+  line-height: 20px;
+  cursor: pointer;
+  outline: none;
+}
+.pk-select:hover, .pk-select:focus { border-color: #2fa9ff; background: #f4fbff; }
 
 /* 6 列 KPI，与苗情 KPI 的紧凑卡片节奏一致 */
 .pk-kpis {
@@ -126,6 +152,37 @@
 .pk-kpi.pk-scope { background: #f8fafc; border-style: dashed; }
 .pk-kpi.pk-idle { opacity: .62; }
 .pk-kpi.pk-idle.active { opacity: 1; }
+.pk-kpi.pk-missing {
+  cursor: default;
+  border-style: dashed;
+  border-color: #f0d7a8;
+  background: #fffaf0;
+}
+.pk-kpi.pk-missing:hover { border-color: #f0d7a8; background: #fffaf0; }
+.pk-kpi.pk-missing .value { color: #9a5b00; font-size: 11px; }
+.pk-kpi.pk-missing .delta { color: #9a6b2a; }
+.pk-kpi.pk-conflict {
+  border-style: dashed;
+  border-color: #f0b8a8;
+  background: #fff7f4;
+}
+.pk-kpi.pk-conflict .value { color: #b45309; }
+.pk-kpi.pk-conflict .delta { color: #b45309; }
+
+.pk-more-wrap { margin-top: 5px; text-align: center; }
+.pk-more-btn {
+  appearance: none;
+  border: 1px solid #cfe0d4;
+  border-radius: 999px;
+  background: #f8fbf8;
+  color: #1f7a4d;
+  font: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  padding: 1px 10px;
+  cursor: pointer;
+}
+.pk-more-btn:hover { border-color: #2fa9ff; background: #f4fbff; color: #0066a8; }
 
 .pk-foot {
   display: flex;
@@ -247,6 +304,8 @@
 
 @media (max-width: 720px) {
   .pk-sub { display: none; }
+  .pk-tools { margin-left: auto; }
+  .pk-tools-label { display: none; }
   .pheno-kpi { margin: 10px 0 2px; }
   .report-scroll .pheno-kpi { margin: 10px 0 2px; }
   .pk-title { font-size: 13.5px; }

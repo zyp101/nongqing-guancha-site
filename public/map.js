@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "cd4c899cfc7a9028";
+  var PIXEL_VER = "b3fff3deac0dfe3b";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -1448,6 +1448,13 @@ function renderLegend(data) {
     return order.filter(function (k) { return cropInSeasonInRegion(k, region); });
   }
 
+  var SMALL_SAMPLE_MIN_PX = 30;
+  function isSmallSample(rec) {
+    if (!rec || rec.value == null) return false;
+    return (rec.valid_px != null && rec.valid_px < SMALL_SAMPLE_MIN_PX) ||
+      (rec.prior_px != null && rec.prior_px < SMALL_SAMPLE_MIN_PX);
+  }
+
   function hasActiveCropInView() {
     return !VIEW_ACTIVE_CROPS || VIEW_ACTIVE_CROPS.indexOf(curCrop) >= 0;
   }
@@ -1462,6 +1469,7 @@ function renderLegend(data) {
     });
     var active = activeCropsInView();
     VIEW_ACTIVE_CROPS = active;
+    var region = currentViewRegion();
     var changed = false;
     if (active.length) {
       if (active.indexOf(curCrop) < 0) {
@@ -1474,6 +1482,7 @@ function renderLegend(data) {
       sel.title = "仅显示当前地图区域本旬处于生长期的作物";
       sel.innerHTML = active.map(function (k) {
         var nm = names[k] || CROP_NAMES[k] || k;
+        if (isSmallSample(cropRegionRecord(k, region))) nm += "（样本不足）";
         return '<option value="' + escapeHtml(k) + '">' + escapeHtml(nm) + "</option>";
       }).join("");
       sel.value = curCrop;
@@ -1635,10 +1644,15 @@ function renderLegend(data) {
           var caliber = d.level === "county"
             ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
             : "下辖有值县级单元算术平均，不按像元数/面积加权";
+          var smallTip = isSmallSample(d)
+            ? "<br/><span style='color:#fbbf24'>样本不足（仅供参考）：有效像元 " + (d.valid_px != null ? d.valid_px : "—") +
+              " / 同期像元 " + (d.prior_px != null ? d.prior_px : "—") + "（低于 " + SMALL_SAMPLE_MIN_PX + "）</span>"
+            : "";
           return "<b>" + p.name + "</b>（" + regionLevelName(d.level) + "）" +
             "<br/>作物：" + escapeHtml(curCropName) +
             "<br/>长势等级：<span style='color:" + g.color + "'>" + g.key + "</span>" +
             "<br/>均值 P：<b>" + fmtDiff(d.value) + "</b> " + extra +
+            smallTip +
             "<br/>口径：" + caliber +
             "<br/>" + adminCodeLine(d.gb, d.level);
         }

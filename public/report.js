@@ -251,8 +251,9 @@
     while (box.firstChild) box.removeChild(box.firstChild);
     var rec = GROWTH_REGIONS[gb] || null;
 
-    function kpi(label, value, cls) {
+    function kpi(label, value, cls, title) {
       var d = el("div", "kpi kpi-compact");
+      if (title) d.title = title;
       d.appendChild(el("span", "label", label));
       d.appendChild(el("b", "value " + (cls || ""), value));
       return d;
@@ -266,10 +267,15 @@
       return;
     }
     var gradeCls = rec.grade === "好" ? "good" : (rec.grade === "差" ? "bad" : "mid");
+    var smallSample = (rec.valid_px != null && rec.valid_px < 30) || (rec.prior_px != null && rec.prior_px < 30);
+    var gradeText = smallSample ? "样本不足（仅供参考）" : (rec.grade || "—");
+    var gradeTitle = smallSample
+      ? "有效像元 " + (rec.valid_px != null ? rec.valid_px : "—") + " / 同期像元 " + (rec.prior_px != null ? rec.prior_px : "—") + " 少于 30，长势等级仅供参考"
+      : "";
     box.appendChild(kpi("作物", GROWTH_CROP_NAME));
-    box.appendChild(kpi("长势等级", rec.grade || "—", gradeCls));
+    box.appendChild(kpi("长势等级", gradeText, gradeCls, gradeTitle));
     box.appendChild(kpi("均值 P", fmtDiff(rec.value), rec.value >= 0 ? "good" : "bad"));
-    box.appendChild(kpi("有效像元", rec.valid_px != null ? String(rec.valid_px) : "—"));
+    box.appendChild(kpi("有效像元", rec.valid_px != null ? String(rec.valid_px) : "—", "", smallSample ? "有效像元少于 30，样本不足" : ""));
     box.appendChild(kpi("县级单元", rec.level === "county" ? "1" :
       ((rec.n_valid != null ? rec.n_valid : "—") + " / " + (rec.n_counties != null ? rec.n_counties : "—"))));
   }
