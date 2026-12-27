@@ -277,6 +277,10 @@
 }
 .pk-cal-cell.empty { background: #f1f5f3; }
 .pk-cal-cell.idle { background: #cbd5e1; color: #475569; }
+.pk-cal-cell.ref {
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.42) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px rgba(71,85,105,.55);
+}
 .pk-cal-legend {
   display: flex;
   align-items: center;
@@ -296,6 +300,11 @@
   background: #15803d;
 }
 .pk-cal-key.idle { background: #cbd5e1; }
+.pk-cal-key.ref {
+  background: #15803d;
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px rgba(71,85,105,.55);
+}
 .pk-cal-key.empty { background: #f1f5f3; border: 1px solid #e5ebe5; }
 
 /* 日历出现后，气温与降水图让出高度，由 ResizeObserver 自动重算画布 */

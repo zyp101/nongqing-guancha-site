@@ -12,7 +12,7 @@
  },
  "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭",
  "mask": "ESA WorldCover 2021 class 40 耕地 + 省界",
- "aggregation": "250 m 像元：P = 严格时段 [2026-12-11 ~ 2026-12-21)（半开区间，最后一日为 2026-12-21 前一日） NDVI 最大值 / 上年同期 NDVI 最大值 − 1；无 ±邻窗外扩；无有效 S2/HLS 像元保持空白；仅作物生长期内计算",
+ "aggregation": "250 m 像元：P = 严格时段 [2026-12-11 ~ 2026-12-21)（半开区间，最后一日为 2026-12-21 前一日） NDVI 最大值 / 上年同期 NDVI 最大值 − 1；无 ±邻窗外扩；无有效 S2/HLS 像元的先验区灰色显示（不参与统计），无作物分布/非生长期透明；仅作物生长期内计算",
  "strict_window": true,
  "hls_fallback": true,
  "s1_note": "Sentinel-1 RTC 仅标注缺失区同窗口存在 SAR 观测，不参与 NDVI 同比计算",
@@ -32,8 +32,10 @@
  "encoding": {
   "min": -1.0,
   "max": 1.0,
+  "max_code": 253,
   "nodata": 255,
-  "formula": "p = min + v/254*(max-min), v=0..254; 255=无值"
+  "prior_nodata": 254,
+  "formula": "p = min + v/253*(max-min), v=0..253；254=有作物先验但本旬无有效S2/HLS像元（前端灰色）；255=无该作物分布/非生长期（透明）"
  },
  "bins": [
   -0.1,
@@ -2126,28 +2128,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1497,
-     "mean_p": -0.296935,
+     "valid_px": 1607,
+     "mean_p": -0.288784,
      "class_px": [
-      1133,
-      173,
-      191
+      1224,
+      184,
+      199
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 1497,
+      "n_raw": 1607,
       "removed_px": 0,
-      "winsorized_px": 64,
-      "winsorized_ratio": 0.0428,
-      "trim_counties": 6
+      "winsorized_px": 72,
+      "winsorized_ratio": 0.0448,
+      "trim_counties": 8
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 16185,
-      "stable_px": 1497,
-      "season_px": 16185,
+      "prior_px": 23597,
+      "stable_px": 1607,
+      "season_px": 23597,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2159,7 +2161,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 5121
+     "png_bytes": 16874
     },
     "12": {
      "prov": "12",
@@ -2184,28 +2186,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 16340,
-     "mean_p": 0.015249,
+     "valid_px": 14178,
+     "mean_p": 0.022817,
      "class_px": [
-      5938,
-      4981,
-      5421
+      4970,
+      4342,
+      4866
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 16340,
+      "n_raw": 14178,
       "removed_px": 0,
-      "winsorized_px": 903,
-      "winsorized_ratio": 0.0553,
+      "winsorized_px": 776,
+      "winsorized_ratio": 0.0547,
       "trim_counties": 10
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 54888,
-      "stable_px": 16340,
-      "season_px": 54888,
+      "prior_px": 57668,
+      "stable_px": 14178,
+      "season_px": 57668,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2217,7 +2219,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 27216
+     "png_bytes": 33163
     },
     "13": {
      "prov": "13",
@@ -2242,28 +2244,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 482611,
-     "mean_p": 0.263178,
+     "valid_px": 488385,
+     "mean_p": 0.264966,
      "class_px": [
-      72133,
-      101276,
-      309202
+      70078,
+      108759,
+      309548
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 482611,
+      "n_raw": 488385,
       "removed_px": 0,
-      "winsorized_px": 21003,
-      "winsorized_ratio": 0.0435,
-      "trim_counties": 128
+      "winsorized_px": 20772,
+      "winsorized_ratio": 0.0425,
+      "trim_counties": 130
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 952592,
-      "stable_px": 482611,
-      "season_px": 952592,
+      "prior_px": 1003335,
+      "stable_px": 488385,
+      "season_px": 1003335,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2275,7 +2277,7 @@
       "total_counties": 167
      },
      "threshold": 0.01,
-     "png_bytes": 600685
+     "png_bytes": 675614
     },
     "14": {
      "prov": "14",
@@ -2300,28 +2302,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 109396,
-     "mean_p": 0.625289,
+     "valid_px": 119695,
+     "mean_p": 0.61006,
      "class_px": [
-      1622,
-      4792,
-      102982
+      1665,
+      6602,
+      111428
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 109396,
+      "n_raw": 119695,
       "removed_px": 0,
-      "winsorized_px": 3910,
-      "winsorized_ratio": 0.0357,
-      "trim_counties": 37
+      "winsorized_px": 3968,
+      "winsorized_ratio": 0.0332,
+      "trim_counties": 34
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 166633,
-      "stable_px": 109396,
-      "season_px": 166633,
+      "prior_px": 201282,
+      "stable_px": 119695,
+      "season_px": 201282,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2333,7 +2335,7 @@
       "total_counties": 117
      },
      "threshold": 0.01,
-     "png_bytes": 128509
+     "png_bytes": 162640
     },
     "15": {
      "prov": "15",
@@ -2386,7 +2388,7 @@
       "total_counties": 103
      },
      "threshold": 0.01,
-     "png_bytes": 105044
+     "png_bytes": 105091
     },
     "31": {
      "prov": "31",
@@ -2411,28 +2413,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 11352,
-     "mean_p": 0.238658,
+     "valid_px": 9251,
+     "mean_p": 0.232608,
      "class_px": [
-      1822,
-      1690,
-      7840
+      1392,
+      1613,
+      6246
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 11352,
+      "n_raw": 9251,
       "removed_px": 0,
-      "winsorized_px": 649,
-      "winsorized_ratio": 0.0572,
+      "winsorized_px": 515,
+      "winsorized_ratio": 0.0557,
       "trim_counties": 9
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 14968,
-      "stable_px": 11352,
-      "season_px": 14968,
+      "prior_px": 12761,
+      "stable_px": 9251,
+      "season_px": 12761,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2444,7 +2446,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 19081
+     "png_bytes": 18631
     },
     "32": {
      "prov": "32",
@@ -2469,28 +2471,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 743577,
-     "mean_p": 0.302022,
+     "valid_px": 760811,
+     "mean_p": 0.299149,
      "class_px": [
-      64881,
-      135565,
-      543131
+      63422,
+      150465,
+      546924
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 743577,
+      "n_raw": 760811,
       "removed_px": 0,
-      "winsorized_px": 36090,
-      "winsorized_ratio": 0.0485,
-      "trim_counties": 85
+      "winsorized_px": 36722,
+      "winsorized_ratio": 0.0483,
+      "trim_counties": 84
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1145501,
-      "stable_px": 743577,
-      "season_px": 1145501,
+      "prior_px": 1188376,
+      "stable_px": 760811,
+      "season_px": 1188376,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2502,7 +2504,7 @@
       "total_counties": 95
      },
      "threshold": 0.01,
-     "png_bytes": 831553
+     "png_bytes": 902007
     },
     "33": {
      "prov": "33",
@@ -2527,28 +2529,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 35630,
-     "mean_p": 0.342035,
+     "valid_px": 44226,
+     "mean_p": 0.348668,
      "class_px": [
-      4113,
-      3754,
-      27763
+      4283,
+      4681,
+      35262
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 35630,
+      "n_raw": 44226,
       "removed_px": 0,
-      "winsorized_px": 1939,
-      "winsorized_ratio": 0.0544,
+      "winsorized_px": 2497,
+      "winsorized_ratio": 0.0565,
       "trim_counties": 56
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 132303,
-      "stable_px": 35630,
-      "season_px": 132303,
+      "prior_px": 136735,
+      "stable_px": 44226,
+      "season_px": 136735,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2560,7 +2562,7 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 69993
+     "png_bytes": 125845
     },
     "34": {
      "prov": "34",
@@ -2585,28 +2587,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 573027,
-     "mean_p": 0.495799,
+     "valid_px": 570016,
+     "mean_p": 0.495744,
      "class_px": [
-      32510,
-      56271,
-      484246
+      31191,
+      60461,
+      478364
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 573027,
+      "n_raw": 570016,
       "removed_px": 0,
-      "winsorized_px": 23667,
-      "winsorized_ratio": 0.0413,
-      "trim_counties": 71
+      "winsorized_px": 23323,
+      "winsorized_ratio": 0.0409,
+      "trim_counties": 70
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1110251,
-      "stable_px": 573027,
-      "season_px": 1110251,
+      "prior_px": 1084228,
+      "stable_px": 570016,
+      "season_px": 1084228,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2618,7 +2620,7 @@
       "total_counties": 104
      },
      "threshold": 0.01,
-     "png_bytes": 548535
+     "png_bytes": 644803
     },
     "35": {
      "prov": "35",
@@ -2657,9 +2659,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 42,
+      "prior_px": 5,
       "stable_px": 0,
-      "season_px": 42,
+      "season_px": 5,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2671,7 +2673,7 @@
       "total_counties": 84
      },
      "threshold": 0.01,
-     "png_bytes": 7281
+     "png_bytes": 7276
     },
     "36": {
      "prov": "36",
@@ -2710,9 +2712,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 77,
+      "prior_px": 69,
       "stable_px": 0,
-      "season_px": 77,
+      "season_px": 69,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2724,7 +2726,7 @@
       "total_counties": 100
      },
      "threshold": 0.01,
-     "png_bytes": 8848
+     "png_bytes": 8884
     },
     "37": {
      "prov": "37",
@@ -2749,28 +2751,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 713823,
-     "mean_p": 0.651119,
+     "valid_px": 705127,
+     "mean_p": 0.657012,
      "class_px": [
-      27328,
-      61641,
-      624854
+      25816,
+      60759,
+      618552
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 713823,
+      "n_raw": 705127,
       "removed_px": 0,
-      "winsorized_px": 32561,
-      "winsorized_ratio": 0.0456,
+      "winsorized_px": 32232,
+      "winsorized_ratio": 0.0457,
       "trim_counties": 126
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1600280,
-      "stable_px": 713823,
-      "season_px": 1600280,
+      "prior_px": 1591217,
+      "stable_px": 705127,
+      "season_px": 1591217,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2782,7 +2784,7 @@
       "total_counties": 136
      },
      "threshold": 0.01,
-     "png_bytes": 666974
+     "png_bytes": 776910
     },
     "41": {
      "prov": "41",
@@ -2807,28 +2809,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 976706,
-     "mean_p": 0.610833,
+     "valid_px": 974244,
+     "mean_p": 0.610921,
      "class_px": [
-      49008,
-      63841,
-      863857
+      47452,
+      67627,
+      859165
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 976706,
+      "n_raw": 974244,
       "removed_px": 0,
-      "winsorized_px": 37223,
-      "winsorized_ratio": 0.0381,
-      "trim_counties": 148
+      "winsorized_px": 36765,
+      "winsorized_ratio": 0.0377,
+      "trim_counties": 147
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1814733,
-      "stable_px": 976706,
-      "season_px": 1814733,
+      "prior_px": 1818478,
+      "stable_px": 974244,
+      "season_px": 1818478,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2840,7 +2842,7 @@
       "total_counties": 157
      },
      "threshold": 0.01,
-     "png_bytes": 914227
+     "png_bytes": 1010287
     },
     "42": {
      "prov": "42",
@@ -2865,28 +2867,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 101410,
-     "mean_p": 0.336679,
+     "valid_px": 102894,
+     "mean_p": 0.329312,
      "class_px": [
-      22158,
-      7452,
-      71800
+      22751,
+      8457,
+      71686
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 101410,
+      "n_raw": 102894,
       "removed_px": 0,
-      "winsorized_px": 3121,
-      "winsorized_ratio": 0.0308,
-      "trim_counties": 46
+      "winsorized_px": 3175,
+      "winsorized_ratio": 0.0309,
+      "trim_counties": 45
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 428203,
-      "stable_px": 101410,
-      "season_px": 428203,
+      "prior_px": 395927,
+      "stable_px": 102894,
+      "season_px": 395927,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2898,7 +2900,7 @@
       "total_counties": 103
      },
      "threshold": 0.01,
-     "png_bytes": 144775
+     "png_bytes": 232160
     },
     "43": {
      "prov": "43",
@@ -2923,28 +2925,23 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 2,
-     "mean_p": -0.169291,
-     "class_px": [
-      1,
-      1,
-      0
-     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "no_valid_s2_pixel",
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": false,
-      "n_raw": 2,
+      "n_raw": 0,
       "removed_px": 0,
-      "winsorized_px": 0,
-      "winsorized_ratio": 0.0,
-      "trim_counties": 0
+      "removed_ratio": 0.0
      },
-     "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 211,
-      "stable_px": 2,
-      "season_px": 211,
+      "prior_px": 108,
+      "stable_px": 0,
+      "season_px": 108,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2956,7 +2953,7 @@
       "total_counties": 122
      },
      "threshold": 0.01,
-     "png_bytes": 9175
+     "png_bytes": 9377
     },
     "50": {
      "prov": "50",
@@ -2995,9 +2992,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 23,
+      "prior_px": 15,
       "stable_px": 0,
-      "season_px": 23,
+      "season_px": 15,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3009,7 +3006,7 @@
       "total_counties": 37
      },
      "threshold": 0.01,
-     "png_bytes": 6403
+     "png_bytes": 6444
     },
     "51": {
      "prov": "51",
@@ -3034,28 +3031,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 62167,
-     "mean_p": 0.425548,
+     "valid_px": 76584,
+     "mean_p": 0.40263,
      "class_px": [
-      2656,
-      5228,
-      54283
+      3521,
+      8245,
+      64818
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 62167,
+      "n_raw": 76584,
       "removed_px": 0,
-      "winsorized_px": 3612,
-      "winsorized_ratio": 0.0581,
-      "trim_counties": 64
+      "winsorized_px": 3951,
+      "winsorized_ratio": 0.0516,
+      "trim_counties": 55
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 185956,
-      "stable_px": 62167,
-      "season_px": 185956,
+      "prior_px": 246911,
+      "stable_px": 76584,
+      "season_px": 246911,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3067,7 +3064,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 129371
+     "png_bytes": 229106
     },
     "53": {
      "prov": "53",
@@ -3106,9 +3103,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 9,
+      "prior_px": 1,
       "stable_px": 0,
-      "season_px": 9,
+      "season_px": 1,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3120,7 +3117,7 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 18635
+     "png_bytes": 18640
     },
     "61": {
      "prov": "61",
@@ -3145,28 +3142,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 37413,
-     "mean_p": 0.59787,
+     "valid_px": 45368,
+     "mean_p": 0.539679,
      "class_px": [
-      1668,
-      2157,
-      33588
+      2952,
+      3492,
+      38924
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 37413,
+      "n_raw": 45368,
       "removed_px": 0,
-      "winsorized_px": 1713,
-      "winsorized_ratio": 0.0458,
-      "trim_counties": 22
+      "winsorized_px": 1987,
+      "winsorized_ratio": 0.0438,
+      "trim_counties": 19
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 371066,
-      "stable_px": 37413,
-      "season_px": 371066,
+      "prior_px": 366143,
+      "stable_px": 45368,
+      "season_px": 366143,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3178,7 +3175,7 @@
       "total_counties": 107
      },
      "threshold": 0.01,
-     "png_bytes": 60194
+     "png_bytes": 133180
     },
     "62": {
      "prov": "62",
@@ -3203,28 +3200,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 5973,
-     "mean_p": 0.054005,
+     "valid_px": 6700,
+     "mean_p": 0.060884,
      "class_px": [
-      1506,
-      1150,
-      3317
+      1672,
+      1381,
+      3647
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 5973,
+      "n_raw": 6700,
       "removed_px": 0,
-      "winsorized_px": 281,
-      "winsorized_ratio": 0.047,
-      "trim_counties": 25
+      "winsorized_px": 311,
+      "winsorized_ratio": 0.0464,
+      "trim_counties": 26
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 134287,
-      "stable_px": 5973,
-      "season_px": 134287,
+      "prior_px": 158974,
+      "stable_px": 6700,
+      "season_px": 158974,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3236,7 +3233,7 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 56258
+     "png_bytes": 135493
     },
     "63": {
      "prov": "63",
@@ -3275,9 +3272,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 4,
+      "prior_px": 8,
       "stable_px": 0,
-      "season_px": 4,
+      "season_px": 8,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3289,7 +3286,7 @@
       "total_counties": 45
      },
      "threshold": 0.01,
-     "png_bytes": 27785
+     "png_bytes": 27895
     },
     "64": {
      "prov": "64",
@@ -3314,28 +3311,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1967,
-     "mean_p": -0.206802,
+     "valid_px": 1009,
+     "mean_p": -0.267102,
      "class_px": [
-      1028,
-      444,
-      495
+      545,
+      255,
+      209
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 1967,
+      "n_raw": 1009,
       "removed_px": 0,
-      "winsorized_px": 102,
-      "winsorized_ratio": 0.0519,
-      "trim_counties": 12
+      "winsorized_px": 40,
+      "winsorized_ratio": 0.0396,
+      "trim_counties": 10
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 50643,
-      "stable_px": 1967,
-      "season_px": 50643,
+      "prior_px": 16204,
+      "stable_px": 1009,
+      "season_px": 16204,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3347,7 +3344,7 @@
       "total_counties": 22
      },
      "threshold": 0.01,
-     "png_bytes": 10556
+     "png_bytes": 20206
     },
     "65": {
      "prov": "65",
@@ -3372,28 +3369,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 41091,
-     "mean_p": 0.488415,
+     "valid_px": 75218,
+     "mean_p": 0.54995,
      "class_px": [
-      3044,
-      3582,
-      34465
+      2194,
+      5731,
+      67293
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 41091,
+      "n_raw": 75218,
       "removed_px": 0,
-      "winsorized_px": 1841,
-      "winsorized_ratio": 0.0448,
-      "trim_counties": 37
+      "winsorized_px": 3296,
+      "winsorized_ratio": 0.0438,
+      "trim_counties": 42
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 324665,
-      "stable_px": 41091,
-      "season_px": 324665,
+      "prior_px": 428306,
+      "stable_px": 75218,
+      "season_px": 428306,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3405,15 +3402,16 @@
       "total_counties": 108
      },
      "threshold": 0.01,
-     "png_bytes": 156777
+     "png_bytes": 348159
     }
    },
-   "national_valid_px": 49460,
-   "national_mean_p": 0.481166,
-   "national_bytes": 75364,
+   "national_valid_px": 50457,
+   "national_prior_nodata_px": 59518,
+   "national_mean_p": 0.481035,
+   "national_bytes": 101055,
    "province_count": 23,
-   "total_valid_px": 3913982,
-   "mean_p": 0.481131
+   "total_valid_px": 3995313,
+   "mean_p": 0.480365
   },
   "spring_wheat": {
    "key": "spring_wheat",
@@ -3871,7 +3869,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 17542,
+      "prior_px": 111719,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3924,7 +3922,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 98807,
+      "prior_px": 310557,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3977,7 +3975,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 164265,
+      "prior_px": 559822,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4030,7 +4028,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 744268,
+      "prior_px": 1665499,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4083,7 +4081,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 9261,
+      "prior_px": 61681,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4136,7 +4134,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 310721,
+      "prior_px": 1375005,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4189,7 +4187,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 38681,
+      "prior_px": 515609,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4242,7 +4240,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 297062,
+      "prior_px": 1364891,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4295,7 +4293,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 9636,
+      "prior_px": 503798,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4348,7 +4346,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 70548,
+      "prior_px": 1170339,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4401,7 +4399,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 14533,
+      "prior_px": 79637,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4454,7 +4452,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 80907,
+      "prior_px": 443411,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4507,7 +4505,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 265768,
+      "prior_px": 1587665,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4560,7 +4558,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 80368,
+      "prior_px": 1974299,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4613,7 +4611,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 584,
+      "prior_px": 461652,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4666,7 +4664,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 46739,
+      "prior_px": 810115,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4719,7 +4717,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 112635,
+      "prior_px": 2356735,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4772,7 +4770,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 14075,
+      "prior_px": 1181556,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4825,7 +4823,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 23519,
+      "prior_px": 1511150,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4878,7 +4876,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2868,
+      "prior_px": 256308,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4931,7 +4929,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2743,
+      "prior_px": 27257,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5012,7 +5010,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 3424,
+      "prior_px": 179558,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5065,7 +5063,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 3817,
+      "prior_px": 317830,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5118,7 +5116,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1841,
+      "prior_px": 209424,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5171,7 +5169,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 109974,
+      "prior_px": 1229965,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5224,7 +5222,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 942,
+      "prior_px": 413191,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5277,7 +5275,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 51939,
+      "prior_px": 1558249,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5316,28 +5314,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 10,
-     "mean_p": -0.159843,
+     "valid_px": 348,
+     "mean_p": -0.100859,
      "class_px": [
-      4,
-      1,
-      5
+      146,
+      74,
+      128
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": false,
-      "n_raw": 10,
+      "applied": true,
+      "n_raw": 348,
       "removed_px": 0,
-      "winsorized_px": 0,
-      "winsorized_ratio": 0.0,
-      "trim_counties": 0
+      "winsorized_px": 11,
+      "winsorized_ratio": 0.0316,
+      "trim_counties": 2
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 85036,
-      "stable_px": 10,
-      "season_px": 2464,
+      "prior_px": 952983,
+      "stable_px": 348,
+      "season_px": 49711,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -5349,7 +5347,7 @@
       "total_counties": 124
      },
      "threshold": 0.01,
-     "png_bytes": 11082
+     "png_bytes": 34199
     },
     "45": {
      "prov": "45",
@@ -5388,7 +5386,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 49580,
+      "prior_px": 1045207,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5427,28 +5425,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1556,
-     "mean_p": 0.179782,
+     "valid_px": 4874,
+     "mean_p": 0.194892,
      "class_px": [
-      219,
-      435,
-      902
+      646,
+      1419,
+      2809
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 1556,
+      "n_raw": 4874,
       "removed_px": 0,
-      "winsorized_px": 94,
-      "winsorized_ratio": 0.0604,
-      "trim_counties": 2
+      "winsorized_px": 290,
+      "winsorized_ratio": 0.0595,
+      "trim_counties": 5
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 10232,
-      "stable_px": 1556,
-      "season_px": 4663,
+      "prior_px": 123901,
+      "stable_px": 4874,
+      "season_px": 26149,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -5460,15 +5458,16 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 48567
+     "png_bytes": 64662
     }
    },
-   "national_valid_px": 17,
-   "national_mean_p": 0.181102,
-   "national_bytes": 8374,
+   "national_valid_px": 63,
+   "national_prior_nodata_px": 877,
+   "national_mean_p": 0.11475,
+   "national_bytes": 9384,
    "province_count": 9,
-   "total_valid_px": 1566,
-   "mean_p": 0.177613
+   "total_valid_px": 5222,
+   "mean_p": 0.175183
   },
   "maize": {
    "key": "maize",
@@ -8007,7 +8006,7 @@
       "total_counties": 111
      },
      "threshold": 0.01,
-     "png_bytes": 11266
+     "png_bytes": 11270
     },
     "50": {
      "prov": "50",
@@ -8192,11 +8191,11 @@
       "2025-12-21"
      ],
      "valid_px": 271,
-     "mean_p": 0.113287,
+     "mean_p": 0.112058,
      "class_px": [
-      12,
-      170,
-      89
+      8,
+      178,
+      85
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -8224,7 +8223,7 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 19526
+     "png_bytes": 20487
     },
     "61": {
      "prov": "61",
@@ -8387,11 +8386,12 @@
     }
    },
    "national_valid_px": 3,
-   "national_mean_p": 0.351706,
-   "national_bytes": 8324,
+   "national_prior_nodata_px": 7,
+   "national_mean_p": 0.349144,
+   "national_bytes": 8345,
    "province_count": 25,
    "total_valid_px": 271,
-   "mean_p": 0.113287
+   "mean_p": 0.112058
   },
   "rapeseed": {
    "key": "rapeseed",
@@ -8437,11 +8437,11 @@
       "2025-12-21"
      ],
      "valid_px": 2071,
-     "mean_p": 0.284788,
+     "mean_p": 0.283003,
      "class_px": [
-      190,
-      297,
-      1584
+      184,
+      326,
+      1561
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -8469,7 +8469,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 6146
+     "png_bytes": 7801
     },
     "32": {
      "prov": "32",
@@ -8495,19 +8495,19 @@
       "2025-12-21"
      ],
      "valid_px": 232382,
-     "mean_p": 0.223268,
+     "mean_p": 0.221161,
      "class_px": [
-      15741,
-      49893,
-      166748
+      14743,
+      54043,
+      163596
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 232382,
       "removed_px": 0,
-      "winsorized_px": 12582,
-      "winsorized_ratio": 0.0541,
+      "winsorized_px": 12432,
+      "winsorized_ratio": 0.0535,
       "trim_counties": 82
      },
      "no_data": false,
@@ -8527,7 +8527,7 @@
       "total_counties": 95
      },
      "threshold": 0.01,
-     "png_bytes": 361212
+     "png_bytes": 425878
     },
     "33": {
      "prov": "33",
@@ -8553,19 +8553,19 @@
       "2025-12-21"
      ],
      "valid_px": 11358,
-     "mean_p": 0.233956,
+     "mean_p": 0.232803,
      "class_px": [
-      2244,
-      1528,
-      7586
+      2199,
+      1630,
+      7529
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 11358,
       "removed_px": 0,
-      "winsorized_px": 570,
-      "winsorized_ratio": 0.0502,
+      "winsorized_px": 569,
+      "winsorized_ratio": 0.0501,
       "trim_counties": 53
      },
      "no_data": false,
@@ -8585,7 +8585,7 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 33757
+     "png_bytes": 84587
     },
     "34": {
      "prov": "34",
@@ -8611,18 +8611,18 @@
       "2025-12-21"
      ],
      "valid_px": 34464,
-     "mean_p": 0.346252,
+     "mean_p": 0.344655,
      "class_px": [
-      2832,
-      5721,
-      25911
+      2707,
+      6142,
+      25615
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 34464,
       "removed_px": 0,
-      "winsorized_px": 1752,
+      "winsorized_px": 1751,
       "winsorized_ratio": 0.0508,
       "trim_counties": 68
      },
@@ -8643,7 +8643,7 @@
       "total_counties": 104
      },
      "threshold": 0.01,
-     "png_bytes": 86568
+     "png_bytes": 197502
     },
     "35": {
      "prov": "35",
@@ -8669,11 +8669,11 @@
       "2025-12-21"
      ],
      "valid_px": 332,
-     "mean_p": 0.108386,
+     "mean_p": 0.1071,
      "class_px": [
-      67,
-      69,
-      196
+      66,
+      72,
+      194
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -8701,7 +8701,7 @@
       "total_counties": 84
      },
      "threshold": 0.01,
-     "png_bytes": 8154
+     "png_bytes": 12603
     },
     "36": {
      "prov": "36",
@@ -8727,19 +8727,19 @@
       "2025-12-21"
      ],
      "valid_px": 7244,
-     "mean_p": 0.485227,
+     "mean_p": 0.483502,
      "class_px": [
-      195,
-      673,
-      6376
+      187,
+      723,
+      6334
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 7244,
       "removed_px": 0,
-      "winsorized_px": 418,
-      "winsorized_ratio": 0.0577,
+      "winsorized_px": 413,
+      "winsorized_ratio": 0.057,
       "trim_counties": 17
      },
      "no_data": false,
@@ -8759,7 +8759,7 @@
       "total_counties": 100
      },
      "threshold": 0.01,
-     "png_bytes": 24153
+     "png_bytes": 132573
     },
     "37": {
      "prov": "37",
@@ -8785,19 +8785,19 @@
       "2025-12-21"
      ],
      "valid_px": 5513,
-     "mean_p": 0.791442,
+     "mean_p": 0.790728,
      "class_px": [
-      53,
-      99,
-      5361
+      51,
+      109,
+      5353
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 5513,
       "removed_px": 0,
-      "winsorized_px": 236,
-      "winsorized_ratio": 0.0428,
+      "winsorized_px": 240,
+      "winsorized_ratio": 0.0435,
       "trim_counties": 15
      },
      "no_data": false,
@@ -8817,7 +8817,7 @@
       "total_counties": 136
      },
      "threshold": 0.01,
-     "png_bytes": 17580
+     "png_bytes": 19913
     },
     "41": {
      "prov": "41",
@@ -8843,11 +8843,11 @@
       "2025-12-21"
      ],
      "valid_px": 11465,
-     "mean_p": 0.306629,
+     "mean_p": 0.30554,
      "class_px": [
-      1840,
-      1659,
-      7966
+      1802,
+      1778,
+      7885
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -8875,7 +8875,7 @@
       "total_counties": 157
      },
      "threshold": 0.01,
-     "png_bytes": 39921
+     "png_bytes": 65105
     },
     "42": {
      "prov": "42",
@@ -8901,19 +8901,19 @@
       "2025-12-21"
      ],
      "valid_px": 40345,
-     "mean_p": -0.116147,
+     "mean_p": -0.115447,
      "class_px": [
-      22931,
-      6116,
-      11298
+      22642,
+      6621,
+      11082
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 40345,
       "removed_px": 0,
-      "winsorized_px": 1677,
-      "winsorized_ratio": 0.0416,
+      "winsorized_px": 1692,
+      "winsorized_ratio": 0.0419,
       "trim_counties": 51
      },
      "no_data": false,
@@ -8933,7 +8933,7 @@
       "total_counties": 103
      },
      "threshold": 0.01,
-     "png_bytes": 86475
+     "png_bytes": 235204
     },
     "43": {
      "prov": "43",
@@ -8959,19 +8959,19 @@
       "2025-12-21"
      ],
      "valid_px": 12076,
-     "mean_p": 0.02692,
+     "mean_p": 0.027192,
      "class_px": [
-      4784,
-      2617,
-      4675
+      4646,
+      2832,
+      4598
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 12076,
       "removed_px": 0,
-      "winsorized_px": 586,
-      "winsorized_ratio": 0.0485,
+      "winsorized_px": 576,
+      "winsorized_ratio": 0.0477,
       "trim_counties": 23
      },
      "no_data": false,
@@ -8991,7 +8991,7 @@
       "total_counties": 122
      },
      "threshold": 0.01,
-     "png_bytes": 34297
+     "png_bytes": 229469
     },
     "44": {
      "prov": "44",
@@ -9017,7 +9017,7 @@
       "2025-12-21"
      ],
      "valid_px": 63,
-     "mean_p": -0.094488,
+     "mean_p": -0.094422,
      "class_px": [
       29,
       11,
@@ -9049,7 +9049,7 @@
       "total_counties": 124
      },
      "threshold": 0.01,
-     "png_bytes": 11286
+     "png_bytes": 13599
     },
     "45": {
      "prov": "45",
@@ -9075,11 +9075,11 @@
       "2025-12-21"
      ],
      "valid_px": 330,
-     "mean_p": 0.059389,
+     "mean_p": 0.059073,
      "class_px": [
-      92,
-      131,
-      107
+      88,
+      136,
+      106
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9107,7 +9107,7 @@
       "total_counties": 111
      },
      "threshold": 0.01,
-     "png_bytes": 12352
+     "png_bytes": 22279
     },
     "46": {
      "prov": "46",
@@ -9160,7 +9160,7 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 44857
+     "png_bytes": 44887
     },
     "50": {
      "prov": "50",
@@ -9186,11 +9186,11 @@
       "2025-12-21"
      ],
      "valid_px": 145,
-     "mean_p": -0.024817,
+     "mean_p": -0.025106,
      "class_px": [
-      45,
-      65,
-      35
+      43,
+      68,
+      34
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9218,7 +9218,7 @@
       "total_counties": 37
      },
      "threshold": 0.01,
-     "png_bytes": 6823
+     "png_bytes": 66134
     },
     "51": {
      "prov": "51",
@@ -9244,19 +9244,19 @@
       "2025-12-21"
      ],
      "valid_px": 113212,
-     "mean_p": 0.390675,
+     "mean_p": 0.388842,
      "class_px": [
-      5117,
-      11053,
-      97042
+      4896,
+      11855,
+      96461
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 113212,
       "removed_px": 0,
-      "winsorized_px": 5786,
-      "winsorized_ratio": 0.0511,
+      "winsorized_px": 5770,
+      "winsorized_ratio": 0.051,
       "trim_counties": 78
      },
      "no_data": false,
@@ -9276,7 +9276,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 204263
+     "png_bytes": 451435
     },
     "52": {
      "prov": "52",
@@ -9302,11 +9302,11 @@
       "2025-12-21"
      ],
      "valid_px": 1336,
-     "mean_p": 0.22092,
+     "mean_p": 0.21948,
      "class_px": [
-      210,
-      221,
-      905
+      204,
+      248,
+      884
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9334,7 +9334,7 @@
       "total_counties": 88
      },
      "threshold": 0.01,
-     "png_bytes": 11916
+     "png_bytes": 129934
     },
     "53": {
      "prov": "53",
@@ -9360,19 +9360,19 @@
       "2025-12-21"
      ],
      "valid_px": 54576,
-     "mean_p": 0.035307,
+     "mean_p": 0.035046,
      "class_px": [
-      11003,
-      28146,
-      15427
+      10146,
+      29762,
+      14668
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 54576,
       "removed_px": 0,
-      "winsorized_px": 2886,
-      "winsorized_ratio": 0.0529,
+      "winsorized_px": 2905,
+      "winsorized_ratio": 0.0532,
       "trim_counties": 104
      },
      "no_data": false,
@@ -9392,7 +9392,7 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 126991
+     "png_bytes": 172221
     },
     "61": {
      "prov": "61",
@@ -9418,19 +9418,19 @@
       "2025-12-21"
      ],
      "valid_px": 6122,
-     "mean_p": 0.298823,
+     "mean_p": 0.296994,
      "class_px": [
-      404,
-      863,
-      4855
+      392,
+      920,
+      4810
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 6122,
       "removed_px": 0,
-      "winsorized_px": 349,
-      "winsorized_ratio": 0.057,
+      "winsorized_px": 341,
+      "winsorized_ratio": 0.0557,
       "trim_counties": 8
      },
      "no_data": false,
@@ -9450,7 +9450,7 @@
       "total_counties": 107
      },
      "threshold": 0.01,
-     "png_bytes": 24167
+     "png_bytes": 37568
     },
     "62": {
      "prov": "62",
@@ -9476,11 +9476,11 @@
       "2025-12-21"
      ],
      "valid_px": 11,
-     "mean_p": -0.150322,
+     "mean_p": -0.14912,
      "class_px": [
       7,
-      2,
-      2
+      3,
+      1
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9508,7 +9508,7 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 42427
+     "png_bytes": 42524
     },
     "64": {
      "prov": "64",
@@ -9534,7 +9534,7 @@
       "2025-12-21"
      ],
      "valid_px": 1,
-     "mean_p": -0.622047,
+     "mean_p": -0.620553,
      "class_px": [
       1,
       0,
@@ -9566,15 +9566,16 @@
       "total_counties": 22
      },
      "threshold": 0.01,
-     "png_bytes": 5391
+     "png_bytes": 5453
     }
    },
    "national_valid_px": 6752,
-   "national_mean_p": 0.2311,
-   "national_bytes": 24426,
+   "national_prior_nodata_px": 24486,
+   "national_mean_p": 0.229678,
+   "national_bytes": 46343,
    "province_count": 20,
    "total_valid_px": 533046,
-   "mean_p": 0.229663
+   "mean_p": 0.228173
   },
   "sugarcane": {
    "key": "sugarcane",
@@ -9647,7 +9648,7 @@
       "total_counties": 84
      },
      "threshold": 0.01,
-     "png_bytes": 7281
+     "png_bytes": 7277
     },
     "36": {
      "prov": "36",
@@ -9673,7 +9674,7 @@
       "2025-12-21"
      ],
      "valid_px": 1,
-     "mean_p": 0.228346,
+     "mean_p": 0.225296,
      "class_px": [
       0,
       0,
@@ -9758,7 +9759,7 @@
       "total_counties": 103
      },
      "threshold": 0.01,
-     "png_bytes": 9045
+     "png_bytes": 9058
     },
     "43": {
      "prov": "43",
@@ -9811,7 +9812,7 @@
       "total_counties": 122
      },
      "threshold": 0.01,
-     "png_bytes": 9276
+     "png_bytes": 9275
     },
     "44": {
      "prov": "44",
@@ -9837,11 +9838,11 @@
       "2025-12-21"
      ],
      "valid_px": 1053,
-     "mean_p": -0.129013,
+     "mean_p": -0.128528,
      "class_px": [
-      549,
-      246,
-      258
+      536,
+      267,
+      250
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9869,7 +9870,7 @@
       "total_counties": 124
      },
      "threshold": 0.01,
-     "png_bytes": 14357
+     "png_bytes": 60268
     },
     "45": {
      "prov": "45",
@@ -9895,19 +9896,19 @@
       "2025-12-21"
      ],
      "valid_px": 56638,
-     "mean_p": 0.024745,
+     "mean_p": 0.024397,
      "class_px": [
-      12001,
-      28716,
-      15921
+      11331,
+      30187,
+      15120
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 56638,
       "removed_px": 0,
-      "winsorized_px": 3217,
-      "winsorized_ratio": 0.0568,
+      "winsorized_px": 3236,
+      "winsorized_ratio": 0.0571,
       "trim_counties": 50
      },
      "no_data": false,
@@ -9927,7 +9928,7 @@
       "total_counties": 111
      },
      "threshold": 0.01,
-     "png_bytes": 113027
+     "png_bytes": 291642
     },
     "46": {
      "prov": "46",
@@ -9953,11 +9954,11 @@
       "2025-12-21"
      ],
      "valid_px": 2955,
-     "mean_p": 0.121452,
+     "mean_p": 0.120459,
      "class_px": [
-      611,
-      919,
-      1425
+      588,
+      987,
+      1380
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
@@ -9985,7 +9986,7 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 53680
+     "png_bytes": 90243
     },
     "51": {
      "prov": "51",
@@ -10011,19 +10012,19 @@
       "2025-12-21"
      ],
      "valid_px": 3674,
-     "mean_p": -0.004293,
+     "mean_p": -0.004318,
      "class_px": [
-      862,
-      2006,
-      806
+      801,
+      2142,
+      731
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 3674,
       "removed_px": 0,
-      "winsorized_px": 182,
-      "winsorized_ratio": 0.0495,
+      "winsorized_px": 185,
+      "winsorized_ratio": 0.0504,
       "trim_counties": 11
      },
      "no_data": false,
@@ -10043,7 +10044,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 36082
+     "png_bytes": 42582
     },
     "52": {
      "prov": "52",
@@ -10069,7 +10070,7 @@
       "2025-12-21"
      ],
      "valid_px": 2,
-     "mean_p": -0.208661,
+     "mean_p": -0.205534,
      "class_px": [
       2,
       0,
@@ -10101,7 +10102,7 @@
       "total_counties": 88
      },
      "threshold": 0.01,
-     "png_bytes": 8244
+     "png_bytes": 9205
     },
     "53": {
      "prov": "53",
@@ -10127,19 +10128,19 @@
       "2025-12-21"
      ],
      "valid_px": 133791,
-     "mean_p": 0.009465,
+     "mean_p": 0.010161,
      "class_px": [
-      31716,
-      79633,
-      22442
+      28866,
+      83739,
+      21186
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
       "n_raw": 133791,
       "removed_px": 0,
-      "winsorized_px": 7651,
-      "winsorized_ratio": 0.0572,
+      "winsorized_px": 7694,
+      "winsorized_ratio": 0.0575,
       "trim_counties": 111
      },
      "no_data": false,
@@ -10159,15 +10160,16 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 266339
+     "png_bytes": 494095
     }
    },
    "national_valid_px": 2525,
-   "national_mean_p": 0.013971,
-   "national_bytes": 15218,
+   "national_prior_nodata_px": 11687,
+   "national_mean_p": 0.014268,
+   "national_bytes": 25684,
    "province_count": 10,
    "total_valid_px": 198114,
-   "mean_p": 0.014511
+   "mean_p": 0.014869
   },
   "cotton": {
    "key": "cotton",
@@ -10251,7 +10253,7 @@
    "mean_p": null
   }
  },
- "crop_pixel_generated_at": "2026-12-24T08:08:14+00:00",
+ "crop_pixel_generated_at": "2026-12-27T17:47:06+00:00",
  "crop_pixel_mask": "稳定种植区先验（CN_Wheat10 2024 10 m 冬小麦按 250 m 块内占比 / NESDC 10m水稻 / 清华 CCOM / XJ_COTTON10 新疆棉花 / 甘蔗多源一致性，250 m 占比≥1%）",
  "crop_pixel_threshold": 0.01,
  "crop_pixel_formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
@@ -10270,5 +10272,5 @@
  },
  "crop_pixel_season_gate": "按县级物候表（当月无记录时回退到随纬度平移的作物农事历）判定生长期；非生长期县不计算长势同比、不参与统计",
  "admin_index": "admin_index.json",
- "admin_generated_at": "2026-12-24T08:08:41+00:00"
+ "admin_generated_at": "2026-12-27T17:48:48+00:00"
 }
