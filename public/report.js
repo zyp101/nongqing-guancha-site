@@ -118,12 +118,19 @@
 
   function tenIdx(ds) { var d = +ds.slice(8, 10); return d <= 10 ? 0 : (d <= 20 ? 1 : 2); }
 
-  function aggTenDays(times, tmax, tmin, prec) {
+  // 日均气温优先使用 Open-Meteo temperature_2m_mean，缺失时才回退 (Tmax+Tmin)/2
+  function tempMeanAt(tmean, tmax, tmin, i) {
+    var v = tmean && tmean[i];
+    if (v != null && !isNaN(v)) return +v;
+    var a = tmax && tmax[i], b = tmin && tmin[i];
+    return (a != null && b != null) ? (a + b) / 2 : null;
+  }
+
+  function aggTenDays(times, tmean, prec) {
     var buckets = [[], [], []];
     for (var i = 0; i < times.length; i++) {
-      var a = tmax[i], b = tmin[i];
-      var t = (a != null && b != null) ? (a + b) / 2 : null;
-      if (t == null) continue;
+      var t = tmean[i];
+      if (t == null || isNaN(t)) continue;
       buckets[tenIdx(times[i])].push({ t: t, p: prec[i] || 0 });
     }
     return buckets.map(function (bk) {
@@ -134,11 +141,11 @@
     });
   }
 
-  function monthAgg(times, tmax, tmin, prec) {
+  function monthAgg(times, tmean, prec) {
     var st = 0, sp = 0, n = 0;
     for (var i = 0; i < times.length; i++) {
-      var t = (tmax[i] != null && tmin[i] != null) ? (tmax[i] + tmin[i]) / 2 : null;
-      if (t == null) continue;
+      var t = tmean[i];
+      if (t == null || isNaN(t)) continue;
       st += t; sp += (prec[i] || 0); n++;
     }
     return n ? { temp: st / n, precip: sp, days: n } : null;
@@ -370,7 +377,7 @@
     var lat = Number(c.lat).toFixed(4), lon = Number(c.lon).toFixed(4);
     var fUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
       "&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m" +
-      "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum" +
+      "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum" +
       "&past_days=92&forecast_days=1&timezone=Asia%2FShanghai";
 
     fetchJSON(fUrl).then(function (f) {
@@ -383,45 +390,51 @@
       var ws = new Date(+nowTime.slice(0, 4), +nowTime.slice(5, 7) - 1, +nowTime.slice(8, 10) - 91);
       var winStart = ws.getFullYear() + "-" + ("0" + (ws.getMonth() + 1)).slice(-2) + "-" + ("0" + ws.getDate()).slice(-2);
 
-      var d = f.daily || { time: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_sum: [] };
-      var sel = { time: [], tmax: [], tmin: [], prec: [] };
-      for (var i = 0; i < d.time.length; i++) {
-        if (d.time[i].slice(0, 7) === curMonth && +d.time[i].slice(8, 10) <= curDay) {
-          sel.time.push(d.time[i]); sel.tmax.push(d.temperature_2m_max[i]);
-          sel.tmin.push(d.temperature_2m_min[i]); sel.prec.push(d.precipitation_sum[i]);
+      var d = f.daily || { time: [], temperature_2m_max: [], temperature_2m_min: [], temperature_2m_mean: [], precipitation_sum: [] };
+      var dTime = d.time || [], dTmax = d.temperature_2m_max || [], dTmin = d.temperature_2m_min || [];
+      var dTmean = d.temperature_2m_mean || [], dPrec = d.precipitation_sum || [];
+      var dMean = [];
+      for (var di = 0; di < dTime.length; di++) dMean.push(tempMeanAt(dTmean, dTmax, dTmin, di));
+      var sel = { time: [], tmean: [], prec: [] };
+      for (var i = 0; i < dTime.length; i++) {
+        if (dTime[i].slice(0, 7) === curMonth && +dTime[i].slice(8, 10) <= curDay) {
+          sel.time.push(dTime[i]); sel.tmean.push(dMean[i]); sel.prec.push(dPrec[i]);
         }
       }
-      var thisTens = aggTenDays(sel.time, sel.tmax, sel.tmin, sel.prec);
-      var thisMonth = monthAgg(sel.time, sel.tmax, sel.tmin, sel.prec);
-      var thisDaily = toDaily(sel.time, sel.tmax, sel.tmin, sel.prec);
-      var thisDaily3m = toDaily3m(d.time, d.temperature_2m_max, d.temperature_2m_min, d.precipitation_sum, winStart, nowTime);
+      var thisTens = aggTenDays(sel.time, sel.tmean, sel.prec);
+      var thisMonth = monthAgg(sel.time, sel.tmean, sel.prec);
+      var thisDaily = toDaily(sel.time, sel.tmean, sel.prec);
+      var thisDaily3m = toDaily3m(dTime, dMean, dPrec, winStart, nowTime);
 
       var lyYear = (+curMonth.slice(0, 4)) - 1;
       var lyWinStart = lyYear + winStart.slice(4);
       var lyToday = lyYear + nowTime.slice(4);
       var aUrl = "https://archive-api.open-meteo.com/v1/archive?latitude=" + lat + "&longitude=" + lon +
         "&start_date=" + lyWinStart + "&end_date=" + lyToday +
-        "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia%2FShanghai";
+        "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum&timezone=Asia%2FShanghai";
 
       return fetchJSON(aUrl).then(function (a) {
         if (seq !== regionSeq) return;
-        var ad = a.daily || { time: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_sum: [] };
+        var ad = a.daily || { time: [], temperature_2m_max: [], temperature_2m_min: [], temperature_2m_mean: [], precipitation_sum: [] };
         // 上年同期只聚合“上年同月 1 日至当天”，与本月口径一致；上年 92 天窗口只用于 3 个月曲线
+        var aTime = ad.time || [], aTmax = ad.temperature_2m_max || [], aTmin = ad.temperature_2m_min || [];
+        var aTmean = ad.temperature_2m_mean || [], aPrec = ad.precipitation_sum || [];
+        var aMean = [];
+        for (var ai = 0; ai < aTime.length; ai++) aMean.push(tempMeanAt(aTmean, aTmax, aTmin, ai));
         var lyMonthStart = lyYear + "-" + curMonth.slice(5, 7) + "-01";
-        var lsel = { time: [], tmax: [], tmin: [], prec: [] };
-        for (var mi = 0; mi < ad.time.length; mi++) {
-          var mt = ad.time[mi];
+        var lsel = { time: [], tmean: [], prec: [] };
+        for (var mi = 0; mi < aTime.length; mi++) {
+          var mt = aTime[mi];
           if (mt >= lyMonthStart && mt <= lyToday) {
             lsel.time.push(mt);
-            lsel.tmax.push(ad.temperature_2m_max[mi]);
-            lsel.tmin.push(ad.temperature_2m_min[mi]);
-            lsel.prec.push(ad.precipitation_sum[mi]);
+            lsel.tmean.push(aMean[mi]);
+            lsel.prec.push(aPrec[mi]);
           }
         }
-        var lyTens = aggTenDays(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
-        var lyMon = monthAgg(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
-        var lyDaily = toDaily(lsel.time, lsel.tmax, lsel.tmin, lsel.prec);
-        var lyDaily3m = toDaily3m(ad.time, ad.temperature_2m_max, ad.temperature_2m_min, ad.precipitation_sum, lyWinStart, lyToday);
+        var lyTens = aggTenDays(lsel.time, lsel.tmean, lsel.prec);
+        var lyMon = monthAgg(lsel.time, lsel.tmean, lsel.prec);
+        var lyDaily = toDaily(lsel.time, lsel.tmean, lsel.prec);
+        var lyDaily3m = toDaily3m(aTime, aMean, aPrec, lyWinStart, lyToday);
         render(cur, thisTens, thisMonth, lyTens, lyMon, curMonth, curDay, lyYear,
           thisDaily, lyDaily, thisDaily3m, lyDaily3m);
       }).catch(function () {
@@ -484,10 +497,10 @@
     }
 
     // 分析
-    $("analysis").innerHTML = buildAnalysis(thisMonth, lyMonth, thisTens, lyTens, curMonth, curDay, lyYear);
+    $("analysis").innerHTML = buildAnalysis(thisMonth, lyMonth, thisTens, lyTens, curMonth, curDay, lyYear, thisDaily);
   }
 
-  function buildAnalysis(thisMonth, lyMonth, thisTens, lyTens, curMonth, curDay, lyYear) {
+  function buildAnalysis(thisMonth, lyMonth, thisTens, lyTens, curMonth, curDay, lyYear, thisDaily) {
     if (!thisMonth) return "暂无足够数据生成分析。";
     var m = +curMonth.slice(5, 7);
     var s = "<b>" + m + " 月（截至 " + curDay + " 日）</b>平均气温 <b>" + thisMonth.temp.toFixed(1) +
@@ -502,11 +515,18 @@
     }
     if (thisTens[0] && thisTens[2]) {
       var d = thisTens[2].temp - thisTens[0].temp;
-      s += "月内气温由上旬 " + thisTens[0].temp.toFixed(1) + "℃ 变化至下旬 " + thisTens[2].temp.toFixed(1) +
+      s += "月内气温由上旬 " + thisTens[0].temp.toFixed(1) + "℃ 变化至下旬以来（截至 " + curDay + " 日）" + thisTens[2].temp.toFixed(1) +
         "℃，" + (d >= 0 ? "回升 " : "下降 ") + Math.abs(d).toFixed(1) + "℃。";
     }
-    var wet = thisTens.filter(function (x) { return x && x.precip > 0; }).length;
-    s += wet <= 1 ? "本月降水过程偏少，需关注农田墒情。" : "月内已有多次降水过程，注意田间排涝与病害防控。";
+    var wetDays = null;
+    if (thisDaily && thisDaily.length) {
+      wetDays = thisDaily.filter(function (x) { return x && x.p != null && +x.p > 0; }).length;
+    }
+    if (wetDays != null) {
+      s += "本月降水日数 " + wetDays + " 天（日降水量≥0.1 mm），关注降水对农田墒情的影响。";
+    } else {
+      s += "关注降水对农田墒情的影响。";
+    }
     return s;
   }
 
@@ -629,28 +649,26 @@
     };
   }
 
-  function toDaily(time, tmax, tmin, prec) {
+  function toDaily(time, tmean, prec) {
     var out = [];
     for (var i = 0; i < time.length; i++) {
-      var a = tmax[i], b = tmin[i];
       out.push({
         d: +time[i].slice(8, 10),
-        t: (a != null && b != null) ? +(((a + b) / 2).toFixed(1)) : null,
+        t: (tmean[i] != null && !isNaN(tmean[i])) ? +(+tmean[i]).toFixed(1) : null,
         p: prec[i] == null ? null : +(+prec[i]).toFixed(1)
       });
     }
     return out;
   }
 
-  function toDaily3m(time, tmax, tmin, prec, startIso, endIso) {
+  function toDaily3m(time, tmean, prec, startIso, endIso) {
     var out = [];
     for (var i = 0; i < time.length; i++) {
       var ds = time[i];
       if (ds < startIso || ds > endIso) continue;
-      var a = tmax[i], b = tmin[i];
       out.push({
         dt: ds.slice(5, 10),
-        t: (a != null && b != null) ? +(((a + b) / 2).toFixed(1)) : null,
+        t: (tmean[i] != null && !isNaN(tmean[i])) ? +(+tmean[i]).toFixed(1) : null,
         p: prec[i] == null ? null : +(+prec[i]).toFixed(1)
       });
     }

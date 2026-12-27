@@ -1669,6 +1669,7 @@ function renderLegend(data) {
       emitSelect("", "全国", "country");
     } else if (level === "province") {
       state.level = "province"; state.city = null; state.cityName = ""; state.selected = null; state.countyName = "";
+      if (state.prov) emitSelect("156" + state.prov + "0000", state.provName || "", "province");
     }
     render();
   }
@@ -1676,6 +1677,13 @@ function renderLegend(data) {
   // 取消县级选中，恢复该市（或直辖市）全部区县
   function clearSelected() {
     state.selected = null; state.countyName = "";
+    if (state.level === "city") {
+      if (state.city) {
+        emitSelect(state.city, state.cityName || "", "city");
+      } else if (state.prov) {
+        emitSelect("156" + state.prov + "0000", state.provName || "", "province");
+      }
+    }
     render();
   }
 
