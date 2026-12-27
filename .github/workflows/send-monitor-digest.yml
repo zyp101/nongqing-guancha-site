@@ -52,6 +52,8 @@ jobs:
           WORKER_BASE: https://nongqing-pixel-backfill.zyp101nongqing.workers.dev
           SITE_URL: https://zyp101.github.io/nongqing-guancha-site/
           SUB_ADMIN_TOKEN: ${{ secrets.SUB_ADMIN_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           QQ_MAIL_ACCOUNT: ${{ secrets.QQ_MAIL_ACCOUNT }}
           QQ_MAIL_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
           MAIL_BATCH_SIZE: "20"
