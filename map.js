@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "7a5ce939f3444fe5";
+  var PIXEL_VER = "46d0adcfc131464e";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -1669,6 +1669,7 @@ function renderLegend(data) {
       emitSelect("", "全国", "country");
     } else if (level === "province") {
       state.level = "province"; state.city = null; state.cityName = ""; state.selected = null; state.countyName = "";
+      if (state.prov) emitSelect("156" + state.prov + "0000", state.provName || "", "province");
     }
     render();
   }
@@ -1676,6 +1677,13 @@ function renderLegend(data) {
   // 取消县级选中，恢复该市（或直辖市）全部区县
   function clearSelected() {
     state.selected = null; state.countyName = "";
+    if (state.level === "city") {
+      if (state.city) {
+        emitSelect(state.city, state.cityName || "", "city");
+      } else if (state.prov) {
+        emitSelect("156" + state.prov + "0000", state.provName || "", "province");
+      }
+    }
     render();
   }
 
