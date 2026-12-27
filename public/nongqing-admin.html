@@ -59,7 +59,7 @@ details summary{outline:none}
     <div id="loginMsg" class="msg"></div>
     <div class="warn">
       <b>使用说明：</b><br>
-      · 账号和密码由后台管理员统一设置，登录会话有效期为 8 小时，仅保存在当前浏览器标签页。<br>
+      · 支持管理员与录入员两类账号；管理员可创建录入员、重置密码和删除账号，录入员只能进行数据维护，不能管理订阅邮箱与账号。<br>
       · 登录后可以管理每日监测简报的订阅邮箱，并提交县级作物结构、物候修订申请等数据维护变更。<br>
       · 所有数据维护提交仍会进入私有源码仓 <code>zyp101/nongqing-guancha-site-src</code> 的 Pull Request 审核流程，不会直接改写线上数据。<br>
       · 连续输错密码会被临时限制登录；如忘记密码请联系管理员重置。
@@ -79,7 +79,7 @@ details summary{outline:none}
     <p><a id="methodsLink" href="#methodsSection" style="display:inline-block;background:#1f7a4d;color:#fff;text-decoration:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600">打开口径与方法说明</a></p>
   </section>
 
-  <section class="card" id="subSection">
+  <section class="card admin-only" id="subSection">
     <h2>订阅邮箱管理 <span id="subCount" class="badge">—</span></h2>
     <p class="hint">查看每日监测简报的有效订阅邮箱、删除订阅，或暂停/恢复某一天（北京时间）的当日发送。暂停只影响所选日期，不会删除订阅。</p>
     <div class="subbar">
@@ -93,6 +93,32 @@ details summary{outline:none}
     <div id="subState" class="status">—</div>
     <div id="subMsg" class="msg"></div>
     <div id="subTable"></div>
+  </section>
+
+  <section class="card admin-only" id="accountsSection">
+    <h2>账号管理（管理员） <span id="accountsCount" class="badge">—</span></h2>
+    <p class="hint">管理员可创建“录入员”或“管理员”账号、重置密码、删除账号。录入员可以登录并使用作物结构、物候修订、CSV 批量维护和数据查询，但不能管理订阅邮箱与账号。账号至少 3-32 位（小写字母、数字、下划线、点、短横线），密码 8-64 位。</p>
+    <div class="grid">
+      <div><label for="accUsername">账号</label><input id="accUsername" spellcheck="false" placeholder="例如 luru01"></div>
+      <div><label for="accDisplay">名称 / 备注</label><input id="accDisplay" placeholder="例如 录入员张三"></div>
+      <div><label for="accRole">角色</label><select id="accRole"><option value="operator" selected>录入员（仅数据维护）</option><option value="admin">管理员（全部权限）</option></select></div>
+      <div><label for="accPassword">初始密码（8-64 位）</label><input id="accPassword" type="password" autocomplete="new-password" placeholder="至少 8 位"></div>
+    </div>
+    <div class="row"><button id="accCreate" type="button">创建账号</button><button id="accountsRefresh" class="secondary" type="button">刷新账号列表</button></div>
+    <div id="accMsg" class="msg"></div>
+    <div id="accountsTable"></div>
+  </section>
+
+  <section class="card" id="passwordSection">
+    <h2>修改我的密码</h2>
+    <p class="hint">修改后当前浏览器会自动保持登录，其他设备或标签页上的旧登录会话将失效。</p>
+    <div class="grid">
+      <div><label for="pwCurrent">当前密码</label><input id="pwCurrent" type="password" autocomplete="current-password"></div>
+      <div><label for="pwNew">新密码（8-64 位）</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+      <div><label for="pwConfirm">确认新密码</label><input id="pwConfirm" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="row"><button id="pwSubmit" type="button">修改密码</button></div>
+    <div id="pwMsg" class="msg"></div>
   </section>
 
   <section class="card"><h2>县级作物结构维护</h2>
@@ -546,7 +572,14 @@ async function api(path, options = {}) {
 async function validateSession() {
   const data = await api("/api/me");
   if (!data || !data.username) throw new Error("无法识别登录账号");
-  state.user = { login: data.username };
+  const role = data.role === "admin" ? "admin" : "operator";
+  state.user = {
+    login: data.username,
+    username: data.username,
+    display_name: data.display_name || data.username,
+    role,
+    role_label: data.role_label || (role === "admin" ? "管理员" : "录入员"),
+  };
   state.expiresAt = data.expires_at || "";
   return { user: state.user, repo: { full_name: REPO, permissions: { push: true } } };
 }
@@ -748,16 +781,27 @@ function showMsgHtml(id, html, ok) {
   el.innerHTML = html;
 }
 
+function applyRoleVisibility() {
+  const isAdmin = !!(state.user && state.user.role === "admin");
+  document.querySelectorAll(".admin-only").forEach((el) => {
+    el.classList.toggle("hidden", !isAdmin);
+  });
+}
+
 function renderWho(repo) {
-  const login = state.user ? state.user.login : "";
+  const user = state.user || {};
+  const login = user.username || user.login || "";
+  const role = user.role_label || (user.role === "admin" ? "管理员" : "录入员");
   let exp = "";
   if (state.expiresAt) {
     const d = new Date(state.expiresAt);
     if (!isNaN(d)) exp = ` · 会话有效至 ${d.toLocaleString("zh-CN", { hour12: false })}`;
   }
-  $("who").innerHTML = `当前账号：<b>${esc(login)}</b>${esc(exp)} · 数据维护提交进入私有源码仓 <code>${REPO}</code> 的 PR 审核流程 · <a href="#" id="logoutLink">退出登录</a>`;
+  const name = user.display_name && user.display_name !== login ? `${user.display_name}（${login}）` : login;
+  $("who").innerHTML = `当前账号：<b>${esc(name)}</b> · 角色：<b>${esc(role)}</b>${esc(exp)} · 数据维护提交进入私有源码仓 <code>${REPO}</code> 的 PR 审核流程 · <a href="#" id="logoutLink">退出登录</a>`;
   const logout = $("logoutLink");
   if (logout) logout.addEventListener("click", (e) => { e.preventDefault(); logoutAdmin(); });
+  applyRoleVisibility();
 }
 
 function showLoginView() {
@@ -780,6 +824,7 @@ function logoutAdmin() {
   state.phenCache = null;
   try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
   $("passwordInput").value = "";
+  applyRoleVisibility();
   showLoginView();
   showLoginMsg("已退出登录。", true);
 }
@@ -791,9 +836,15 @@ async function afterLogin() {
   await loadCatalog();
   // 预热数据缓存（失败不阻断进入，提交/查询时会再次给出错误）
   Promise.all([loadCountyCache(), loadPhenCache()]).catch(() => {});
-  const d = $("subDate");
-  if (d && !d.value) d.value = todayCstStr();
-  loadSubscriptionPanel();
+  $("pwCurrent").value = "";
+  $("pwNew").value = "";
+  $("pwConfirm").value = "";
+  if (user.role === "admin") {
+    const d = $("subDate");
+    if (d && !d.value) d.value = todayCstStr();
+    loadSubscriptionPanel();
+    loadAccountsPanel();
+  }
   return user;
 }
 
@@ -928,6 +979,156 @@ function bindSubscriptionPanel() {
       await loadSubscriptionPanel();
     } catch (e) {
       showMsg("subMsg", "恢复失败：" + (e.message || e), false);
+    }
+  });
+}
+
+// ---------- 账号管理与修改密码 ----------
+let accountsCache = [];
+
+async function loadAccountsPanel() {
+  if (!state.user || state.user.role !== "admin") return;
+  const msg = $("accMsg");
+  if (msg) { msg.textContent = ""; msg.className = "msg"; }
+  try {
+    const data = await api("/api/accounts");
+    accountsCache = Array.isArray(data && data.accounts) ? data.accounts : [];
+    $("accountsCount").textContent = `共 ${data && data.count != null ? data.count : accountsCache.length} 个账号`;
+    if (!accountsCache.length) {
+      $("accountsTable").innerHTML = '<p class="hint">暂无账号。</p>';
+      return;
+    }
+    let html = "<table><tr><th>账号</th><th>名称 / 备注</th><th>角色</th><th>创建时间</th><th>操作</th></tr>";
+    for (const acc of accountsCache) {
+      const isSelf = state.user && acc.username === state.user.username;
+      const isBootstrap = !!acc.is_bootstrap;
+      const roleLabel = acc.role_label || (acc.role === "admin" ? "管理员" : "录入员");
+      let actions = `<button class="secondary" type="button" data-reset-pw="${esc(acc.username)}">重置密码</button>`;
+      if (isSelf) {
+        actions += ` <span class="hint">当前登录</span>`;
+      } else if (isBootstrap) {
+        actions += ` <span class="hint">内置管理员</span>`;
+      } else {
+        actions += ` <button class="secondary danger" type="button" data-delete-acc="${esc(acc.username)}">删除</button>`;
+      }
+      html += `<tr><td>${esc(acc.username)}</td><td>${esc(acc.display_name || "—")}</td><td>${esc(roleLabel)}</td><td>${esc(fmtCstTime(acc.created_at))}</td><td>${actions}</td></tr>`;
+    }
+    html += "</table>";
+    $("accountsTable").innerHTML = html;
+
+    $("accountsTable").querySelectorAll("button[data-reset-pw]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const username = btn.getAttribute("data-reset-pw");
+        if (!username) return;
+        const newPassword = prompt(`请输入账号 ${username} 的新密码（8-64 位）：`);
+        if (newPassword === null) return;
+        if (newPassword.length < 8 || newPassword.length > 64) {
+          showMsg("accMsg", "重置失败：密码长度需为 8-64 位", false);
+          return;
+        }
+        btn.disabled = true;
+        showMsg("accMsg", `正在重置 ${username} 的密码…`, true);
+        try {
+          await api("/api/accounts/reset-password", { method: "POST", body: { username, new_password: newPassword } });
+          showMsg("accMsg", `已重置 ${username} 的密码；该账号旧登录会话会失效。`, true);
+          await loadAccountsPanel();
+        } catch (e) {
+          showMsg("accMsg", "重置失败：" + (e.message || e), false);
+          btn.disabled = false;
+        }
+      });
+    });
+
+    $("accountsTable").querySelectorAll("button[data-delete-acc]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const username = btn.getAttribute("data-delete-acc");
+        if (!username) return;
+        if (!confirm(`确定删除账号 ${username}？\n删除后该账号将无法登录，但已提交的数据与 PR 不受影响。`)) return;
+        btn.disabled = true;
+        showMsg("accMsg", `正在删除账号 ${username}…`, true);
+        try {
+          await api("/api/accounts/delete", { method: "POST", body: { username } });
+          showMsg("accMsg", `已删除账号 ${username}。`, true);
+          await loadAccountsPanel();
+        } catch (e) {
+          showMsg("accMsg", "删除失败：" + (e.message || e), false);
+          btn.disabled = false;
+        }
+      });
+    });
+  } catch (e) {
+    $("accountsCount").textContent = "加载失败";
+    showMsg("accMsg", "账号列表加载失败：" + (e.message || e), false);
+    $("accountsTable").innerHTML = "";
+  }
+}
+
+function bindAccountPanel() {
+  $("accCreate").addEventListener("click", async () => {
+    const username = $("accUsername").value.trim().toLowerCase();
+    const displayName = $("accDisplay").value.trim();
+    const role = $("accRole").value;
+    const password = $("accPassword").value;
+    if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
+      showMsg("accMsg", "账号需为 3-32 位小写字母、数字、下划线、点或短横线", false);
+      return;
+    }
+    if (password.length < 8 || password.length > 64) {
+      showMsg("accMsg", "初始密码长度需为 8-64 位", false);
+      return;
+    }
+    const btn = $("accCreate");
+    btn.disabled = true;
+    showMsg("accMsg", "正在创建账号…", true);
+    try {
+      const res = await api("/api/accounts/create", {
+        method: "POST",
+        body: { username, display_name: displayName, role, password },
+      });
+      $("accUsername").value = "";
+      $("accDisplay").value = "";
+      $("accPassword").value = "";
+      showMsg("accMsg", (res && res.message) || `已创建账号 ${username}`, true);
+      await loadAccountsPanel();
+    } catch (e) {
+      showMsg("accMsg", "创建失败：" + (e.message || e), false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("accountsRefresh").addEventListener("click", loadAccountsPanel);
+
+  $("pwSubmit").addEventListener("click", async () => {
+    const current = $("pwCurrent").value;
+    const next = $("pwNew").value;
+    const confirmPw = $("pwConfirm").value;
+    if (!current) { showMsg("pwMsg", "请输入当前密码", false); return; }
+    if (next.length < 8 || next.length > 64) { showMsg("pwMsg", "新密码长度需为 8-64 位", false); return; }
+    if (next !== confirmPw) { showMsg("pwMsg", "两次输入的新密码不一致", false); return; }
+    if (next === current) { showMsg("pwMsg", "新密码不能与当前密码相同", false); return; }
+    const btn = $("pwSubmit");
+    btn.disabled = true;
+    showMsg("pwMsg", "正在修改密码…", true);
+    try {
+      const res = await api("/api/account/password", {
+        method: "POST",
+        body: { current_password: current, new_password: next },
+      });
+      if (res && res.token) {
+        state.token = res.token;
+        state.expiresAt = res.expires_at || state.expiresAt;
+        try { sessionStorage.setItem(SESSION_KEY, res.token); } catch (_) {}
+      }
+      $("pwCurrent").value = "";
+      $("pwNew").value = "";
+      $("pwConfirm").value = "";
+      showMsg("pwMsg", "密码修改成功，已自动保持登录；其他设备上的旧登录会话将失效。", true);
+      if (state.user) renderWho(null);
+    } catch (e) {
+      showMsg("pwMsg", "修改失败：" + (e.message || e), false);
+    } finally {
+      btn.disabled = false;
     }
   });
 }
@@ -1090,6 +1291,7 @@ async function init() {
   bindBatch("phFile", "phBatch", "phBatchMsg", "phenology");
   bindTemplates();
   bindSubscriptionPanel();
+  bindAccountPanel();
   $("year").value = String(new Date().getFullYear());
   $("phYear").value = String(new Date().getFullYear());
   $("subDate").value = todayCstStr();
