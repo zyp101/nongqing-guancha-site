@@ -15,7 +15,9 @@ h3{font-size:14px;margin:0 0 8px;color:#145c39}
 label{display:block;font-size:12px;color:#4c5c52;margin-bottom:4px}
 input,select,textarea{width:100%;box-sizing:border-box;border:1px solid #cfdcd4;border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit;background:#fff}
 textarea{min-height:58px}button{border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;background:#1f7a4d;color:#fff}
-button.secondary{background:#e8f2ec;color:#145c39;border:1px solid #bfd6c8}button:disabled{opacity:.55;cursor:default}
+button.secondary{background:#e8f2ec;color:#145c39;border:1px solid #bfd6c8}
+button.danger{background:#fdecea;color:#a12a1f;border:1px solid #f3c4bd}
+button:disabled{opacity:.55;cursor:default}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.hint{font-size:12px;color:#7a857e;line-height:1.6}
 .msg{margin-top:12px;padding:9px 11px;border-radius:8px;font-size:13px;display:none;white-space:pre-wrap;line-height:1.7}.msg.ok{display:block;background:#e8f2ec;color:#145c39}.msg.err{display:block;background:#fdecea;color:#a12a1f}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{border-bottom:1px solid #e6ede8;text-align:left;padding:5px 4px;vertical-align:top}th{color:#6b7a70;font-weight:600}
@@ -26,6 +28,10 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{b
 .warn{background:#fff8e6;border:1px solid #f1d79a;color:#72520c;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.75;margin-top:10px}
 .status{font-size:12px;color:#4c5c52;margin-top:8px;line-height:1.7}
 .badge{display:inline-block;background:#e8f2ec;color:#145c39;border-radius:999px;padding:2px 9px;font-size:11px;margin-left:6px}
+.subbar{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
+.subbar > div{min-width:170px}
+.subbar .row{margin-top:0}
+code{background:#f0f5f2;padding:1px 5px;border-radius:4px;font-size:12px}
 
 .methods-body h3{font-size:13.5px;margin:14px 0 6px;color:#145c39}
 .methods-body ul{margin:0;padding-left:20px}.methods-body li{font-size:13px;line-height:1.8;color:#33443b;margin:3px 0}
@@ -40,23 +46,23 @@ details summary{outline:none}
 
 <div id="loginView" class="login-wrap">
   <div class="card">
-    <h2>农情观察 · 数据维护后台（GitHub Pages 静态版）</h2>
-    <p class="hint">本页面没有后端服务器，也不保存任何账号或密钥。所有读写都通过你浏览器中的 GitHub Token 直接调用 GitHub API，以 Pull Request 方式提交到私有源码仓，审核合并后生效。建议使用仅授权给 <code>zyp101/nongqing-guancha-site-src</code> 的 fine-grained PAT。</p>
-    <label for="tokenInput">GitHub Token（仅保存在当前标签页）</label>
-    <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… 或 ghp_…">
+    <h2>农情观察 · 数据维护后台（账号密码登录）</h2>
+    <p class="hint">本页面是公开静态维护页，登录、订阅邮箱管理和数据维护提交由国内腾讯云 CloudBase 云函数 <code>nq-admin-api</code> 提供后端服务。浏览器不保存 GitHub Token，也不接触云端密钥。</p>
+    <div class="grid" style="grid-template-columns:1fr">
+      <div><label for="usernameInput">账号</label><input id="usernameInput" autocomplete="username" spellcheck="false" placeholder="请输入后台账号"></div>
+      <div><label for="passwordInput">密码</label><input id="passwordInput" type="password" autocomplete="current-password" placeholder="请输入后台密码"></div>
+    </div>
     <div class="row">
-      <button id="loginBtn" type="button">验证并进入</button>
-      <button id="loginClearBtn" class="secondary" type="button">清除已保存的 Token</button>
+      <button id="loginBtn" type="button">登录</button>
       
     </div>
     <div id="loginMsg" class="msg"></div>
     <div class="warn">
-      <b>Token 权限建议（仅限私有源码仓）：</b><br>
-      · Repository access：Only select repositories → <code>zyp101/nongqing-guancha-site-src</code><br>
-      · Contents：Read and write；Pull requests：Read and write；Metadata：Read-only<br>
-      · 不要使用包含其他仓库或云端密钥权限的宽泛 Token。<br>
-      Token 仅写入当前标签页的 sessionStorage，关闭标签页或点击“清除 Token”即删除；不会写入 localStorage、URL 或仓库。<br>
-      申请入口：<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained PAT</a>
+      <b>使用说明：</b><br>
+      · 账号和密码由后台管理员统一设置，登录会话有效期为 8 小时，仅保存在当前浏览器标签页。<br>
+      · 登录后可以管理每日监测简报的订阅邮箱，并提交县级作物结构、物候修订申请等数据维护变更。<br>
+      · 所有数据维护提交仍会进入私有源码仓 <code>zyp101/nongqing-guancha-site-src</code> 的 Pull Request 审核流程，不会直接改写线上数据。<br>
+      · 连续输错密码会被临时限制登录；如忘记密码请联系管理员重置。
     </div>
   </div>
 </div>
@@ -69,8 +75,24 @@ details summary{outline:none}
 <main>
   <section class="card">
     <h2>当前工作方式</h2>
-    <p class="hint">本页面为 GitHub Pages 静态页。提交数据时，浏览器直接通过 GitHub API 在私有源码仓 <code>zyp101/nongqing-guancha-site-src</code> 创建分支与 Pull Request；不会直接改写 <code>main</code>。PR 合并后由 GitHub Actions 校验 <code>data_src/</code>，并随下一次数据构建发布；CNB 备份由工作流派生同步。</p>
+    <p class="hint">本页面为公开静态页，后端由腾讯云 CloudBase 云函数 <code>nq-admin-api</code> 提供：账号密码登录后，订阅邮箱管理直接读写云端订阅存储；数据维护通过云函数代理在私有源码仓 <code>zyp101/nongqing-guancha-site-src</code> 创建分支与 Pull Request，不会直接改写 <code>main</code>。PR 合并后由 GitHub Actions 校验 <code>data_src/</code> 并随下一次数据构建发布；CNB 备份由工作流同步处理。</p>
     <p><a id="methodsLink" href="#methodsSection" style="display:inline-block;background:#1f7a4d;color:#fff;text-decoration:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600">打开口径与方法说明</a></p>
+  </section>
+
+  <section class="card" id="subSection">
+    <h2>订阅邮箱管理 <span id="subCount" class="badge">—</span></h2>
+    <p class="hint">查看每日监测简报的有效订阅邮箱、删除订阅，或暂停/恢复某一天（北京时间）的当日发送。暂停只影响所选日期，不会删除订阅。</p>
+    <div class="subbar">
+      <div><label for="subDate">发送日期（北京时间）</label><input id="subDate" type="date"></div>
+      <div class="row">
+        <button id="subRefresh" class="secondary" type="button">刷新</button>
+        <button id="subStop" type="button">暂停当日发送</button>
+        <button id="subResume" class="secondary" type="button">恢复当日发送</button>
+      </div>
+    </div>
+    <div id="subState" class="status">—</div>
+    <div id="subMsg" class="msg"></div>
+    <div id="subTable"></div>
   </section>
 
   <section class="card"><h2>县级作物结构维护</h2>
@@ -222,7 +244,7 @@ details summary{outline:none}
     </details>
   </section>
 
-  <section class="card"><h2>说明</h2><p class="hint">权限改由 GitHub 仓库权限与 PR 审核控制：能向私有源码仓提交分支并开启 PR 的 GitHub 账号即可提交，合并由审核员在 GitHub 上完成。修改记录与审核轨迹保存在 Pull Request 中；Token 只在你本机浏览器标签页内临时使用。</p></section>
+  <section class="card"><h2>说明</h2><p class="hint">登录由云端云函数完成账号密码校验，登录会话有效期为 8 小时；数据维护权限由私有源码仓 PR 审核控制，合并由审核员在 GitHub 上完成。修改记录与审核轨迹保存在 Pull Request 中；浏览器只保存临时会话令牌，关闭标签页或退出登录即失效。</p></section>
 </main>
 </div>
 <script type="module">
@@ -440,13 +462,22 @@ const COUNTY_CROP_PATH = "data_src/crops/county_crop_structure.csv";
 const CROP_CATALOG_PATH = "data_src/crops/crop_catalog.csv";
 const PHENOLOGY_REVISIONS_PATH = "data_src/phenology/phenology_revisions.csv";
 const PUBLIC_MAINTENANCE_DIR = "public/data/maintenance";
-const TOKEN_KEY = "nq_admin_token";
-const API = "https://api.github.com";
-const REPO_URL = `https://github.com/${REPO}`;
+const SESSION_KEY = "nq_admin_session";
+const API_BASE = "https://cloud1-d5g3eh9oybd981523-1317560672.ap-shanghai.app.tcloudbase.com/nq-admin-api";
+const PROVINCE_NAMES = {
+  "11": "北京", "12": "天津", "13": "河北", "14": "山西", "15": "内蒙古",
+  "21": "辽宁", "22": "吉林", "23": "黑龙江", "31": "上海", "32": "江苏",
+  "33": "浙江", "34": "安徽", "35": "福建", "36": "江西", "37": "山东",
+  "41": "河南", "42": "湖北", "43": "湖南", "44": "广东", "45": "广西",
+  "46": "海南", "50": "重庆", "51": "四川", "52": "贵州", "53": "云南",
+  "54": "西藏", "61": "陕西", "62": "甘肃", "63": "青海", "64": "宁夏",
+  "65": "新疆", "71": "台湾", "81": "香港", "82": "澳门",
+};
 
 const state = {
   token: "",
   user: null,
+  expiresAt: "",
   catalog: {},
   catalogByName: {},
   countyCache: null,
@@ -483,13 +514,12 @@ function encPath(path) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-async function gh(path, options = {}) {
-  if (!state.token) throw new Error("尚未设置 GitHub Token");
+async function api(path, options = {}) {
   const headers = {
-    Authorization: `Bearer ${state.token}`,
-    Accept: "application/vnd.github+json",
+    Accept: "application/json",
     ...(options.headers || {}),
   };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
   const init = { method: options.method || "GET", headers };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -497,41 +527,44 @@ async function gh(path, options = {}) {
   }
   let res;
   try {
-    res = await fetch(API + path, init);
+    res = await fetch(API_BASE + path, init);
   } catch (e) {
-    throw new Error("无法连接 GitHub API（请检查网络或代理）：" + e.message);
+    throw new Error("无法连接数据维护服务（请检查网络）：" + e.message);
   }
-  if (res.status === 204) return null;
+  let text = "";
   let data = null;
-  try { data = await res.json(); } catch (_) { data = null; }
+  try { text = await res.text(); data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
   if (!res.ok) {
     const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
-    if (res.status === 401) throw new Error("GitHub Token 无效或已过期：" + msg);
-    if (res.status === 403) throw new Error("GitHub 拒绝访问或权限不足：" + msg);
-    if (res.status === 404) throw new Error("仓库或文件不存在，或 Token 无私有源码仓权限：" + msg);
+    if (res.status === 401) throw new Error("登录已失效：" + msg);
+    if (res.status === 403) throw new Error("访问被拒绝：" + msg);
     throw new Error(msg);
   }
   return data;
 }
 
 async function validateSession() {
-  const user = await gh("/user");
-  if (!user || !user.login) throw new Error("无法识别 GitHub 登录账号");
-  const repo = await gh(`/repos/${REPO}`);
-  if (!repo || !repo.full_name) throw new Error("无法访问私有源码仓 " + REPO);
-  state.user = user;
-  return { user, repo };
+  const data = await api("/api/me");
+  if (!data || !data.username) throw new Error("无法识别登录账号");
+  state.user = { login: data.username };
+  state.expiresAt = data.expires_at || "";
+  return { user: state.user, repo: { full_name: REPO, permissions: { push: true } } };
 }
 
 async function getRepoFile(path) {
-  const meta = await gh(`/repos/${REPO}/contents/${encPath(path)}?ref=${BRANCH}`);
-  if (Array.isArray(meta)) throw new Error(`路径是目录而不是文件：${path}`);
-  if (!meta || !meta.sha) throw new Error(`无法读取文件元数据：${path}`);
-  const blob = await gh(`/repos/${REPO}/git/blobs/${meta.sha}`);
-  if (!blob || blob.encoding !== "base64" || typeof blob.content !== "string") {
-    throw new Error(`文件内容不是 base64：${path}`);
+  if (path === CROP_CATALOG_PATH) {
+    const data = await api("/api/maintenance/catalog");
+    return data && typeof data.text === "string" ? data.text : "";
   }
-  return base64ToText(blob.content);
+  if (path === COUNTY_CROP_PATH) {
+    const data = await api("/api/maintenance/file?name=county");
+    return data && typeof data.text === "string" ? data.text : "";
+  }
+  if (path === PHENOLOGY_REVISIONS_PATH) {
+    const data = await api("/api/maintenance/file?name=phenology");
+    return data && typeof data.text === "string" ? data.text : "";
+  }
+  throw new Error("不支持的文件路径：" + path);
 }
 
 async function loadCatalog() {
@@ -591,50 +624,12 @@ function makeBranch(kind, key) {
 }
 
 async function createPullRequest({ title, body, files, kind, key }) {
-  const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
-  const baseSha = ref.object.sha;
-  const baseCommit = await gh(`/repos/${REPO}/git/commits/${baseSha}`);
-  const entries = [];
-  for (const file of files) {
-    const blob = await gh(`/repos/${REPO}/git/blobs`, {
-      method: "POST",
-      body: { content: textToBase64(file.text), encoding: "base64" },
-    });
-    entries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
-  }
-  const tree = await gh(`/repos/${REPO}/git/trees`, {
+  const data = await api("/api/maintenance/pr", {
     method: "POST",
-    body: { base_tree: baseCommit.tree.sha, tree: entries },
+    body: { title, body, kind, key, files },
   });
-  const commit = await gh(`/repos/${REPO}/git/commits`, {
-    method: "POST",
-    body: { message: `${title}\n\n${body}`, tree: tree.sha, parents: [baseSha] },
-  });
-  const branch = makeBranch(kind, key);
-  await gh(`/repos/${REPO}/git/refs`, {
-    method: "POST",
-    body: { ref: `refs/heads/${branch}`, sha: commit.sha },
-  });
-  const compareUrl = `${REPO_URL}/compare/${BRANCH}...${branch}?expand=1`;
-  let pr;
-  try {
-    pr = await gh(`/repos/${REPO}/pulls`, {
-      method: "POST",
-      body: { title, body, head: branch, base: BRANCH },
-    });
-  } catch (e) {
-    if (/not accessible|Resource not accessible|403/i.test(e.message || "")) {
-      return {
-        pr_url: compareUrl,
-        manual_pr_url: compareUrl,
-        manual: true,
-        branch,
-        warning: `当前 Token 缺少 Pull requests 写权限，已创建分支 ${branch}。请打开下方链接手动点击“Create pull request”，或在 Token 权限中增加 Pull requests: Read and write 后重试。`,
-      };
-    }
-    throw new Error(`分支 ${branch} 已创建，但创建 PR 失败：${e.message}。可到 ${compareUrl} 手动发起 PR。`);
-  }
-  return { pr_url: pr.html_url, pr_number: pr.number, branch };
+  if (!data || !data.ok) throw new Error((data && (data.message || data.error)) || "创建 PR 失败");
+  return data;
 }
 
 function actorLine() {
@@ -653,7 +648,7 @@ async function submitCountyCrop(input) {
     `县代码：${row.gb_code}；县名：${row.county_name}；作物：${row.crop_name}（${row.crop_key}）；品种/熟制：${row.variety_or_ripening}；生效年份：${row.effective_year}`,
     actorLine(),
     "",
-    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由 GitHub Actions 校验并随构建生效。",
+    "说明：本 PR 由数据维护后台经国内云函数代理提交；合并后由 GitHub Actions 校验并随构建生效。",
   ].join("\n");
   const pr = await createPullRequest({
     title, body, kind: "county", key: row.gb_code,
@@ -694,7 +689,7 @@ async function submitCountyBatch(csvText) {
     `批量操作：总行数 ${res.total}，新增 ${res.added}，更新 ${res.updated}`,
     actorLine(),
     "",
-    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由 GitHub Actions 校验并随构建生效。",
+    "说明：本 PR 由数据维护后台经国内云函数代理提交；合并后由 GitHub Actions 校验并随构建生效。",
   ].join("\n");
   const pr = await createPullRequest({
     title, body, kind: "county-batch", key: "batch",
@@ -713,7 +708,7 @@ async function submitPhenBatch(csvText) {
     `批量操作：总行数 ${res.total}，新增 ${res.appended}，跳过重复 ${res.skipped}`,
     actorLine(),
     "",
-    "说明：本 PR 由 GitHub Pages 静态维护后台通过 GitHub API 创建；合并后由数据管理员同步到物候源表并重新构建。",
+    "说明：本 PR 由数据维护后台经国内云函数代理提交；合并后由数据管理员同步到物候源表并重新构建。",
   ].join("\n");
   const pr = await createPullRequest({
     title, body, kind: "phenology-batch", key: "batch",
@@ -755,8 +750,12 @@ function showMsgHtml(id, html, ok) {
 
 function renderWho(repo) {
   const login = state.user ? state.user.login : "";
-  const perms = repo && repo.permissions ? ` · push=${repo.permissions.push ? "yes" : "no"}` : "";
-  $("who").innerHTML = `当前 GitHub：<b>${esc(login)}</b>${esc(perms)} · 目标仓库：<a href="${REPO_URL}" target="_blank" rel="noopener">${REPO}</a> · <a href="${REPO_URL}/pulls" target="_blank" rel="noopener">Pull Requests</a> · <a href="#" id="logoutLink">清除 Token / 退出</a>`;
+  let exp = "";
+  if (state.expiresAt) {
+    const d = new Date(state.expiresAt);
+    if (!isNaN(d)) exp = ` · 会话有效至 ${d.toLocaleString("zh-CN", { hour12: false })}`;
+  }
+  $("who").innerHTML = `当前账号：<b>${esc(login)}</b>${esc(exp)} · 数据维护提交进入私有源码仓 <code>${REPO}</code> 的 PR 审核流程 · <a href="#" id="logoutLink">退出登录</a>`;
   const logout = $("logoutLink");
   if (logout) logout.addEventListener("click", (e) => { e.preventDefault(); logoutAdmin(); });
 }
@@ -774,46 +773,163 @@ function showAppView() {
 function logoutAdmin() {
   state.token = "";
   state.user = null;
+  state.expiresAt = "";
   state.catalog = {};
   state.catalogByName = {};
   state.countyCache = null;
   state.phenCache = null;
-  try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
-  $("tokenInput").value = "";
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+  $("passwordInput").value = "";
   showLoginView();
-  showLoginMsg("已清除当前标签页中的 Token。", true);
+  showLoginMsg("已退出登录。", true);
 }
 
-async function enterWithToken(token) {
-  state.token = token;
-  const { user, repo } = await validateSession();
-  try { sessionStorage.setItem(TOKEN_KEY, token); } catch (_) {}
+async function afterLogin() {
   showAppView();
+  const { user, repo } = await validateSession();
   renderWho(repo);
   await loadCatalog();
   // 预热数据缓存（失败不阻断进入，提交/查询时会再次给出错误）
   Promise.all([loadCountyCache(), loadPhenCache()]).catch(() => {});
-  if (repo.permissions && repo.permissions.push === false) {
-    showLoginMsg(`已连接 ${user.login}，但仓库权限显示 push=no；若提交报 403，请检查 Token 的 Contents / Pull requests 权限。`, true);
+  const d = $("subDate");
+  if (d && !d.value) d.value = todayCstStr();
+  loadSubscriptionPanel();
+  return user;
+}
+
+async function enterWithToken(token) {
+  state.token = token;
+  try {
+    await afterLogin();
+    try { sessionStorage.setItem(SESSION_KEY, token); } catch (_) {}
+  } catch (e) {
+    state.token = "";
+    throw e;
   }
 }
 
 async function handleLogin() {
-  const token = $("tokenInput").value.trim();
-  if (!token) { showLoginMsg("请输入 GitHub Token", false); return; }
+  const username = $("usernameInput").value.trim();
+  const password = $("passwordInput").value;
+  if (!username || !password) { showLoginMsg("请输入账号和密码", false); return; }
   const btn = $("loginBtn");
   btn.disabled = true;
-  showLoginMsg("正在验证 Token 与仓库访问权限…", true);
+  showLoginMsg("正在登录…", true);
   try {
-    await enterWithToken(token);
-    showLoginMsg("验证成功。", true);
+    const res = await api("/api/login", { method: "POST", body: { username, password } });
+    if (!res || !res.ok || !res.token) throw new Error((res && (res.message || res.error)) || "登录失败");
+    state.token = res.token;
+    state.user = { login: res.username || username };
+    state.expiresAt = res.expires_at || "";
+    try { sessionStorage.setItem(SESSION_KEY, res.token); } catch (_) {}
+    await afterLogin();
+    $("passwordInput").value = "";
+    showLoginMsg("登录成功。", true);
   } catch (e) {
     state.token = "";
-    try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+    state.user = null;
+    state.expiresAt = "";
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
     showLoginMsg(e.message || String(e), false);
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- 订阅邮箱管理 ----------
+function todayCstStr() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+function fmtCstTime(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (isNaN(d)) return String(value);
+  return d.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+}
+
+async function loadSubscriptionPanel() {
+  if (!state.token) return;
+  const dateEl = $("subDate");
+  const date = (dateEl && dateEl.value) || todayCstStr();
+  showMsg("subMsg", "", true);
+  $("subMsg").textContent = "";
+  $("subMsg").className = "msg";
+  $("subState").textContent = "加载中…";
+  $("subTable").innerHTML = "";
+  try {
+    const [subs, st] = await Promise.all([
+      api("/api/subscribers"),
+      api("/api/send-state?date=" + encodeURIComponent(date)),
+    ]);
+    const list = Array.isArray(subs && subs.subscribers) ? subs.subscribers : [];
+    $("subCount").textContent = `有效订阅 ${subs && subs.count != null ? subs.count : list.length} 个`;
+    if (st && st.stop) {
+      $("subState").innerHTML = `状态：<b style="color:#a12a1f">已暂停 ${esc(st.date)} 当日发送</b>（原因：${esc(st.stop.reason || "—")}，设置时间：${esc(fmtCstTime(st.stop.stopped_at))}）`;
+    } else {
+      $("subState").innerHTML = `状态：<b style="color:#145c39">${esc(date)} 正常发送（未设置停止标志）</b>`;
+    }
+    if (!list.length) {
+      $("subTable").innerHTML = '<p class="hint">当前没有有效订阅。</p>';
+      return;
+    }
+    let html = "<table><tr><th>邮箱</th><th>省份</th><th>最近发送日期</th><th>更新时间</th><th>操作</th></tr>";
+    for (const rec of list) {
+      const prov = (rec.provinces || []).map((c) => `${c} ${PROVINCE_NAMES[String(c)] || ""}`.trim()).join("、") || "—";
+      html += `<tr><td>${esc(rec.email)}</td><td>${esc(prov)}</td><td>${esc(rec.last_sent_date || "—")}</td><td>${esc(fmtCstTime(rec.updated_at))}</td><td><button class="secondary danger" data-del="${esc(rec.email)}">删除</button></td></tr>`;
+    }
+    html += "</table>";
+    $("subTable").innerHTML = html;
+    $("subTable").querySelectorAll("button[data-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const email = btn.getAttribute("data-del");
+        if (!email) return;
+        if (!confirm(`确定删除订阅邮箱 ${email}？\n删除后该邮箱将不再收到每日监测简报。`)) return;
+        btn.disabled = true;
+        showMsg("subMsg", "正在删除订阅…", true);
+        try {
+          await api("/api/subscribers/delete", { method: "POST", body: { email } });
+          showMsg("subMsg", `已删除订阅：${email}`, true);
+          await loadSubscriptionPanel();
+        } catch (e) {
+          showMsg("subMsg", "删除失败：" + (e.message || e), false);
+          btn.disabled = false;
+        }
+      });
+    });
+  } catch (e) {
+    $("subState").textContent = "订阅信息加载失败";
+    showMsg("subMsg", "订阅信息加载失败：" + (e.message || e), false);
+    $("subTable").innerHTML = "";
+  }
+}
+
+function bindSubscriptionPanel() {
+  $("subRefresh").addEventListener("click", loadSubscriptionPanel);
+  $("subDate").addEventListener("change", loadSubscriptionPanel);
+  $("subStop").addEventListener("click", async () => {
+    const date = $("subDate").value || todayCstStr();
+    if (!confirm(`确定暂停 ${date}（北京时间）的当日订阅邮件发送？`)) return;
+    try {
+      await api("/api/send-state/stop", { method: "POST", body: { date, reason: "后台手动暂停" } });
+      showMsg("subMsg", `已暂停 ${date} 当日发送。`, true);
+      await loadSubscriptionPanel();
+    } catch (e) {
+      showMsg("subMsg", "暂停失败：" + (e.message || e), false);
+    }
+  });
+  $("subResume").addEventListener("click", async () => {
+    const date = $("subDate").value || todayCstStr();
+    if (!confirm(`确定恢复 ${date}（北京时间）的当日订阅邮件发送？`)) return;
+    try {
+      await api("/api/send-state/resume", { method: "POST", body: { date } });
+      showMsg("subMsg", `已恢复 ${date} 当日发送。`, true);
+      await loadSubscriptionPanel();
+    } catch (e) {
+      showMsg("subMsg", "恢复失败：" + (e.message || e), false);
+    }
+  });
 }
 
 function bindQuery() {
@@ -965,30 +1081,33 @@ function bindTemplates() {
 
 async function init() {
   $("loginBtn").addEventListener("click", handleLogin);
-  $("loginClearBtn").addEventListener("click", logoutAdmin);
-  $("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
+  $("passwordInput").addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
+  $("usernameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("passwordInput").focus(); });
   bindQuery();
   bindSubmitCounty();
   bindPhenology();
   bindBatch("ccFile", "ccBatch", "ccBatchMsg", "county");
   bindBatch("phFile", "phBatch", "phBatchMsg", "phenology");
   bindTemplates();
+  bindSubscriptionPanel();
   $("year").value = String(new Date().getFullYear());
   $("phYear").value = String(new Date().getFullYear());
+  $("subDate").value = todayCstStr();
   showLoginView();
   let saved = "";
-  try { saved = sessionStorage.getItem(TOKEN_KEY) || ""; } catch (_) {}
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (_) {}
   if (saved) {
-    $("tokenInput").value = saved;
-    showLoginMsg("检测到当前标签页已保存 Token，正在自动验证…", true);
+    showLoginMsg("检测到当前标签页已登录，正在验证会话…", true);
     try {
       await enterWithToken(saved);
-      showLoginMsg("验证成功。", true);
+      showLoginMsg("登录成功。", true);
     } catch (e) {
       state.token = "";
-      try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      state.user = null;
+      state.expiresAt = "";
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
       showLoginView();
-      showLoginMsg("已保存的 Token 失效：" + (e.message || e), false);
+      showLoginMsg("已保存的登录会话已失效：" + (e.message || e), false);
     }
   }
 }
