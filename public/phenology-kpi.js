@@ -1491,6 +1491,7 @@
         if (it && it.v) items.push(it);
       }
       if (!items.length) continue;
+      // 只要该县有该作物（或别名家族）的记录，就算有实测覆盖；少数旬缺记的由同纬度参考农事历补齐。
       presentUnits++;
       for (var k = 0; k < 36; k++) {
         var idx = 0, chosenStage = "";
@@ -1505,17 +1506,27 @@
         perSlot[k][chosenStage] = (perSlot[k][chosenStage] || 0) + 1;
       }
     }
-    if (!presentUnits) return null;
-    var cells = perSlot.map(function (counts) {
+    // 参考农事历：按当前视图纬度校正，补齐本地实测缺失的旬；明确标注为非本地实测，不冒充调查数据。
+    var refLat = view.lat != null ? view.lat : (view.gb ? latOf(view.gb, PROV_CENTER[view.prov] != null ? PROV_CENTER[view.prov] : 35) : 35);
+    var hasCal = !!CAL[calKeyOf(crop)];
+    var cells = perSlot.map(function (counts, slot) {
       var best = "", n = 0;
       Object.keys(counts).forEach(function (st) {
         if (counts[st] > n || (counts[st] === n && isActiveStage(st) && !isActiveStage(best))) {
           best = st; n = counts[st];
         }
       });
-      return { stage: best, count: n };
+      if (best) return { stage: best, count: n, ref: false };
+      if (!hasCal) return { stage: "", count: 0, ref: false };
+      var mm = Math.floor(slot / 3) + 1;
+      var dd = [5, 15, 25][slot % 3];
+      var refStage = stageOf(crop, refLat, new Date(NOW.getFullYear(), mm - 1, dd)).stage;
+      if (!refStage || refStage === "—") return { stage: "", count: 0, ref: false };
+      return { stage: refStage, count: 0, ref: true };
     });
-    var out = { cells: cells, units: presentUnits, crop: crop };
+    var hasAny = cells.some(function (c) { return !!c.stage; });
+    if (!presentUnits && !hasAny) return null;
+    var out = { cells: cells, units: presentUnits, crop: crop, hasRef: cells.some(function (c) { return c.ref; }) };
     state.calendarCache[cacheKey] = out;
     return out;
   }
@@ -1552,21 +1563,26 @@
         var c = cal.cells[slot] || { stage: "", count: 0 };
         var cleanStage = prettyStage(c.stage);
         var color = c.stage ? stageColor(c.stage) : "";
-        var cls = !c.stage ? " empty" : (!isActiveStage(c.stage) ? " idle" : "");
+        var cls = !c.stage ? " empty" : ((!isActiveStage(c.stage) ? " idle" : "") + (c.ref ? " ref" : ""));
         var tip = (mm + 1) + "月" + periods[r] + "：" + (cleanStage || "无记录") +
-          (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : "");
+          (c.ref ? "（参考农事历，非本地实测）" : (c.stage ? "（" + c.count + "/" + cal.units + " 个" + calUnit + "）" : ""));
         cells += '<span class="pk-cal-cell' + cls + '"' +
-          (color ? ' style="background:' + color + '"' : "") +
+          (color ? ' style="background-color:' + color + '"' : "") +
           ' title="' + esc(tip) + '">' + esc(shortStage(c.stage)) + "</span>";
       }
     }
+    var calMeta;
+    if (cal.units > 0 && cal.hasRef) calMeta = cal.units + " 个" + calUnit + "有实测 · 缺失旬为参考农事历";
+    else if (cal.units > 0) calMeta = cal.units + " 个" + calUnit + "有实测记录";
+    else calMeta = "无本地实测 · 参考农事历（按纬度校正）";
     box.innerHTML =
       '<div class="pk-cal-head"><span class="pk-cal-title">物候日历 · ' + esc(crop) + '</span>' +
-        '<span class="pk-cal-meta">' + esc(state.view.name) + " · " + cal.units + " 个" + calUnit + "有记录 · 上/中/下旬</span></div>" +
+        '<span class="pk-cal-meta">' + esc(state.view.name) + " · " + esc(calMeta) + " · 上/中/下旬</span></div>" +
       '<div class="pk-cal-months">' + months + '</div>' +
       '<div class="pk-cal-grid">' + cells + '</div>' +
       '<div class="pk-cal-legend"><span class="pk-cal-key active"></span>生长阶段 ' +
         '<span class="pk-cal-key idle"></span>非生长期 ' +
+        '<span class="pk-cal-key ref"></span>参考农事历（非实测） ' +
         '<span class="pk-cal-key empty"></span>无记录</div>';
     box.hidden = false;
     if (scroll) scroll.classList.add("has-calendar");
@@ -2030,7 +2046,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=b3fff3deac0dfe3b", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=b2f39b6da9798278", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2125,7 +2141,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "b3fff3deac0dfe3b",
+    version: "b2f39b6da9798278",
     local: function () { return state.local; }
   };
 })();

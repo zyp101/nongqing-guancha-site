@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "b3fff3deac0dfe3b";
+  var PIXEL_VER = "b2f39b6da9798278";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -1134,8 +1134,13 @@ function renderLegend(data) {
     for (var i = 0; i < d.length; i += 4) {
       var g = d[i];
       if (g >= 255 && d[i + 1] >= 255 && d[i + 2] >= 255) { d[i + 3] = 0; continue; }
+      if (g >= 254) {
+        // 254 = 有稳定作物先验、但本旬无有效 S2/HLS 像元（云/雪遮挡或缺景）
+        d[i] = 148; d[i + 1] = 163; d[i + 2] = 184; d[i + 3] = 140;
+        continue;
+      }
       if (d[i + 3] === 0) continue;
-      var pv = PIXEL_ENC_MIN + g / 254 * (PIXEL_ENC_MAX - PIXEL_ENC_MIN);
+      var pv = PIXEL_ENC_MIN + g / 253 * (PIXEL_ENC_MAX - PIXEL_ENC_MIN);
       var idx = pv < -0.1 ? 0 : (pv > 0.1 ? 2 : 1);
       var c = pal[idx];
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 232;
