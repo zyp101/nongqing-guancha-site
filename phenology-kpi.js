@@ -291,6 +291,44 @@
   CAL["蚕豆"] = CAL["大豆"];
   CAL["木薯"] = CAL["甘薯"];
 
+  // 作物别名家族：用于统一右侧物候源与左侧长势作物名称。
+  // 注意：“双季晚稻”只对应“双季晚稻”，不与“晚稻”合并。
+  var FAMILY_MEMBERS = {
+    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
+    "春小麦": ["春小麦"],
+    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
+    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
+    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
+    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
+    "早稻": ["早稻"],
+    "晚稻": ["晚稻"],
+    "双季晚稻": ["双季晚稻"],
+    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
+    "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
+    "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
+    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
+    "棉花": ["棉花"],
+    "高粱": ["高粱", "高梁", "夏高粱"],
+    "谷子": ["谷子", "春谷子", "夏谷子", "小米"],
+    "杂豆": ["杂豆", "其它杂豆", "其他杂豆", "其他豆类", "其它豆类", "豆类", "夏杂豆", "豌豆", "蚕豆", "蚕豌豆", "蚕豆豌豆", "红小豆", "红豆", "绿豆", "鹰嘴豆", "红芸豆"],
+    "大蒜": ["大蒜", "蒜头", "大蒜头"],
+    "柑橘": ["柑橘", "其他柑橘", "沃柑", "砂糖橘", "橙", "柚子", "柑", "橘", "柠檬", "佛手柑"]
+  };
+  var CROP_FAMILY = {};
+  Object.keys(FAMILY_MEMBERS).forEach(function (fam) {
+    FAMILY_MEMBERS[fam].forEach(function (alias) { CROP_FAMILY[alias] = fam; });
+  });
+  var MAIN_FAMILIES = { "冬小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1, "中稻和一季晚稻": 1, "春小麦": 1, "双季晚稻": 1, "甘蔗": 1, "棉花": 1 };
+  function familyOf(crop) { crop = String(crop || ""); return CROP_FAMILY[crop] || crop; }
+  function familyAliases(crop) {
+    var fam = familyOf(crop);
+    return FAMILY_MEMBERS[fam] ? FAMILY_MEMBERS[fam].slice() : [String(crop || "")];
+  }
+
+  // 仅用于缺失物候记录时的参考农事历提示，不改变右侧物候源匹配规则。
+  CAL["玉米"] = CAL["夏玉米"];
+  CAL["双季晚稻"] = CAL["晚稻"];
+
   var MONTH_DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var LEAP = false; // 2026 非闰年；物候窗口按常年 365 天处理
   var NOW = new Date();
@@ -304,7 +342,12 @@
     viewKey: "",
     view: null,
     chips: [],
+    allChips: [],
     chipsSig: "",
+    stageMode: "growing",
+    expanded: false,
+    countryCacheKey: "",
+    countryCache: null,
     baseData: null,
     highlightApplied: false,
     highlightSig: "",
@@ -370,8 +413,16 @@
   }
 
   function calKeyOf(crop) {
-    // 县级物候表使用“中稻和一季晚稻”，参考农事历对应“水稻”
-    return crop === "中稻和一季晚稻" ? "水稻" : crop;
+    if (crop === "中稻和一季晚稻") return "水稻";
+    if (CAL[crop]) return crop;
+    var fam = familyOf(crop);
+    if (CAL[fam]) return fam;
+    if (fam === "中稻和一季晚稻") return "水稻";
+    var aliases = familyAliases(crop);
+    for (var i = 0; i < aliases.length; i++) {
+      if (CAL[aliases[i]]) return aliases[i];
+    }
+    return crop;
   }
 
   function isLateStage(stage, crop, lat) {
@@ -662,26 +713,61 @@
     return out;
   }
 
+  function cityPrefixes(gb) {
+    var s = String(gb || "");
+    var prov = s.slice(3, 5);
+    // 直辖市市级行政码为 xx00，但县级单元前缀为 xx01（重庆含 5001/5002），需合并同省全部市级前缀。
+    if (["11", "12", "31", "50"].indexOf(prov) >= 0) {
+      var keys = Object.keys(state.local.byCity).filter(function (k) { return k.slice(0, 2) === prov; });
+      if (keys.length) return keys;
+    }
+    return [s.slice(3, 7)];
+  }
+
   function localAggregateFor(gb, level, crop, date) {
     var out = { crop: crop, stage: "非生长期", active: false, count: 0, total: 0, present: false, local: true, share: 0, confidence: "低", ref: "" };
     if (!state.local) return out;
-    var prefix = localPrefix(gb, level);
-    var exact = level === "county" ? localCode(gb) : "";
-    var codes = exact ? [exact] : (level === "city" ? state.local.byCity[prefix] : state.local.byProv[prefix]);
-    if (!codes) return out;
+    var codes;
+    if (level === "county") {
+      var exactCode = localCode(gb);
+      codes = exactCode ? [exactCode] : null;
+    } else if (level === "city") {
+      codes = [];
+      cityPrefixes(gb).forEach(function (p) { codes = codes.concat(state.local.byCity[p] || []); });
+    } else if (level === "province") {
+      codes = state.local.byProv[String(gb || "").slice(3, 5)];
+    } else {
+      codes = state.local.byProv[localPrefix(gb, level)];
+    }
+    if (!codes || !codes.length) return out;
+    var aliases = familyAliases(crop);
+    var exact = level === "county";
     var stages = {};
     var countyConflict = 0;
     for (var i = 0; i < codes.length; i++) {
       var code = codes[i];
       var rec = state.local.county[code];
-      if (!rec || !rec.c || !rec.c[crop]) continue;
-      var st = localStageAt(rec, crop, date, latOf("156" + code));
-      if (!st) continue;
-      if (rec.c[crop].ref) out.ref = rec.c[crop].ref;
+      if (!rec || !rec.c) continue;
+      var chosen = null, fallback = null;
+      for (var ai = 0; ai < aliases.length; ai++) {
+        var alias = aliases[ai];
+        if (!Object.prototype.hasOwnProperty.call(rec.c, alias)) continue;
+        var cand = localStageAt(rec, alias, date, latOf("156" + code));
+        if (!cand) continue;
+        var pick = { st: cand, alias: alias };
+        if (cand.present && cand.active) { chosen = pick; break; }
+        if (cand.present && !fallback) fallback = pick;
+        else if (!fallback) fallback = pick;
+      }
+      chosen = chosen || fallback;
+      if (!chosen) continue;
+      var st = chosen.st;
+      var usedAlias = chosen.alias;
+      if (rec.c[usedAlias] && rec.c[usedAlias].ref) out.ref = rec.c[usedAlias].ref;
       if (!st.present) { out.noRecord = (out.noRecord || 0) + 1; continue; }
       out.total++;
       stages[st.stage] = (stages[st.stage] || 0) + 1;
-      if (exact) countyConflict = (rec.c[crop].x || 0);
+      if (exact) countyConflict = (rec.c[usedAlias].x || 0);
     }
     if (out.total) {
       var ranked = rankStages(stages, out.total);
@@ -710,20 +796,30 @@
   }
 
   function topCropKeys(counts, limit) {
-    return Object.keys(counts || {}).sort(function (a, b) {
+    var arr = Object.keys(counts || {}).sort(function (a, b) {
       return (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b, "zh");
-    }).slice(0, limit || 20);
+    });
+    return limit > 0 ? arr.slice(0, limit) : arr;
+  }
+
+  function cityCropCounts(gb) {
+    var merged = {};
+    cityPrefixes(gb).forEach(function (p) {
+      var cc = state.local.cityCrops[p] || {};
+      Object.keys(cc).forEach(function (crop) { merged[crop] = (merged[crop] || 0) + cc[crop]; });
+    });
+    return merged;
   }
 
   function localCropNames(view) {
     if (!state.local || !view) return null;
     if (view.level === "province") {
       var pv = state.local.data.province && state.local.data.province[view.prov];
-      return pv && pv.c ? topCropKeys(pv.c, 20) : null;
+      return pv && pv.c ? topCropKeys(pv.c, 0) : null;
     }
     if (view.level === "city") {
-      var cityCounts = state.local.cityCrops[String(view.gb || "").slice(3, 7)];
-      return cityCounts ? topCropKeys(cityCounts, 20) : null;
+      var cityCounts = cityCropCounts(view.gb);
+      return Object.keys(cityCounts).length ? topCropKeys(cityCounts, 0) : null;
     }
     if (view.level === "county") {
       var rec = state.local.county[localCode(view.gb)];
@@ -733,7 +829,7 @@
         var A = rec.c[a], B = rec.c[b];
         return (B.a || 0) - (A.a || 0) || (B.n || 0) - (A.n || 0) || a.localeCompare(b, "zh");
       });
-      return keys.slice(0, 24);
+      return keys;
     }
     return null;
   }
@@ -809,10 +905,12 @@
 
   function localCountryChips() {
     if (!state.local) return null;
+    var cacheKey = dateLabel(NOW) + "|" + state.local.sig;
+    if (state.countryCacheKey === cacheKey && state.countryCache) return state.countryCache.slice();
     var crops = Object.keys(state.local.cropProvinces).sort(function (a, b) {
       return Object.keys(state.local.cropProvinces[b]).length - Object.keys(state.local.cropProvinces[a]).length ||
         a.localeCompare(b, "zh");
-    }).slice(0, 40);
+    });
     var arr = [];
     crops.forEach(function (crop) {
       var provs = state.local.cropProvinces[crop] || {};
@@ -844,7 +942,9 @@
       if (a.active !== b.active) return a.active ? -1 : 1;
       return b.count - a.count || (b.match || 0) - (a.match || 0);
     });
-    return arr.slice(0, 12);
+    state.countryCacheKey = cacheKey;
+    state.countryCache = arr;
+    return arr.slice();
   }
 
   function countryChips() {
@@ -856,7 +956,7 @@
       cropList(p).forEach(function (crop) {
         if (crop === "花卉") return;
         var st = stageOf(crop, lat, NOW);
-        if (!st.active || st.stage.indexOf("休眠") >= 0) return;
+        if (!st.stage || st.stage === "—") return;
         if (!stats[crop]) stats[crop] = { total: 0, stages: {} };
         stats[crop].total++;
         stats[crop].stages[st.stage] = (stats[crop].stages[st.stage] || 0) + 1;
@@ -868,10 +968,16 @@
       for (var s in stats[crop].stages) {
         if (stats[crop].stages[s] > bestN) { bestN = stats[crop].stages[s]; bestStage = s; }
       }
-      if (bestStage) arr.push({ crop: crop, stage: bestStage, count: bestN, total: stats[crop].total, active: true });
+      if (bestStage) {
+        var act = isActiveStage(bestStage);
+        arr.push({ crop: crop, stage: bestStage, count: bestN, total: stats[crop].total, active: act, scopeOnly: !act });
+      }
     });
-    arr.sort(function (a, b) { return b.count - a.count || b.total - a.total; });
-    return arr.slice(0, 12);
+    arr.sort(function (a, b) {
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      return b.count - a.count || b.total - a.total;
+    });
+    return arr;
   }
 
   function calendarChips(view) {
@@ -887,6 +993,125 @@
       return b.progress - a.progress;
     });
     return arr;
+  }
+
+  function leftActiveCropNames() {
+    var out = [], seen = {};
+    var ctx = window.NQMapBridge && typeof window.NQMapBridge.getContext === "function" ? window.NQMapBridge.getContext() : null;
+    if (ctx && ctx.activeCrops && ctx.adminIndex && ctx.adminIndex.crops) {
+      ctx.activeCrops.forEach(function (k) {
+        var c = ctx.adminIndex.crops[k];
+        var nm = c && c.name;
+        if (nm && !seen[nm]) { seen[nm] = 1; out.push(nm); }
+      });
+    }
+    if (!out.length) {
+      var sel = document.getElementById("mainCrop");
+      var opt = sel && sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      if (opt && sel && sel.value) {
+        var t = String(opt.textContent || "").replace(/（样本不足）$/, "").trim();
+        if (t && t !== "暂无生长期作物") out.push(t);
+      }
+    }
+    return out;
+  }
+
+  function mergeSourceChips(chips) {
+    var groups = {}, order = [];
+    (chips || []).forEach(function (c) {
+      if (!c || !c.crop) return;
+      var fam = familyOf(c.crop);
+      if (!groups[fam]) { groups[fam] = { family: fam, members: [], aliases: [] }; order.push(groups[fam]); }
+      groups[fam].members.push(c);
+      if (groups[fam].aliases.indexOf(c.crop) < 0) groups[fam].aliases.push(c.crop);
+    });
+    return order.map(function (g) {
+      var members = g.members.slice();
+      members.sort(function (a, b) {
+        if (!!a.active !== !!b.active) return a.active ? -1 : 1;
+        return (b.match || b.count || 0) - (a.match || a.count || 0) ||
+          (b.total || 0) - (a.total || 0) ||
+          (b.share || 0) - (a.share || 0) ||
+          (b.progress || 0) - (a.progress || 0) ||
+          String(a.crop).localeCompare(String(b.crop), "zh");
+      });
+      var rep = members[0];
+      var out = {};
+      for (var k in rep) if (Object.prototype.hasOwnProperty.call(rep, k)) out[k] = rep[k];
+      out.family = g.family;
+      out.sourceCrop = rep.crop;
+      out.crop = (members.length > 1 || MAIN_FAMILIES[g.family]) ? g.family : rep.crop;
+      out.aliases = g.aliases;
+      out.mergedCount = members.length;
+      // 本地聚合已按家族合并，别名重复时不重复累加；仅参考农事历回退的统计可合并。
+      var sameStage = members.every(function (m) { return prettyStage(m.stage) === prettyStage(rep.stage); });
+      if (sameStage && members.length > 1 && !rep.local) {
+        var totMatch = 0, totTotal = 0, haveMatch = false;
+        members.forEach(function (m) {
+          if (m.match != null) { haveMatch = true; totMatch += m.match; }
+          if (m.total != null) totTotal += m.total;
+        });
+        if (haveMatch) out.match = totMatch;
+        if (totTotal) out.total = totTotal;
+        if (out.total && out.match != null) {
+          out.share = out.match / out.total;
+          out.confidence = confidenceOf(out.share, 0);
+        }
+      }
+      return out;
+    });
+  }
+
+  function buildStageChips(view, raw) {
+    var merged = mergeSourceChips(raw);
+    var left = leftActiveCropNames();
+    var byFamily = {};
+    merged.forEach(function (c) { byFamily[c.family] = c; });
+    var out = [];
+    var used = {};
+    var growing = state.stageMode === "growing";
+    left.forEach(function (name, idx) {
+      var fam = familyOf(name);
+      var m = byFamily[fam];
+      if (m && !used[fam]) {
+        m.leftActive = true;
+        m.leftOrder = idx;
+        m.leftCrop = name;
+        m.crop = name;
+        used[fam] = true;
+        if (growing) out.push(m);
+      } else if (!m && !used[fam]) {
+        var ref = stageOf(name, view && view.lat != null ? view.lat : 35, NOW);
+        used[fam] = true;
+        if (growing) {
+          out.push({
+            crop: name, stage: "暂无物候记录", active: false, present: false, missing: true,
+            leftActive: true, leftOrder: idx, family: fam, aliases: [],
+            referenceStage: ref.stage || "—", referenceActive: !!ref.active,
+            local: true, scopeOnly: false, count: 0, match: 0, total: 0, share: 0, confidence: ""
+          });
+        }
+      }
+    });
+    merged.forEach(function (c) {
+      if (c.leftActive) return;
+      if (growing) {
+        if (c.active) out.push(c);
+      } else if (!c.active) {
+        out.push(c);
+      }
+    });
+    out.sort(function (a, b) {
+      if (growing) {
+        if (!!a.leftActive !== !!b.leftActive) return a.leftActive ? -1 : 1;
+        if (a.leftActive && b.leftActive) return (a.leftOrder || 0) - (b.leftOrder || 0);
+        if (!!a.active !== !!b.active) return a.active ? -1 : 1;
+      }
+      return (b.match || b.count || 0) - (a.match || a.count || 0) ||
+        (b.total || 0) - (a.total || 0) ||
+        String(a.crop).localeCompare(String(b.crop), "zh");
+    });
+    return out;
   }
 
   function keyOf(c) { return c.crop + "|" + (c.scopeOnly ? "__dist__" : c.stage); }
@@ -917,14 +1142,23 @@
       '<div class="pk-head">' +
         '<div class="pk-title">物候期 <span id="pkRegion" class="pk-region">全国</span></div>' +
         '<div class="pk-sub">主要农作物 · 县级农事历（非遥感反演） · <span id="pkAsOf"></span></div>' +
+        '<label class="pk-tools" title="切换显示生长期或非生长期的作物物候">' +
+          '<span class="pk-tools-label">阶段</span>' +
+          '<select id="pkStageMode" class="pk-select" aria-label="物候阶段">' +
+            '<option value="growing">生长期</option>' +
+            '<option value="dormant">非生长期</option>' +
+          '</select>' +
+        '</label>' +
       '</div>' +
       '<div class="kpis kpi-strip pk-kpis" id="pkCrops"></div>' +
+      '<div class="pk-more-wrap" id="pkMoreWrap" hidden><button type="button" class="pk-more-btn" id="pkMoreBtn"></button></div>' +
       '<div class="pk-gap" id="pkGap" hidden></div>' +
       '<div class="pk-foot" id="pkFoot"></div>' +
       '<div id="pkCalendar" class="pk-calendar" hidden></div>';
     state.panel = el;
     var toggleCard = function (card) {
-      var key = card && card.getAttribute("data-key");
+      if (!card || card.getAttribute("data-noclick") === "1") return;
+      var key = card.getAttribute("data-key");
       if (!key) return;
       var wasSelected = state.selected.has(key);
       if (wasSelected) state.selected.delete(key);
@@ -975,6 +1209,24 @@
       }
       toggleCard(card);
     });
+    var stageSel = el.querySelector("#pkStageMode");
+    if (stageSel) {
+      stageSel.value = state.stageMode;
+      stageSel.addEventListener("change", function () { setStageMode(stageSel.value); });
+    }
+    var moreBtn = el.querySelector("#pkMoreBtn");
+    if (moreBtn) {
+      moreBtn.addEventListener("click", function () {
+        state.expanded = !state.expanded;
+        state.chipsSig = "";
+        clearLayers();
+        if (!state.view) return;
+        renderChips();
+        scheduleHighlight(0);
+        clearTimeout(state.prebuildTimer);
+        state.prebuildTimer = setTimeout(prebuildLayers, 80);
+      });
+    }
     placePanel(view);
     watchPanel();
     return el;
@@ -984,12 +1236,30 @@
     return level === "country" ? "全国" : (level === "province" ? "省级" : (level === "city" ? "市级" : "县级"));
   }
 
+  function setStageMode(mode) {
+    if (mode !== "growing" && mode !== "dormant") mode = "growing";
+    if (state.stageMode === mode) return;
+    state.stageMode = mode;
+    state.expanded = false;
+    state.selected.clear();
+    state.calendarKey = "";
+    state.chipsSig = "";
+    state.highlightSig = "";
+    state.highlightApplied = false;
+    clearLayers();
+    var sel = document.getElementById("pkStageMode");
+    if (sel && sel.value !== mode) sel.value = mode;
+    refresh();
+  }
+
   function renderPanel() {
     if (!state.panel || !state.view) return;
     var region = document.getElementById("pkRegion");
     if (region) region.textContent = state.view.name;
     var asof = document.getElementById("pkAsOf");
     if (asof) asof.textContent = "按 " + dateLabel(NOW) + " 推算";
+    var stageSel = document.getElementById("pkStageMode");
+    if (stageSel && stageSel.value !== state.stageMode) stageSel.value = state.stageMode;
     if (state.panel && state.local && state.local.data && state.local.data.conflicts) {
       state.panel.title = "县级农事历覆盖 " + (state.local.data.meta.county_count || "") + " 个县；样本内部冲突 " +
         state.local.data.conflicts.internal_cell_count + " 个旬/作物组合。";
@@ -1000,19 +1270,35 @@
     if (!state.panel || !state.view) return;
     var box = document.getElementById("pkCrops");
     if (!box) return;
-    var chips = state.view.level === "country"
-      ? countryChips()
-      : (localChips(state.view) || calendarChips(state.view));
-    if (!chips || !chips.length) chips = calendarChips(state.view);
-    state.chips = chips;
-    var sig = state.view.level + "|" + chips.map(function (c) {
+    var raw = state.view.level === "country" ? countryChips() : (localChips(state.view) || calendarChips(state.view));
+    if ((!raw || !raw.length) && state.view.level !== "country") raw = calendarChips(state.view);
+    var all = buildStageChips(state.view, raw || []);
+    state.allChips = all;
+    var MAX_BEFORE_EXPAND = 24;
+    var visible = state.expanded ? all : all.slice(0, MAX_BEFORE_EXPAND);
+    state.chips = visible;
+    var moreWrap = document.getElementById("pkMoreWrap");
+    var moreBtn = document.getElementById("pkMoreBtn");
+    if (moreWrap && moreBtn) {
+      if (all.length > MAX_BEFORE_EXPAND) {
+        moreWrap.hidden = false;
+        moreBtn.textContent = state.expanded ? "收起（显示前 " + MAX_BEFORE_EXPAND + " 项）" : "展开全部（共 " + all.length + " 项）";
+      } else {
+        moreWrap.hidden = true;
+        moreBtn.textContent = "";
+      }
+    }
+    var chips = visible;
+    var sig = state.stageMode + "|" + (state.expanded ? 1 : 0) + "|" + state.view.level + "|" + chips.map(function (c) {
       return keyOf(c) + ":" + (c.count || 0) + ":" + (c.match || 0) + ":" + (c.progress || 0) + ":" + (c.active ? 1 : 0) + ":" + (c.scopeOnly ? 1 : 0) +
-        ":" + Math.round((c.share || 0) * 1000) + ":" + (c.confidence || "") + ":" + (c.minorStage || "") + ":" + (c.minorCount || 0);
+        ":" + (c.leftActive ? 1 : 0) + ":" + (c.missing ? 1 : 0) + ":" + (c.aliases ? c.aliases.join(",") : "") +
+        ":" + Math.round((c.share || 0) * 1000) + ":" + (c.confidence || "") + ":" + (c.minorStage || "") + ":" + (c.minorCount || 0) +
+        ":" + (c.referenceStage || "");
     }).join("~");
     if (sig === state.chipsSig && box.children.length) {
       // 数据没变时只同步选中态，不重建整组按钮，避免点击后焦点和布局抖动。
       Array.prototype.forEach.call(box.querySelectorAll(".pk-kpi"), function (btn) {
-        var on = state.selected.has(btn.getAttribute("data-key"));
+        var on = btn.getAttribute("data-noclick") !== "1" && state.selected.has(btn.getAttribute("data-key"));
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-pressed", on ? "true" : "false");
       });
@@ -1020,36 +1306,58 @@
     }
     state.chipsSig = sig;
     if (!chips.length) {
-      box.innerHTML = '<span class="pk-empty">' + (state.local ? '当前区域暂无主要作物物候数据' : '县级农事历加载中…') + '</span>';
+      var emptyMsg = state.local
+        ? (state.stageMode === "dormant" ? "当前区域暂无处于非生长期的作物物候数据" : "当前区域暂无处于生长期的作物物候数据")
+        : "县级农事历加载中…";
+      box.innerHTML = '<span class="pk-empty">' + emptyMsg + '</span>';
       return;
     }
     box.innerHTML = chips.map(function (c) {
       var key = keyOf(c);
-      var sel = state.selected.has(key);
-      var shownStage = c.scopeOnly ? "非生长期" : prettyStage(c.stage);
+      var sel = !c.missing && state.selected.has(key);
+      var shownStage = c.missing ? "暂无物候记录" : (c.scopeOnly ? "非生长期" : prettyStage(c.stage));
       var conf = c.confidence || "";
       var meta;
-      if (c.local) {
+      if (c.missing) {
+        meta = (c.referenceStage && c.referenceStage !== "—") ? ("参考农事历：" + prettyStage(c.referenceStage)) : "物候源暂未收录";
+      } else if (c.local) {
         var matched = (c.match || c.count || 0);
         var total = c.total || matched;
         var unit = state.view.level === "country" ? "省" : (state.view.level === "province" ? "市" : "县");
-        if (state.view.level === "county") meta = "本县";
-        else meta = matched + (total > matched ? "/" + total : "") + unit;
-        if (conf && conf !== "高") meta += " · " + conf;
-        if (c.ref) meta += " · 参考";
+        if (c.leftActive && !c.active && state.stageMode === "growing") meta = "长势在田 · 物候非生长期";
+        else {
+          if (state.view.level === "county") meta = "本县";
+          else meta = matched + (total > matched ? "/" + total : "") + unit;
+          if (conf && conf !== "高") meta += " · " + conf;
+          if (c.ref) meta += " · 参考";
+        }
       } else {
         meta = state.view.level === "country" ? (c.count + " 省") : (c.active ? (c.progress + "%") : "");
       }
       var shareText = c.share != null ? ("；主体 " + Math.round(c.share * 100) + "%" + (conf ? " · " + conf + "置信" : "")) : "";
       var minorText = c.minorStage ? ("；少数：" + prettyStage(c.minorStage) + " " + c.minorCount + " 个区域") : "";
-      var title = c.crop + " · " + shownStage +
-        (c.local ? "（县级农事历，共 " + (c.total || 0) + " 个区域有该作物）" : "") +
-        shareText + minorText +
-        (c.scopeOnly ? "；当前处于非生长期，点击查看该类作物所在区域" : "") + (c.ref ? "；" + c.ref : "");
+      var aliasText = c.aliases && c.aliases.length > 1 ? ("；物候源别名：" + c.aliases.join("/")) : (c.sourceCrop && c.sourceCrop !== c.crop ? ("；物候源作物：" + c.sourceCrop) : "");
+      var title;
+      if (c.missing) {
+        title = c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText;
+      } else if (c.leftActive && !c.active && state.stageMode === "growing") {
+        title = c.crop + " · 非生长期（物候源）" + aliasText +
+          "；左侧当前有长势记录（在田），物候与长势不一致，请复核" + shareText + minorText;
+      } else {
+        title = c.crop + " · " + shownStage +
+          (c.local ? "（县级农事历，共 " + (c.total || 0) + " 个区域有该作物）" : "") + aliasText +
+          shareText + minorText +
+          (c.scopeOnly ? "；当前处于非生长期，点击查看该类作物所在区域" : "") + (c.ref ? "；" + c.ref : "");
+      }
       var confCls = conf === "低" ? " conf-low" : (conf === "中" ? " conf-mid" : "");
-      return '<button type="button" class="kpi kpi-compact pk-kpi' + (sel ? " active" : "") +
-        (c.scopeOnly ? " pk-scope" : "") + (!c.active && !c.local ? " pk-idle" : "") +
-        '" data-key="' + esc(key) + '" aria-pressed="' + (sel ? "true" : "false") +
+      var cls = "kpi kpi-compact pk-kpi" + (sel ? " active" : "") +
+        (c.scopeOnly && !c.missing ? " pk-scope" : "") +
+        (!c.active && !c.local && !c.missing ? " pk-idle" : "") +
+        (c.missing ? " pk-missing" : "") +
+        (c.leftActive && !c.active && !c.missing && state.stageMode === "growing" ? " pk-conflict" : "");
+      return '<button type="button" class="' + cls +
+        '" data-key="' + esc(key) + '"' + (c.missing ? ' data-noclick="1" aria-disabled="true"' : "") +
+        ' aria-pressed="' + (sel ? "true" : "false") +
         '" title="' + esc(title) + '">' +
         '<span class="label">' + esc(c.crop) + '</span>' +
         '<span class="value">' + esc(shownStage) + '</span>' +
@@ -1083,8 +1391,13 @@
           // 该单元没有县级物候记录（如台港澳/未上报县）时才回退到省级农事历。
           if (localUnitHasData(d.gb, unitLevel)) return;
         }
+        var fam = familyOf(crop);
         var crops = cropList(p);
-        if (crops.indexOf(crop) < 0) return;
+        var hasFamily = crops.some(function (c) { return familyOf(c) === fam; });
+        if (!hasFamily && familyOf(crop) !== familyOf("水稻")) {
+          // 参考农事历仅覆盖本省常见作物；允许同家族别名进入后续判断。
+          if (!crops.some(function (c) { return familyAliases(crop).indexOf(c) >= 0; })) return;
+        }
         if (scope) { matched = true; return; }
         if (stageOf(crop, lat, NOW).stage === stage) matched = true;
       });
@@ -1120,9 +1433,10 @@
     var hasScope = false;
     state.selected.forEach(function (k) { if (/\|__dist__$/.test(k)) hasScope = true; });
     var minor = "";
-    if (state.selected.size === 1 && state.chips) {
+    var minorChips = (state.allChips && state.allChips.length) ? state.allChips : state.chips;
+    if (state.selected.size === 1 && minorChips) {
       var onlyKey = Array.from(state.selected)[0];
-      state.chips.some(function (c) {
+      minorChips.some(function (c) {
         if (keyOf(c) !== onlyKey) return false;
         if (c.minorStage) minor = ' · <b>少数 ' + c.minorCount + '</b> 个' + unit + '：' + prettyStage(c.minorStage);
         return true;
@@ -1155,27 +1469,40 @@
   // 当前视图内，选中作物逐旬的“区域主体物候期”；用于卡片下方形似日历的色块图。
   function localCalendarFor(view, crop) {
     if (!state.local || !view) return null;
-    var cacheKey = view.level + "|" + (view.gb || view.name) + "|" + crop;
+    var cacheKey = view.level + "|" + (view.gb || view.name) + "|" + crop + "|" + familyOf(crop);
     if (state.calendarCache[cacheKey]) return state.calendarCache[cacheKey];
     var codes;
     if (view.level === "country") codes = Object.keys(state.local.county);
     else if (view.level === "province") codes = state.local.byProv[view.prov] || [];
-    else if (view.level === "city") codes = state.local.byCity[String(view.gb || "").slice(3, 7)] || [];
-    else codes = [localCode(view.gb)];
+    else if (view.level === "city") {
+      codes = [];
+      cityPrefixes(view.gb).forEach(function (p) { codes = codes.concat(state.local.byCity[p] || []); });
+    } else codes = [localCode(view.gb)];
+    var aliases = familyAliases(crop);
     var presentUnits = 0;
     var perSlot = [];
     for (var s = 0; s < 36; s++) perSlot.push({});
     for (var i = 0; i < codes.length; i++) {
       var rec = state.local.county[codes[i]];
-      var item = rec && rec.c && rec.c[crop];
-      if (!item || !item.v) continue;
+      if (!rec || !rec.c) continue;
+      var items = [];
+      for (var ai = 0; ai < aliases.length; ai++) {
+        var it = rec.c[aliases[ai]];
+        if (it && it.v) items.push(it);
+      }
+      if (!items.length) continue;
       presentUnits++;
       for (var k = 0; k < 36; k++) {
-        var idx = Number(item.v[k] || 0);
+        var idx = 0, chosenStage = "";
+        for (var ii = 0; ii < items.length; ii++) {
+          var v = Number(items[ii].v[k] || 0);
+          if (!v) continue;
+          var st = state.local.stages[v] || "";
+          if (!st) continue;
+          if (!idx || (isActiveStage(st) && !isActiveStage(chosenStage))) { idx = v; chosenStage = st; }
+        }
         if (!idx) continue;
-        var st = state.local.stages[idx] || "";
-        if (!st) continue;
-        perSlot[k][st] = (perSlot[k][st] || 0) + 1;
+        perSlot[k][chosenStage] = (perSlot[k][chosenStage] || 0) + 1;
       }
     }
     if (!presentUnits) return null;
@@ -1362,8 +1689,9 @@
     if (!o) return null;
     var cv = state.layers[key];
     var chip = null;
-    for (var i = 0; i < (state.chips || []).length; i++) {
-      if (keyOf(state.chips[i]) === key) { chip = state.chips[i]; break; }
+    var chipsForLayer = (state.allChips && state.allChips.length) ? state.allChips : state.chips;
+    for (var i = 0; i < (chipsForLayer || []).length; i++) {
+      if (keyOf(chipsForLayer[i]) === key) { chip = chipsForLayer[i]; break; }
     }
     if (!chip) return null;
     if (!cv) {
@@ -1702,7 +2030,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=cd4c899cfc7a9028", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=b3fff3deac0dfe3b", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -1797,7 +2125,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "cd4c899cfc7a9028",
+    version: "b3fff3deac0dfe3b",
     local: function () { return state.local; }
   };
 })();
