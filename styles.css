@@ -360,7 +360,8 @@ body {
 .report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .report-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .rp-region { margin: 2px 0 0; font-size: 13px; color: var(--brand-deep); font-weight: 600; }
-.rp-time { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.rp-time { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rp-time-lines { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
 .rp-updated { font-size: 11px; color: #93a099; text-align: right; white-space: nowrap; }
 .rp-updated.stale { color: #c2410c; font-weight: 600; }
 .rp-cadence {
