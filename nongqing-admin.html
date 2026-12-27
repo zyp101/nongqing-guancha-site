@@ -986,10 +986,12 @@ function bindSubscriptionPanel() {
 // ---------- 账号管理与修改密码 ----------
 let accountsCache = [];
 
-async function loadAccountsPanel() {
+async function loadAccountsPanel(keepMsg = false) {
   if (!state.user || state.user.role !== "admin") return;
-  const msg = $("accMsg");
-  if (msg) { msg.textContent = ""; msg.className = "msg"; }
+  if (!keepMsg) {
+    const msg = $("accMsg");
+    if (msg) { msg.textContent = ""; msg.className = "msg"; }
+  }
   try {
     const data = await api("/api/accounts");
     accountsCache = Array.isArray(data && data.accounts) ? data.accounts : [];
@@ -1031,7 +1033,7 @@ async function loadAccountsPanel() {
         try {
           await api("/api/accounts/reset-password", { method: "POST", body: { username, new_password: newPassword } });
           showMsg("accMsg", `已重置 ${username} 的密码；该账号旧登录会话会失效。`, true);
-          await loadAccountsPanel();
+          await loadAccountsPanel(true);
         } catch (e) {
           showMsg("accMsg", "重置失败：" + (e.message || e), false);
           btn.disabled = false;
@@ -1049,7 +1051,7 @@ async function loadAccountsPanel() {
         try {
           await api("/api/accounts/delete", { method: "POST", body: { username } });
           showMsg("accMsg", `已删除账号 ${username}。`, true);
-          await loadAccountsPanel();
+          await loadAccountsPanel(true);
         } catch (e) {
           showMsg("accMsg", "删除失败：" + (e.message || e), false);
           btn.disabled = false;
@@ -1089,7 +1091,7 @@ function bindAccountPanel() {
       $("accDisplay").value = "";
       $("accPassword").value = "";
       showMsg("accMsg", (res && res.message) || `已创建账号 ${username}`, true);
-      await loadAccountsPanel();
+      await loadAccountsPanel(true);
     } catch (e) {
       showMsg("accMsg", "创建失败：" + (e.message || e), false);
     } finally {
