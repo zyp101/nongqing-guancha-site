@@ -7,6 +7,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: deps
-        run: python3 -m pip install --quiet --only-binary=:all: remotezip rasterio
+        run: |
+          python3 -m pip install --quiet --only-binary=:all: remotezip rasterio
       - name: probe ccom zip
         run: python3 scripts/oneoff_ccom_probe.py
