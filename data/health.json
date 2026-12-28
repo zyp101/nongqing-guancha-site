@@ -8,7 +8,7 @@
       "month": "2026-12"
     },
     "period_day": 28,
-    "source": "Open-Meteo（forecast + ERA5）· 34 省面积加权（省界球面面积）"
+    "source": "Open-Meteo（forecast + ERA5）· 全国层按 34 省面积加权（省界球面面积）；省级为省会代表点，非面积加权"
   },
   "disaster": {
     "built_at": "2026-12-28T18:19:34+08:00",
