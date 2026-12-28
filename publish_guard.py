@@ -359,6 +359,10 @@ def site_snapshot(base: str) -> dict:
     pixel = fetch_json(base + "data/pixel-growth/meta.json")
     alerts = fetch_json(base + "data/disaster/alerts.json")
     climate = fetch_json(base + "data/climate/national.json")
+    try:
+        agromet = fetch_json(base + "data/agromet/provinces.json")
+    except Exception:  # noqa: BLE001
+        agromet = {}
     sw_text = fetch_text(base + "sw.js")
     index_text = fetch_text(base + "index.html")
     data_js_text = fetch_text(base + "data.js")
@@ -398,6 +402,12 @@ def site_snapshot(base: str) -> dict:
         "climate": {
             "generated_at": climate.get("generated_at"),
             "count": climate.get("count"),
+        },
+        "agromet": {
+            "generated_at": agromet.get("generated_at"),
+            "period": agromet.get("period"),
+            "province_count": len(agromet.get("provinces") or {}) if isinstance(agromet.get("provinces"), dict) else 0,
+            "stale_provinces": agromet.get("stale_provinces") if isinstance(agromet.get("stale_provinces"), list) else [],
         },
         "sw_version": sw_version,
         "index_versions": index_versions,
@@ -464,6 +474,69 @@ def self_warnings(site: dict) -> list[str]:
         out.append(f"health.climate.generated_at={hc.get('generated_at')!r} != climate.generated_at={c.get('generated_at')!r}")
     if _norm(hc.get("count")) != _norm(c.get("count")):
         out.append(f"health.climate.count={hc.get('count')!r} != climate.count={c.get('count')!r}")
+    ag = hdoc.get("agromet") or {}
+    a = site.get("agromet") or {}
+    if _norm(ag.get("generated_at")) != _norm(a.get("generated_at")):
+        out.append(f"health.agromet.generated_at={ag.get('generated_at')!r} != agromet.generated_at={a.get('generated_at')!r}")
+    if _norm(ag.get("province_count")) != _norm(a.get("province_count")):
+        out.append(f"health.agromet.province_count={ag.get('province_count')!r} != agromet.province_count={a.get('province_count')!r}")
+    # schema 2：新鲜度、NDVI 覆盖率、订阅健康字段必须存在且不能明显退化
+    if int(hdoc.get("schema") or 0) < 2:
+        out.append("health.json schema<2，缺少新鲜度/覆盖率/订阅健康检查字段")
+    else:
+        cov = ((hdoc.get("ndvi_curve") or {}).get("coverage") or {})
+        if not isinstance(cov, dict):
+            out.append("health.ndvi_curve.coverage 缺失")
+        else:
+            nfiles = int(cov.get("ndvi_county_files") or 0)
+            if nfiles < 2500:
+                out.append(f"NDVI 县级覆盖不足：ndvi_county_files={nfiles} < 2500")
+            mask_n = int(cov.get("crop_mask_counties") or 0)
+            ratio = cov.get("ndvi_mask_coverage")
+            if mask_n and isinstance(ratio, (int, float)) and ratio < 0.9:
+                out.append(f"NDVI 相对掩膜县覆盖率过低：{ratio} < 0.9")
+        fr = hdoc.get("freshness") or {}
+        items = fr.get("items") if isinstance(fr, dict) else None
+        if not isinstance(items, dict) or not items:
+            out.append("health.freshness.items 缺失")
+        else:
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+            for name, item in sorted(items.items()):
+                if not isinstance(item, dict):
+                    continue
+                as_of = _norm(item.get("as_of"))
+                hard = item.get("hard_max_age_days")
+                if not as_of:
+                    out.append(f"health.freshness.{name} 缺少 as_of")
+                    continue
+                try:
+                    age = (today - dt.date.fromisoformat(as_of)).days
+                except Exception:
+                    out.append(f"health.freshness.{name}.as_of 无法解析：{as_of!r}")
+                    continue
+                if isinstance(hard, (int, float)) and age > hard:
+                    out.append(f"数据过期：{name} as_of={as_of} 距今 {age} 天 > 允许 {hard} 天")
+        sub = hdoc.get("subscription") or {}
+        if not isinstance(sub, dict) or "ok" not in sub:
+            out.append("health.subscription 缺少订阅健康检查字段")
+    return out
+
+
+def health_diagnostics(site: dict) -> list[str]:
+    """非阻断诊断：订阅探活、覆盖率告警、提前预警的新鲜度。"""
+    out: list[str] = []
+    hdoc = site.get("health") or {}
+    for name, item in sorted(((hdoc.get("freshness") or {}).get("items") or {}).items()):
+        if isinstance(item, dict) and item.get("stale"):
+            out.append(f"数据新鲜度预警：{name} as_of={item.get('as_of')} age={item.get('age_days')}天 > {item.get('max_age_days')}天")
+    cov = ((hdoc.get("ndvi_curve") or {}).get("coverage") or {})
+    if isinstance(cov, dict):
+        ratio = cov.get("ndvi_mask_coverage")
+        if cov.get("crop_mask_counties") and isinstance(ratio, (int, float)) and ratio < 1.0:
+            out.append(f"NDVI 覆盖预警：{cov.get('ndvi_missing_mask_counties')} 个掩膜县暂无 NDVI 曲线（覆盖率 {ratio}）")
+    sub = hdoc.get("subscription") or {}
+    if isinstance(sub, dict) and not sub.get("ok"):
+        out.append(f"订阅探活预警：store={sub.get('store')!r} error={sub.get('error')!r}")
     return out
 
 
@@ -483,11 +556,14 @@ def check_health(args: argparse.Namespace) -> int:
             last_pages = p
             sp = self_warnings(p)
             if not sp:
+                for item in health_diagnostics(p):
+                    log("WARN " + item)
                 log(
                     "健康检查通过：GitHub Pages health 自洽 "
                     f"pixel={p['pixel'].get('period')}/{p['pixel'].get('generated_at')} "
                     f"disaster={p['disaster'].get('generated_at')} "
-                    f"climate={p['climate'].get('generated_at')} sw={p['sw_version']}"
+                    f"climate={p['climate'].get('generated_at')} "
+                    f"agromet={p['agromet'].get('generated_at')} sw={p['sw_version']}"
                 )
                 return 0
             for item in sp:
@@ -610,6 +686,264 @@ def cnb_head(args: argparse.Namespace) -> int:
     return 0
 
 
+HEALTH_API_DEFAULT = "https://cloud1-d5g3eh9oybd981523-1317560672.ap-shanghai.app.tcloudbase.com/nq-admin-api/api/health?probe=1"
+
+
+def _date_only(value) -> str:
+    m = re.search(r"(20\d{2}-\d{2}-\d{2})", str(value or ""))
+    return m.group(1) if m else ""
+
+
+def _freshness_item(as_of: str, warn_days: int, hard_days: int, ref_date: str) -> dict:
+    as_of = _date_only(as_of)
+    age = None
+    if as_of and ref_date:
+        try:
+            age = (dt.date.fromisoformat(ref_date) - dt.date.fromisoformat(as_of)).days
+        except Exception:
+            age = None
+    return {
+        "as_of": as_of,
+        "age_days": age,
+        "max_age_days": warn_days,
+        "hard_max_age_days": hard_days,
+        "stale": bool(age is None or age > warn_days),
+    }
+
+
+def _ndvi_coverage(public_dir: str) -> dict:
+    counties_dir = os.path.join(public_dir, "data", "ndvi-curve", "counties")
+    ndvi_ids = set()
+    crop_pairs = 0
+    if os.path.isdir(counties_dir):
+        for name in sorted(os.listdir(counties_dir)):
+            if not name.endswith(".json"):
+                continue
+            ndvi_ids.add(name[:-5])
+            try:
+                doc = json.load(open(os.path.join(counties_dir, name), encoding="utf-8"))
+                crops = doc.get("crops") if isinstance(doc, dict) else None
+                if isinstance(crops, dict):
+                    crop_pairs += sum(1 for v in crops.values() if isinstance(v, dict))
+            except Exception:
+                continue
+    masks_dir = ""
+    for cand in (
+        os.path.join(public_dir, "crop_masks_250m"),
+        os.path.join(os.path.dirname(os.path.abspath(public_dir)), "crop_masks_250m"),
+        os.path.join(os.getcwd(), "crop_masks_250m"),
+    ):
+        if os.path.isdir(cand):
+            masks_dir = cand
+            break
+    mask_ids = set()
+    if masks_dir:
+        for root, dirs, files in os.walk(masks_dir):
+            dirs[:] = sorted(dirs)
+            for fn in files:
+                if fn.endswith(".npz"):
+                    mask_ids.add(fn[:-4])
+    missing = sorted(mask_ids - ndvi_ids)
+    covered = len(mask_ids & ndvi_ids)
+    return {
+        "ndvi_county_files": len(ndvi_ids),
+        "ndvi_county_crops": crop_pairs,
+        "crop_mask_counties": len(mask_ids),
+        "ndvi_missing_mask_counties": len(missing),
+        "ndvi_mask_coverage": round(covered / len(mask_ids), 4) if mask_ids else None,
+    }
+
+
+def _probe_subscription() -> dict:
+    url = os.environ.get("NQ_HEALTH_API", HEALTH_API_DEFAULT).strip() or HEALTH_API_DEFAULT
+    res = {"ok": False, "store": "", "active_subscribers": None, "endpoint": "/api/health?probe=1"}
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "nq-health/2"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            body = json.loads(r.read().decode("utf-8"))
+        db = ((body.get("probe") or {}).get("database") or {}) if isinstance(body, dict) else {}
+        res["store"] = str(body.get("store") or "") if isinstance(body, dict) else ""
+        res["active_subscribers"] = db.get("active_subscribers")
+        res["ok"] = bool(isinstance(body, dict) and body.get("ok") and isinstance(db, dict) and db.get("ok"))
+        if not res["ok"]:
+            res["error"] = "probe_failed"
+    except Exception as exc:  # noqa: BLE001
+        res["error"] = str(exc)[:120]
+    return res
+
+
+def write_health(public_dir: str) -> dict:
+    """与私有仓 bump_versions.write_health 保持同一输出格式。"""
+    def lj(rel: str) -> dict:
+        try:
+            with open(os.path.join(public_dir, rel), encoding="utf-8") as f:
+                d = json.load(f)
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def pick(doc: dict, keys: tuple[str, ...]) -> dict:
+        return {k: doc[k] for k in keys if doc.get(k) not in (None, "")}
+
+    pg = lj("data/pixel-growth/meta.json")
+    dis = lj("data/disaster/alerts.json")
+    sm = lj("data/disaster/soil_moisture.json")
+    wa = lj("data/disaster/water_area.json")
+    agm = lj("data/agromet/provinces.json")
+    ndvi = lj("data/ndvi-curve/meta.json")
+    climate = lj("data/climate/national.json")
+
+    dates = {
+        "climate": _date_only(climate.get("generated_at")),
+        "disaster": _date_only(dis.get("generated_at") or dis.get("built_at")),
+        "agromet": _date_only(agm.get("generated_at")),
+        "pixel_growth": _date_only(pg.get("generated_at")),
+        "ndvi_curve": _date_only(ndvi.get("generated_at")),
+        "soil_moisture": _date_only(sm.get("generated_at")),
+        "water_area": _date_only(wa.get("generated_at")),
+    }
+    ref_date = max([d for d in dates.values() if d] or [""])
+    fresh_spec = {
+        "climate": (2, 5),
+        "disaster": (2, 5),
+        "agromet": (2, 5),
+        "pixel_growth": (15, 25),
+        "ndvi_curve": (30, 60),
+        "soil_moisture": (3, 5),
+        "water_area": (7, 20),
+    }
+    freshness = {
+        "reference_date": ref_date,
+        "items": {k: _freshness_item(dates[k], *fresh_spec[k], ref_date) for k in fresh_spec},
+    }
+    coverage = _ndvi_coverage(public_dir)
+    subscription = _probe_subscription()
+    health = {
+        "schema": 2,
+        "data_as_of": {
+            "climate": climate.get("generated_at") or "",
+            "disaster": dis.get("generated_at") or dis.get("built_at") or "",
+            "agromet": agm.get("generated_at") or "",
+            "pixel_growth": pg.get("generated_at") or "",
+            "ndvi_curve": ndvi.get("generated_at") or "",
+        },
+        "pixel_growth": pick(pg, (
+            "generated_at", "period", "period_label", "source_provider", "computed_by",
+            "fallback_from", "fallback_at", "data_source", "hls_provider", "strict_window",
+        )),
+        "disaster": {
+            **pick(dis, (
+                "generated_at", "built_at", "provider", "provider_class", "peer_fallback",
+                "fallback_from", "fallback_at", "era_cutoff", "imerg_cutoff", "data_timing",
+            )),
+            "soil_moisture": pick(sm, ("generated_at", "cutoff", "source", "window")),
+            "water_area": pick(wa, ("generated_at", "period", "source", "window")),
+        },
+        "agromet": {
+            **pick(agm, ("generated_at", "source")),
+            "period": agm.get("period") if isinstance(agm.get("period"), dict) else {},
+            "province_count": len(agm.get("provinces") or {}) if isinstance(agm.get("provinces"), dict) else 0,
+            "stale_provinces": agm.get("stale_provinces") if isinstance(agm.get("stale_provinces"), list) else [],
+        },
+        "ndvi_curve": {
+            **pick(ndvi, ("generated_at", "source", "base_years", "cur_year", "n_periods")),
+            "coverage": coverage,
+        },
+        "climate": {
+            **pick(climate, ("generated_at", "period", "source", "count")),
+            "period_day": (climate.get("period") or {}).get("day") if isinstance(climate.get("period"), dict) else None,
+        },
+        "freshness": freshness,
+        "subscription": subscription,
+    }
+    path = os.path.join(public_dir, "data", "health.json")
+    text = json.dumps(health, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    old = None
+    if os.path.exists(path):
+        try:
+            old = open(path, encoding="utf-8").read()
+        except Exception:
+            old = None
+    if old != text:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        log(f"数据健康状态 → {path}")
+    else:
+        log(f"数据健康状态无变化 → {path}")
+    return health
+
+
+def bump_public(public_dir: str) -> None:
+    public_dir = os.path.abspath(public_dir)
+    health = write_health(public_dir)
+    digest, count, total = snapshot_artifact_sha256(public_dir)
+    stamp = digest[:16]
+    # snapshot.json
+    snap_doc = {
+        "schema": SNAPSHOT_SCHEMA,
+        "snapshot_id": stamp,
+        "artifact_sha256": digest,
+        "file_count": count,
+        "total_bytes": total,
+        "data_as_of": {
+            "climate": (health.get("climate") or {}).get("generated_at") or "",
+            "disaster": (health.get("disaster") or {}).get("generated_at") or "",
+            "pixel_growth": (health.get("pixel_growth") or {}).get("generated_at") or "",
+            "ndvi_curve": (health.get("ndvi_curve") or {}).get("generated_at") or "",
+            "agromet": (health.get("agromet") or {}).get("generated_at") or "",
+        },
+    }
+    with open(os.path.join(public_dir, SNAPSHOT_FILE), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(snap_doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+    # version.json
+    vpath = os.path.join(public_dir, "data", "version.json")
+    vdoc = {}
+    if os.path.exists(vpath):
+        try:
+            vdoc = json.load(open(vpath, encoding="utf-8"))
+        except Exception:
+            vdoc = {}
+    old_build = str(vdoc.get("build") or "")
+    vdoc.pop("maoqing", None)
+    vdoc["build"] = stamp
+    vdoc["snapshot_id"] = stamp
+    if (health.get("climate") or {}).get("generated_at"):
+        vdoc["climate"] = (health.get("climate") or {}).get("generated_at")
+    if old_build != stamp:
+        vdoc["updated_at"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+    with open(vpath, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(vdoc, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+    # 更新根目录 html/js 资源版本号
+    changed = []
+    for name in sorted(os.listdir(public_dir)):
+        if not name.endswith((".html", ".js")) or name == "sw.js":
+            continue
+        path = os.path.join(public_dir, name)
+        text = open(path, encoding="utf-8").read()
+        new = VER_Q_RE.sub("?v=" + stamp, text)
+        new = VER_CONST_RE.sub('version: "' + stamp + '"', new)
+        new = PIXEL_VER_RE.sub(lambda m: m.group(1) + stamp + m.group(2), new)
+        if new != text:
+            open(path, "w", encoding="utf-8", newline="\n").write(new)
+            changed.append(name)
+    sw = os.path.join(public_dir, "sw.js")
+    if os.path.exists(sw):
+        text = open(sw, encoding="utf-8").read()
+        new = re.sub(r'const CACHE_VERSION = "v[\w.-]*";', 'const CACHE_VERSION = "v' + stamp + '";', text)
+        if new != text:
+            open(sw, "w", encoding="utf-8", newline="\n").write(new)
+            changed.append("sw.js")
+    log(f"自动 bump 完成：snapshot_id={stamp} 文件={count} 变更={', '.join(changed) if changed else '无'}")
+
+
+def cmd_bump(args: argparse.Namespace) -> int:
+    bump_public(args.public_dir)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -653,6 +987,10 @@ def main() -> int:
     p6.add_argument("--publisher", required=True)
     p6.add_argument("--source-sha", default="")
     p6.set_defaults(func=stamp_deploy)
+
+    p7 = sub.add_parser("bump")
+    p7.add_argument("--public-dir", default="public")
+    p7.set_defaults(func=cmd_bump)
 
     args = ap.parse_args()
     try:

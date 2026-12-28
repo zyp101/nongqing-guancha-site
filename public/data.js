@@ -78,7 +78,7 @@
   var lastCheck = Date.now();
 
   function loadVersion() {
-    return fetch("data/version.json?_=" + Date.now(), { cache: "no-store" })
+    return fetch("data/version.json", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
@@ -171,7 +171,7 @@
     },
     pixelSource: function () { return pixelBase; },
     pixelHistory: function () {
-      return fetch("data/pixel-growth-history.json?_=" + Date.now(), { cache: "no-store" })
+      return fetch("data/pixel-growth-history.json", { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     },

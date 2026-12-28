@@ -8,9 +8,7 @@ on:
     branches: [main]
     paths:
       - 'public/**'
-      - 'pixel_growth/**'
-      - 'pixel_growth_history/**'
-      - 'pixel_growth_history.json'
+      - 'crop_masks_250m/**'
       - 'publish_guard.py'
       - '.github/workflows/deploy-static-site.yml'
   workflow_dispatch:
@@ -29,6 +27,20 @@ jobs:
     steps:
       - name: 检出公开站点仓
         uses: actions/checkout@v5
+
+      - name: 自动刷新快照版本并提交（防止手工改 public 导致版本/指纹不一致）
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 publish_guard.py bump --public-dir public
+          if git diff --quiet -- public; then
+            echo "快照版本无变化"
+          else
+            git add public
+            git commit -m "chore(snapshot): 自动刷新版本与健康快照 [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: 校验资源版本与快照内容指纹
         run: python3 publish_guard.py check-versions --public-dir public

@@ -2,7 +2,7 @@ name: 每日监测简报发信（QQ 邮箱）
 
 
 
-# 每天 12:00（北京时间）发送，确保 09:40 气候刷新和 10:20 灾害刷新已完成；
+# 由 CloudBase 定时触发器（或 CNB 备用调度）在每天 12:00（北京时间）通过 workflow_dispatch 触发，确保 09:40 气候刷新和 10:20 灾害刷新已完成；
 
 # 发信脚本会校验气候与灾害日期均为今日，任一未更新则跳过发送，避免发出旧数据。
 
@@ -11,10 +11,6 @@ name: 每日监测简报发信（QQ 邮箱）
 # 遇到 550 Sender/IP frequency limited 等限流错误：立即写入当日停止标志并退出，不重试。
 
 on:
-
-  schedule:
-
-    - cron: "0 4 * * *" # 北京时间 12:00
 
   workflow_dispatch:
 
@@ -115,10 +111,6 @@ jobs:
           SITE_URL: https://zyp101.github.io/nongqing-guancha-site/
 
           SUB_ADMIN_TOKEN: ${{ secrets.SUB_ADMIN_TOKEN }}
-
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
           QQ_MAIL_ACCOUNT: ${{ secrets.QQ_MAIL_ACCOUNT }}
 

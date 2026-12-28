@@ -8,8 +8,7 @@ name: 每日轻量刷新·农业气象（气候快照）
 #   - 源码仍从私有仓只读检出，公开仓只保存静态产物与部署守卫。
 
 on:
-  schedule:
-    - cron: "40 1 * * *" # 北京时间 09:40：农业气象/气候快照（GitHub 主通道先跑，避开 Archive API 凌晨未更新时段）
+  # 定时由 CloudBase 定时触发器（或 CNB 备用调度）通过 workflow_dispatch 触发，避免 GitHub schedule 排队漂移
   workflow_dispatch:
 
 permissions:

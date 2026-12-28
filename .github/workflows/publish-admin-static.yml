@@ -1,7 +1,7 @@
 name: 同步静态维护后台到公开站点快照
 
 # 仅当 admin/nongqing-admin.html 或本工作流变化时触发：
-# 把静态后台页面复制到 public/，运行私有源码仓的 bump_versions.py 统一快照指纹与资源版本，
+# 把静态后台页面复制到 public/，运行发布守卫 bump 统一快照指纹与资源版本，
 # 再提交回 main；随后由 deploy-static-site.yml 正常部署到 gh-pages。
 on:
   push:
@@ -28,17 +28,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 检出私有源码（仅用于 bump_versions.py）
-        uses: actions/checkout@v5
-        with:
-          repository: zyp101/nongqing-guancha-site-src
-          ref: main
-          path: src
-          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
-          persist-credentials: false
-          sparse-checkout: |
-            bump_versions.py
-
       - name: 设置 Python
         uses: actions/setup-python@v6
         with:
@@ -52,12 +41,11 @@ jobs:
           import pathlib
           p = pathlib.Path('public/index.html')
           s = p.read_text(encoding='utf-8')
-          s = s.replace('https://nongqing-data-admin.zyp101nongqing.workers.dev/', 'nongqing-admin.html')
           s = s.replace('title="进入数据维护后台（需 GitHub 授权登录）"', 'title="进入数据维护后台（需账号密码登录）"')
           s = s.replace('title="进入数据维护后台（需 GitHub Token 登录）"', 'title="进入数据维护后台（需账号密码登录）"')
           p.write_text(s, encoding='utf-8')
           PY
-          python3 src/bump_versions.py
+          python3 publish_guard.py bump --public-dir public
 
       - name: 提交并推送公开站点快照
         run: |
