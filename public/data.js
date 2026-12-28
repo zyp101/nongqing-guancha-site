@@ -212,11 +212,11 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=19c556f1eecba474", "phenology-kpi"],
-      ["ndvi-curve.css?v=19c556f1eecba474", "ndvi-curve"],
-      ["disaster-monitor.css?v=19c556f1eecba474", "disaster-monitor"],
-      ["monitoring-views.css?v=19c556f1eecba474", "monitoring-views"],
-      ["subscription.css?v=19c556f1eecba474", "subscription"]
+      ["phenology-kpi.css?v=12785abc4110cb06", "phenology-kpi"],
+      ["ndvi-curve.css?v=12785abc4110cb06", "ndvi-curve"],
+      ["disaster-monitor.css?v=12785abc4110cb06", "disaster-monitor"],
+      ["monitoring-views.css?v=12785abc4110cb06", "monitoring-views"],
+      ["subscription.css?v=12785abc4110cb06", "subscription"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -225,12 +225,12 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=19c556f1eecba474",
-      "ndvi-curve.js?v=19c556f1eecba474",
-      "disaster-monitor.js?v=19c556f1eecba474",
-      "monitoring-views.js?v=19c556f1eecba474",
-      "pixel-pilot.js?v=19c556f1eecba474",
-      "subscription.js?v=19c556f1eecba474"
+      "phenology-kpi.js?v=12785abc4110cb06",
+      "ndvi-curve.js?v=12785abc4110cb06",
+      "disaster-monitor.js?v=12785abc4110cb06",
+      "monitoring-views.js?v=12785abc4110cb06",
+      "pixel-pilot.js?v=12785abc4110cb06",
+      "subscription.js?v=12785abc4110cb06"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");
