@@ -1,0 +1,14 @@
+name: oneoff figshare probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          for id in 53955743 53954525 70580223 70575471; do
+            echo "== $id"
+            curl -sS -I -L --max-time 30 "https://figshare.com/ndownloader/files/$id" | head -n 12
+          done
+          echo "== api"
+          curl -sS --max-time 30 "https://api.figshare.com/v2/articles/28852220/versions/2" | head -c 2000
