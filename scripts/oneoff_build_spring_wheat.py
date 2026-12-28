@@ -10,10 +10,11 @@ from rasterio.windows import Window
 RES10 = 8.983152841195074e-05
 N = 25
 OUT_RES = RES10 * N
-GX0 = 73.2300331407245
-GY1 = 53.685477335664494
-GW = int(math.ceil((136.0 - GX0) / OUT_RES))
-GH = int(math.ceil((GY1 - 17.0) / OUT_RES))
+# 与 pixel-growth 省级 250 m 格网严格对齐的全国格网（以 CN_Wheat10 10 m 栅格原点 + meta 偏移 21/9 个 10 m 像元为基准）
+GX0 = 73.23066196142348
+GY1 = 53.68556716719279
+GW = 27951
+GH = 16337
 GX1 = GX0 + GW * OUT_RES
 GY0 = GY1 - GH * OUT_RES
 
@@ -31,12 +32,14 @@ def main():
         vals, cnt = np.unique(s, return_counts=True)
         order = np.argsort(-cnt)[:12]
         log('sample top values', [(int(vals[i]), int(cnt[i])) for i in order])
+    vrt = '/tmp/sw_src.vrt'
+    subprocess.run(['gdal_translate', '-q', '-of', 'VRT', '-a_nodata', 'none', src_tif, vrt], check=True)
     cmd = [
         'gdalwarp', '-overwrite', '-r', 'average', '-ot', 'Float32',
         '-t_srs', 'EPSG:4326', '-te', str(GX0), str(GY0), str(GX1), str(GY1),
-        '-ts', str(GW), str(GH), '-srcnodata', '255', '-dstnodata', '0',
+        '-ts', str(GW), str(GH), '-dstnodata', '-9999',
         '-co', 'COMPRESS=DEFLATE', '-co', 'TILED=YES', '-co', 'BIGTIFF=IF_SAFER',
-        '-multi', '-wo', 'NUM_THREADS=ALL_CPUS', src_tif, f32,
+        '-multi', '-wo', 'NUM_THREADS=ALL_CPUS', vrt, f32,
     ]
     log('RUN', ' '.join(cmd))
     t0 = time.time()
@@ -52,7 +55,8 @@ def main():
     with rasterio.open(f32) as src, rasterio.open(u8, 'w', **prof) as dst:
         for _, win in src.block_windows(1):
             a = src.read(1, window=win).astype('float32')
-            a = np.where(np.isfinite(a), a, 0.0)
+            # 源图仅含 1=小麦、255=非小麦背景；gdalwarp 平均值为 255-254*f，反解 f
+            a = np.where(a > -9000.0, (255.0 - a) / 254.0, 0.0)
             np.clip(a, 0.0, 1.0, out=a)
             dst.write(np.rint(a * 100.0).astype('uint8'), 1, window=win)
     log('u8 done', round(time.time()-t0,1), 's', os.path.getsize(u8)/1e6, 'MB')
