@@ -10,10 +10,10 @@ from rasterio.windows import Window
 RES10 = 8.983152841195074e-05
 N = 25
 OUT_RES = RES10 * N
-GX0 = 73.2300331407245
-GY1 = 53.685477335664494
-GW = int(math.ceil((136.0 - GX0) / OUT_RES))
-GH = int(math.ceil((GY1 - 17.0) / OUT_RES))
+GX0 = 73.23066196142348
+GY1 = 53.68556716719279
+GW = 27951
+GH = 16337
 GX1 = GX0 + GW * OUT_RES
 GY0 = GY1 - GH * OUT_RES
 YEARS = [2018, 2019, 2020, 2021, 2022]
@@ -86,10 +86,11 @@ def main():
         dst = os.path.join(outdir_tif, f'carm_{year}.tif')
         cmd = ['gdalwarp', '-overwrite', '-r', 'average', '-ot', 'Float32',
                '-t_srs', 'EPSG:4326', '-te', str(GX0), str(GY0), str(GX1), str(GY1),
-               '-ts', str(GW), str(GH), '-dstnodata', '0',
+               '-ts', str(GW), str(GH), '-dstnodata', '-9999',
                '-co', 'COMPRESS=DEFLATE', '-co', 'TILED=YES', '-co', 'BIGTIFF=IF_SAFER',
                '-multi', '-wo', 'NUM_THREADS=ALL_CPUS']
-        if nodata is not None and not (0 <= float(nodata) <= 1):
+        # CARM30: 0=非油菜, 1=油菜, 3=NoData；仅排除 3，保留 0 参与面积占比平均
+        if nodata is not None and not (nodata == 0 or nodata == 1):
             cmd += ['-srcnodata', str(nodata)]
         cmd += [src, dst]
         log('RUN', ' '.join(cmd))
@@ -102,7 +103,7 @@ def main():
                 yr_cnt = np.zeros((GH, GW), dtype='uint8')
             for _, win in ds.block_windows(1):
                 a = ds.read(1, window=win).astype('float32')
-                a = np.where(np.isfinite(a), a, 0.0)
+                a = np.where(a > -9000.0, a, 0.0)
                 np.clip(a, 0.0, 1.0, out=a)
                 acc[win.row_off:win.row_off + win.height, win.col_off:win.col_off + win.width] += a
                 yr_cnt[win.row_off:win.row_off + win.height, win.col_off:win.col_off + win.width] += (a >= 0.01).astype('uint8')
