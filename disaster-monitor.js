@@ -1,3 +1,12 @@
+  // 数据缓存键使用脚本构建版本，避免 Date.now() 生成无限多缓存条目
+  var NQ_DISASTER_VER = (function () {
+    try {
+      var src = (document.currentScript && document.currentScript.src) || "";
+      var m = src.match(/[?&]v=([^&#]+)/);
+      return m ? decodeURIComponent(m[1]) : "1";
+    } catch (e) { return "1"; }
+  })();
+  function nqVer() { return encodeURIComponent(NQ_DISASTER_VER); }
 /* 灾害监测：干旱风险 / 高温风险 / 渍涝风险 / 冻害风险（v2：0.1° 格点口径）。
    独立模式页签，与长势监测互斥显示；数据读 data/disaster/alerts.json（由私有仓 build_disaster.py 生成）。
    本项目为自定义风险口径，不等同国家标准（GB/T）灾害等级，也不参与长势三级分级。
@@ -183,7 +192,7 @@
 
   // ---------- 数据 ----------
   function loadData() {
-    fetch(ALERTS_URL + "?v=" + Date.now(), { cache: "no-store" })
+    fetch(ALERTS_URL + "?v=" + nqVer(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         state.latestData = d;
@@ -192,7 +201,7 @@
         if (!(d.types && d.types[state.type])) state.type = "drought";
         if (state.mode === "disaster") updateBadge("disaster");
         state.loadErr = "";
-        return fetch("data/disaster/history.json?v=" + Date.now(), { cache: "no-store" })
+        return fetch("data/disaster/history.json?v=" + nqVer(), { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : null; })
           .catch(function () { return null; });
       })
@@ -239,7 +248,7 @@
     if (!ent) return;
     var base = String(ent.base || ("data/disaster/history/" + period + "/"));
     if (base.slice(-1) !== "/") base += "/";
-    fetch(base + "alerts.json?v=" + Date.now(), { cache: "no-store" })
+    fetch(base + "alerts.json?v=" + nqVer(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         if (!d || !d.types) throw new Error("历史数据缺少 types");
@@ -270,7 +279,7 @@
       return state[loadingKey];
     }
     state[errKey] = "";
-    state[loadingKey] = fetch(rel + "?v=" + Date.now(), { cache: "no-store" })
+    state[loadingKey] = fetch(rel + "?v=" + nqVer(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) { state[cacheKey] = d; state[loadingKey] = null; if (cb) cb(); return d; })
       .catch(function (e) { state[errKey] = String(e && e.message || e); state[loadingKey] = null; if (cb) cb(); });

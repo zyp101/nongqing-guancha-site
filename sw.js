@@ -3,12 +3,12 @@
    策略：
    - 导航：网络优先，失败回退首页
    - data/version.json：网络优先，保证能发现新构建
-   - /data/：缓存优先（URL 带 ?v=build，天然版本化）
+   - /data/：网络优先（URL 带 ?v=build 版本化，离线回退缓存；避免旧数据长期滞留）
    - /geo/：缓存优先（边界很少变化）
    - JS/CSS/字体：stale-while-revalidate；data.js 与物候期资源网络优先，保证版本立即生效
    只处理同源 GET；跨域请求（如浏览器直连 Open-Meteo）不拦截。
    修改外壳资源后请递增 CACHE_VERSION，旧缓存会在 activate 时清理。 */
-const CACHE_VERSION = "v1625c506e882782a";
+const CACHE_VERSION = "vbec79d76c156668a";
 const SHELL = `nq-shell-${CACHE_VERSION}`;
 // 边界与数据缓存不随外壳版本清理：否则每次发版都会重新下载整省边界，搜索会长期很慢。
 const GEO = "nq-geo-stable";
@@ -185,8 +185,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (path.indexOf("/data/") >= 0) {
     const isImg = /\.(?:png|jpe?g|webp)$/i.test(path);
-    event.respondWith(cacheFirst(req, isImg ? DATA_IMG : DATA_JSON).then(async (res) => {
-      await trim(isImg ? DATA_IMG : DATA_JSON, isImg ? MAX_IMG_ENTRIES : MAX_JSON_ENTRIES);
+    const target = isImg ? DATA_IMG : DATA_JSON;
+    const limit = isImg ? MAX_IMG_ENTRIES : MAX_JSON_ENTRIES;
+    event.respondWith(networkFirst(req, target).then(async (res) => {
+      await trim(target, limit);
       return res;
     }));
     return;

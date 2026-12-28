@@ -1,4 +1,15 @@
 {
+  "agromet": {
+    "generated_at": "2026-12-28T19:27:27+08:00",
+    "period": {
+      "end_date": "2026-12-27",
+      "prev_year": 2025,
+      "year": 2026
+    },
+    "province_count": 31,
+    "source": "Open-Meteo ERA5 再分析日值（省会/首府代表点；非全省面积加权；每日刷新，截止日为实际可用最新日）",
+    "stale_provinces": []
+  },
   "climate": {
     "count": 34,
     "generated_at": "2026-12-28T19:21:47+08:00",
@@ -9,6 +20,13 @@
     },
     "period_day": 28,
     "source": "Open-Meteo（forecast + ERA5）· 全国层按 34 省面积加权（省界球面面积）；省级为省会代表点，非面积加权"
+  },
+  "data_as_of": {
+    "agromet": "2026-12-28T19:27:27+08:00",
+    "climate": "2026-12-28T19:21:47+08:00",
+    "disaster": "2026-12-28T21:06:38+08:00",
+    "ndvi_curve": "2026-12-28T01:51:40+08:00",
+    "pixel_growth": "2026-12-24T08:06:58+00:00"
   },
   "disaster": {
     "built_at": "2026-12-28T21:06:50+08:00",
@@ -34,6 +52,60 @@
       "source": "MODIS MOD09GQ 逐日地表反射率（250 m，QC_250m 晴空/无云影 QA）+ JRC 永久水体剔除 + ESA WorldCover 2021 耕地"
     }
   },
+  "freshness": {
+    "items": {
+      "agromet": {
+        "age_days": 0,
+        "as_of": "2026-12-28",
+        "hard_max_age_days": 5,
+        "max_age_days": 2,
+        "stale": false
+      },
+      "climate": {
+        "age_days": 0,
+        "as_of": "2026-12-28",
+        "hard_max_age_days": 5,
+        "max_age_days": 2,
+        "stale": false
+      },
+      "disaster": {
+        "age_days": 0,
+        "as_of": "2026-12-28",
+        "hard_max_age_days": 5,
+        "max_age_days": 2,
+        "stale": false
+      },
+      "ndvi_curve": {
+        "age_days": 0,
+        "as_of": "2026-12-28",
+        "hard_max_age_days": 60,
+        "max_age_days": 30,
+        "stale": false
+      },
+      "pixel_growth": {
+        "age_days": 4,
+        "as_of": "2026-12-24",
+        "hard_max_age_days": 25,
+        "max_age_days": 15,
+        "stale": false
+      },
+      "soil_moisture": {
+        "age_days": 0,
+        "as_of": "2026-12-28",
+        "hard_max_age_days": 5,
+        "max_age_days": 3,
+        "stale": false
+      },
+      "water_area": {
+        "age_days": 8,
+        "as_of": "2026-12-20",
+        "hard_max_age_days": 20,
+        "max_age_days": 7,
+        "stale": true
+      }
+    },
+    "reference_date": "2026-12-28"
+  },
   "ndvi_curve": {
     "base_years": [
       2021,
@@ -42,8 +114,16 @@
       2024,
       2025
     ],
+    "coverage": {
+      "crop_mask_counties": 2747,
+      "ndvi_county_crops": 9761,
+      "ndvi_county_files": 2715,
+      "ndvi_mask_coverage": 0.9884,
+      "ndvi_missing_mask_counties": 32
+    },
     "cur_year": 2026,
     "generated_at": "2026-12-28T01:51:40+08:00",
+    "n_periods": 23,
     "source": "MODIS MOD13Q1 16 天合成（Terra，250 m；Planetary Computer COG 2 km 概览网格面积加权统计）"
   },
   "pixel_growth": {
@@ -53,5 +133,11 @@
     "period_label": "2026年12月中旬",
     "strict_window": true
   },
-  "schema": 1
+  "schema": 2,
+  "subscription": {
+    "active_subscribers": 1,
+    "endpoint": "/api/health?probe=1",
+    "ok": true,
+    "store": "cloudbase_db"
+  }
 }

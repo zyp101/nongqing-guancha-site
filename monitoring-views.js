@@ -84,7 +84,18 @@
     return (x > 0 ? "+" : "") + x.toFixed(d == null ? 1 : d);
   }
   function pct(n) { return n == null ? "—" : (Number(n) * 100).toFixed(0) + "%"; }
-  function bust(url) { return url + (url.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now(); }
+  // 使用脚本自带的构建版本参数作为数据缓存键，避免每次请求生成 Date.now() 新 URL 撑爆 Service Worker 缓存。
+  var ASSET_VER = (function () {
+    try {
+      var src = (document.currentScript && document.currentScript.src) || "";
+      var m = src.match(/[?&]v=([^&#]+)/);
+      return m ? decodeURIComponent(m[1]) : "";
+    } catch (e) { return ""; }
+  })();
+  function bust(url) {
+    if (!ASSET_VER) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(ASSET_VER);
+  }
   function fetchJSON(url) {
     return fetch(bust(url), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(url + " HTTP " + r.status);

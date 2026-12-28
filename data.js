@@ -78,7 +78,7 @@
   var lastCheck = Date.now();
 
   function loadVersion() {
-    return fetch("data/version.json?_=" + Date.now(), { cache: "no-store" })
+    return fetch("data/version.json", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
@@ -171,7 +171,7 @@
     },
     pixelSource: function () { return pixelBase; },
     pixelHistory: function () {
-      return fetch("data/pixel-growth-history.json?_=" + Date.now(), { cache: "no-store" })
+      return fetch("data/pixel-growth-history.json", { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     },
@@ -212,11 +212,11 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=1625c506e882782a", "phenology-kpi"],
-      ["ndvi-curve.css?v=1625c506e882782a", "ndvi-curve"],
-      ["disaster-monitor.css?v=1625c506e882782a", "disaster-monitor"],
-      ["monitoring-views.css?v=1625c506e882782a", "monitoring-views"],
-      ["subscription.css?v=1625c506e882782a", "subscription"]
+      ["phenology-kpi.css?v=bec79d76c156668a", "phenology-kpi"],
+      ["ndvi-curve.css?v=bec79d76c156668a", "ndvi-curve"],
+      ["disaster-monitor.css?v=bec79d76c156668a", "disaster-monitor"],
+      ["monitoring-views.css?v=bec79d76c156668a", "monitoring-views"],
+      ["subscription.css?v=bec79d76c156668a", "subscription"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -225,12 +225,12 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=1625c506e882782a",
-      "ndvi-curve.js?v=1625c506e882782a",
-      "disaster-monitor.js?v=1625c506e882782a",
-      "monitoring-views.js?v=1625c506e882782a",
-      "pixel-pilot.js?v=1625c506e882782a",
-      "subscription.js?v=1625c506e882782a"
+      "phenology-kpi.js?v=bec79d76c156668a",
+      "ndvi-curve.js?v=bec79d76c156668a",
+      "disaster-monitor.js?v=bec79d76c156668a",
+      "monitoring-views.js?v=bec79d76c156668a",
+      "pixel-pilot.js?v=bec79d76c156668a",
+      "subscription.js?v=bec79d76c156668a"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");
