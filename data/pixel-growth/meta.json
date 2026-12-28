@@ -2128,28 +2128,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1497,
-     "mean_p": -0.295487,
+     "valid_px": 1514,
+     "mean_p": -0.296563,
      "class_px": [
-      1125,
+      1141,
       186,
-      186
+      187
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 1497,
+      "n_raw": 1514,
       "removed_px": 0,
-      "winsorized_px": 64,
-      "winsorized_ratio": 0.0428,
+      "winsorized_px": 65,
+      "winsorized_ratio": 0.0429,
       "trim_counties": 6
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 16185,
-      "stable_px": 1497,
-      "season_px": 16185,
+      "prior_px": 17181,
+      "stable_px": 1514,
+      "season_px": 17181,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2161,7 +2161,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 13343
+     "png_bytes": 14130
     },
     "12": {
      "prov": "12",
@@ -2186,28 +2186,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 16340,
-     "mean_p": 0.015245,
+     "valid_px": 17091,
+     "mean_p": 0.015585,
      "class_px": [
-      5701,
-      5340,
-      5299
+      5938,
+      5631,
+      5522
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 16340,
+      "n_raw": 17093,
       "removed_px": 0,
-      "winsorized_px": 903,
-      "winsorized_ratio": 0.0553,
+      "winsorized_px": 951,
+      "winsorized_ratio": 0.0556,
       "trim_counties": 10
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 54888,
-      "stable_px": 16340,
-      "season_px": 54888,
+      "prior_px": 56435,
+      "stable_px": 17091,
+      "season_px": 56435,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2219,7 +2219,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 36982
+     "png_bytes": 37975
     },
     "13": {
      "prov": "13",
@@ -2244,28 +2244,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 482611,
-     "mean_p": 0.262088,
+     "valid_px": 495540,
+     "mean_p": 0.259434,
      "class_px": [
-      68874,
-      108972,
-      304765
+      70791,
+      113189,
+      311564
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 482611,
+      "n_raw": 495545,
       "removed_px": 0,
-      "winsorized_px": 21009,
-      "winsorized_ratio": 0.0435,
-      "trim_counties": 128
+      "winsorized_px": 21417,
+      "winsorized_ratio": 0.0432,
+      "trim_counties": 129
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 952592,
-      "stable_px": 482611,
-      "season_px": 952592,
+      "prior_px": 990361,
+      "stable_px": 495544,
+      "season_px": 990361,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2277,7 +2277,7 @@
       "total_counties": 167
      },
      "threshold": 0.01,
-     "png_bytes": 690686
+     "png_bytes": 711912
     },
     "14": {
      "prov": "14",
@@ -2302,28 +2302,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 109396,
-     "mean_p": 0.62399,
+     "valid_px": 110316,
+     "mean_p": 0.62166,
      "class_px": [
-      1553,
-      5173,
-      102670
+      1571,
+      5283,
+      103462
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 109396,
+      "n_raw": 110316,
       "removed_px": 0,
-      "winsorized_px": 3900,
-      "winsorized_ratio": 0.0357,
+      "winsorized_px": 3890,
+      "winsorized_ratio": 0.0353,
       "trim_counties": 37
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 166633,
-      "stable_px": 109396,
-      "season_px": 166633,
+      "prior_px": 169954,
+      "stable_px": 110316,
+      "season_px": 169954,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2335,7 +2335,7 @@
       "total_counties": 117
      },
      "threshold": 0.01,
-     "png_bytes": 158064
+     "png_bytes": 161750
     },
     "15": {
      "prov": "15",
@@ -2413,28 +2413,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 11352,
-     "mean_p": 0.237398,
+     "valid_px": 14427,
+     "mean_p": 0.261318,
      "class_px": [
-      1769,
-      1826,
-      7757
+      1864,
+      2100,
+      10463
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 11352,
+      "n_raw": 14427,
       "removed_px": 0,
-      "winsorized_px": 651,
-      "winsorized_ratio": 0.0573,
+      "winsorized_px": 829,
+      "winsorized_ratio": 0.0575,
       "trim_counties": 9
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 14968,
-      "stable_px": 11352,
-      "season_px": 14968,
+      "prior_px": 19991,
+      "stable_px": 14427,
+      "season_px": 19991,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2446,7 +2446,7 @@
       "total_counties": 16
      },
      "threshold": 0.01,
-     "png_bytes": 21658
+     "png_bytes": 27552
     },
     "32": {
      "prov": "32",
@@ -2471,28 +2471,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 743577,
-     "mean_p": 0.30037,
+     "valid_px": 759103,
+     "mean_p": 0.300205,
      "class_px": [
-      61713,
-      146226,
-      535638
+      62456,
+      148893,
+      547752
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 743577,
+      "n_raw": 759101,
       "removed_px": 0,
-      "winsorized_px": 35982,
+      "winsorized_px": 36732,
       "winsorized_ratio": 0.0484,
       "trim_counties": 85
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1145501,
-      "stable_px": 743577,
-      "season_px": 1145501,
+      "prior_px": 1182121,
+      "stable_px": 759101,
+      "season_px": 1182121,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2504,7 +2504,7 @@
       "total_counties": 95
      },
      "threshold": 0.01,
-     "png_bytes": 912292
+     "png_bytes": 931762
     },
     "33": {
      "prov": "33",
@@ -2529,28 +2529,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 35630,
-     "mean_p": 0.340481,
+     "valid_px": 37794,
+     "mean_p": 0.338737,
      "class_px": [
-      4012,
-      4051,
-      27567
+      4291,
+      4243,
+      29261
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 35630,
+      "n_raw": 37796,
       "removed_px": 0,
-      "winsorized_px": 1938,
+      "winsorized_px": 2057,
       "winsorized_ratio": 0.0544,
-      "trim_counties": 56
+      "trim_counties": 57
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 132303,
-      "stable_px": 35630,
-      "season_px": 132303,
+      "prior_px": 153223,
+      "stable_px": 37795,
+      "season_px": 153223,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2562,7 +2562,7 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 139001
+     "png_bytes": 153820
     },
     "34": {
      "prov": "34",
@@ -2587,28 +2587,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 573027,
-     "mean_p": 0.494506,
+     "valid_px": 575191,
+     "mean_p": 0.493776,
      "class_px": [
-      31302,
-      60660,
-      481065
+      31554,
+      61126,
+      482512
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 573027,
+      "n_raw": 575192,
       "removed_px": 0,
-      "winsorized_px": 23554,
-      "winsorized_ratio": 0.0411,
+      "winsorized_px": 23671,
+      "winsorized_ratio": 0.0412,
       "trim_counties": 71
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1110251,
-      "stable_px": 573027,
-      "season_px": 1110251,
+      "prior_px": 1125256,
+      "stable_px": 575192,
+      "season_px": 1125256,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2620,7 +2620,7 @@
       "total_counties": 104
      },
      "threshold": 0.01,
-     "png_bytes": 684642
+     "png_bytes": 690331
     },
     "35": {
      "prov": "35",
@@ -2659,9 +2659,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 42,
+      "prior_px": 40,
       "stable_px": 0,
-      "season_px": 42,
+      "season_px": 40,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2712,9 +2712,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 77,
+      "prior_px": 68,
       "stable_px": 0,
-      "season_px": 77,
+      "season_px": 68,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2726,7 +2726,7 @@
       "total_counties": 100
      },
      "threshold": 0.01,
-     "png_bytes": 8934
+     "png_bytes": 8935
     },
     "37": {
      "prov": "37",
@@ -2751,28 +2751,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 713823,
-     "mean_p": 0.650282,
+     "valid_px": 751361,
+     "mean_p": 0.630008,
      "class_px": [
-      25905,
-      66492,
-      621426
+      31880,
+      77819,
+      641669
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 713823,
+      "n_raw": 751370,
       "removed_px": 0,
-      "winsorized_px": 32472,
-      "winsorized_ratio": 0.0455,
+      "winsorized_px": 34024,
+      "winsorized_ratio": 0.0453,
       "trim_counties": 126
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1600280,
-      "stable_px": 713823,
-      "season_px": 1600280,
+      "prior_px": 1697778,
+      "stable_px": 751368,
+      "season_px": 1697778,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2784,7 +2784,7 @@
       "total_counties": 136
      },
      "threshold": 0.01,
-     "png_bytes": 839331
+     "png_bytes": 886852
     },
     "41": {
      "prov": "41",
@@ -2809,28 +2809,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 976706,
-     "mean_p": 0.609869,
+     "valid_px": 983256,
+     "mean_p": 0.608144,
      "class_px": [
-      47788,
-      68323,
-      860595
+      48273,
+      69392,
+      865601
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 976706,
+      "n_raw": 983270,
       "removed_px": 0,
-      "winsorized_px": 36952,
-      "winsorized_ratio": 0.0378,
+      "winsorized_px": 37946,
+      "winsorized_ratio": 0.0386,
       "trim_counties": 148
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 1814733,
-      "stable_px": 976706,
-      "season_px": 1814733,
+      "prior_px": 1834545,
+      "stable_px": 983266,
+      "season_px": 1834545,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2842,7 +2842,7 @@
       "total_counties": 157
      },
      "threshold": 0.01,
-     "png_bytes": 1057262
+     "png_bytes": 1064691
     },
     "42": {
      "prov": "42",
@@ -2867,28 +2867,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 101410,
-     "mean_p": 0.336008,
+     "valid_px": 102530,
+     "mean_p": 0.332725,
      "class_px": [
-      21861,
-      8521,
-      71028
+      22317,
+      8714,
+      71498
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 101410,
+      "n_raw": 102529,
       "removed_px": 0,
-      "winsorized_px": 3131,
-      "winsorized_ratio": 0.0309,
+      "winsorized_px": 3185,
+      "winsorized_ratio": 0.0311,
       "trim_counties": 46
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 428203,
-      "stable_px": 101410,
-      "season_px": 428203,
+      "prior_px": 441780,
+      "stable_px": 102529,
+      "season_px": 441780,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2900,7 +2900,7 @@
       "total_counties": 103
      },
      "threshold": 0.01,
-     "png_bytes": 289542
+     "png_bytes": 295472
     },
     "43": {
      "prov": "43",
@@ -2944,9 +2944,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 211,
+      "prior_px": 197,
       "stable_px": 2,
-      "season_px": 211,
+      "season_px": 197,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -2958,7 +2958,7 @@
       "total_counties": 122
      },
      "threshold": 0.01,
-     "png_bytes": 9565
+     "png_bytes": 9568
     },
     "50": {
      "prov": "50",
@@ -3036,28 +3036,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 62167,
-     "mean_p": 0.423774,
+     "valid_px": 63685,
+     "mean_p": 0.420145,
      "class_px": [
-      2543,
-      5609,
-      54015
+      2626,
+      5984,
+      55080
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 62167,
+      "n_raw": 63690,
       "removed_px": 0,
-      "winsorized_px": 3601,
+      "winsorized_px": 3687,
       "winsorized_ratio": 0.0579,
-      "trim_counties": 64
+      "trim_counties": 65
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 185956,
-      "stable_px": 62167,
-      "season_px": 185956,
+      "prior_px": 206284,
+      "stable_px": 63690,
+      "season_px": 206284,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3069,7 +3069,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 209022
+     "png_bytes": 230164
     },
     "53": {
      "prov": "53",
@@ -3108,9 +3108,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 9,
+      "prior_px": 8,
       "stable_px": 0,
-      "season_px": 9,
+      "season_px": 8,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3147,28 +3147,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 37413,
-     "mean_p": 0.596738,
+     "valid_px": 39493,
+     "mean_p": 0.589007,
      "class_px": [
-      1640,
-      2295,
-      33478
+      1717,
+      2454,
+      35324
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 37413,
+      "n_raw": 39495,
       "removed_px": 0,
-      "winsorized_px": 1702,
-      "winsorized_ratio": 0.0455,
-      "trim_counties": 22
+      "winsorized_px": 1746,
+      "winsorized_ratio": 0.0442,
+      "trim_counties": 23
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 371066,
-      "stable_px": 37413,
-      "season_px": 371066,
+      "prior_px": 431188,
+      "stable_px": 39495,
+      "season_px": 431188,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3180,7 +3180,7 @@
       "total_counties": 107
      },
      "threshold": 0.01,
-     "png_bytes": 181158
+     "png_bytes": 216859
     },
     "62": {
      "prov": "62",
@@ -3205,17 +3205,17 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 5973,
-     "mean_p": 0.052714,
+     "valid_px": 5962,
+     "mean_p": 0.052644,
      "class_px": [
-      1490,
+      1492,
       1237,
       3246
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 5973,
+      "n_raw": 5975,
       "removed_px": 0,
       "winsorized_px": 278,
       "winsorized_ratio": 0.0465,
@@ -3224,9 +3224,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 134287,
-      "stable_px": 5973,
-      "season_px": 134287,
+      "prior_px": 134234,
+      "stable_px": 5975,
+      "season_px": 134234,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3316,7 +3316,7 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1967,
+     "valid_px": 1957,
      "mean_p": -0.206697,
      "class_px": [
       1021,
@@ -3335,9 +3335,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 50643,
+      "prior_px": 50616,
       "stable_px": 1967,
-      "season_px": 50643,
+      "season_px": 50616,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3374,17 +3374,17 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 41091,
-     "mean_p": 0.487184,
+     "valid_px": 41039,
+     "mean_p": 0.487183,
      "class_px": [
       2951,
       3844,
-      34296
+      34295
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 41091,
+      "n_raw": 41090,
       "removed_px": 0,
       "winsorized_px": 1843,
       "winsorized_ratio": 0.0449,
@@ -3393,9 +3393,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 324665,
-      "stable_px": 41091,
-      "season_px": 324665,
+      "prior_px": 324661,
+      "stable_px": 41090,
+      "season_px": 324661,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -3410,13 +3410,13 @@
      "png_bytes": 349365
     }
    },
-   "national_valid_px": 49460,
-   "national_prior_nodata_px": 57916,
-   "national_mean_p": 0.480023,
-   "national_bytes": 103343,
+   "national_valid_px": 50557,
+   "national_prior_nodata_px": 61079,
+   "national_mean_p": 0.47543,
+   "national_bytes": 106101,
    "province_count": 23,
-   "total_valid_px": 3913982,
-   "mean_p": 0.479976
+   "total_valid_px": 4000261,
+   "mean_p": 0.475164
   },
   "spring_wheat": {
    "key": "spring_wheat",
@@ -3438,6 +3438,59 @@
    },
    "national_file": "crops/spring_wheat/national.png",
    "provinces": {
+    "11": {
+     "prov": "11",
+     "file": "crops/spring_wheat/11.png",
+     "bbox": [
+      115.41330191546402,
+      39.44277833747727,
+      117.50637652746248,
+      41.05974584889239
+     ],
+     "width": 932,
+     "height": 720,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "off_season",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 8,
+      "stable_px": 0,
+      "season_px": 0,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 0,
+      "total_counties": 16
+     },
+     "threshold": 0.01,
+     "png_bytes": 1568
+    },
     "13": {
      "prov": "13",
      "file": "crops/spring_wheat/13.png",
@@ -3475,7 +3528,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2353,
+      "prior_px": 29929,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3490,6 +3543,59 @@
      },
      "threshold": 0.01,
      "png_bytes": 12241
+    },
+    "14": {
+     "prov": "14",
+     "file": "crops/spring_wheat/14.png",
+     "bbox": [
+      110.22777693788417,
+      34.58289265039074,
+      114.56214818376078,
+      40.74533549945056
+     ],
+     "width": 1930,
+     "height": 2744,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "off_season",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 2,
+      "stable_px": 0,
+      "season_px": 0,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 0,
+      "total_counties": 117
+     },
+     "threshold": 0.01,
+     "png_bytes": 8686
     },
     "15": {
      "prov": "15",
@@ -3528,7 +3634,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 100271,
+      "prior_px": 181154,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3581,7 +3687,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 4,
+      "prior_px": 11,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3596,6 +3702,165 @@
      },
      "threshold": 0.01,
      "png_bytes": 9406
+    },
+    "22": {
+     "prov": "22",
+     "file": "crops/spring_wheat/22.png",
+     "bbox": [
+      121.63413525799162,
+      40.8553791217552,
+      131.311236656169,
+      46.30141553172972
+     ],
+     "width": 4309,
+     "height": 2425,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "off_season",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 1,
+      "stable_px": 0,
+      "season_px": 0,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 0,
+      "total_counties": 60
+     },
+     "threshold": 0.01,
+     "png_bytes": 15706
+    },
+    "23": {
+     "prov": "23",
+     "file": "crops/spring_wheat/23.png",
+     "bbox": [
+      121.18273182772155,
+      43.42231504612669,
+      135.08865242589152,
+      53.559803027415334
+     ],
+     "width": 6192,
+     "height": 4514,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "off_season",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 15,
+      "stable_px": 0,
+      "season_px": 0,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 0,
+      "total_counties": 121
+     },
+     "threshold": 0.01,
+     "png_bytes": 34682
+    },
+    "61": {
+     "prov": "61",
+     "file": "crops/spring_wheat/61.png",
+     "bbox": [
+      105.48916381415377,
+      31.710529529418615,
+      111.2473647853598,
+      39.584262994726096
+     ],
+     "width": 2564,
+     "height": 3506,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "off_season",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 5,
+      "stable_px": 0,
+      "season_px": 0,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 0,
+      "total_counties": 107
+     },
+     "threshold": 0.01,
+     "png_bytes": 13702
     },
     "62": {
      "prov": "62",
@@ -3634,7 +3899,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 220609,
+      "prior_px": 189246,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3687,7 +3952,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 122236,
+      "prior_px": 122384,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3740,7 +4005,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 41915,
+      "prior_px": 25942,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3793,7 +4058,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 88178,
+      "prior_px": 85542,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3813,7 +4078,7 @@
    "national_valid_px": 0,
    "national_mean_p": null,
    "national_bytes": 8312,
-   "province_count": 7,
+   "province_count": 12,
    "total_valid_px": 0,
    "mean_p": null
   },
@@ -3874,7 +4139,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 111719,
+      "prior_px": 111609,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3927,7 +4192,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 310557,
+      "prior_px": 310511,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -3980,7 +4245,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 559822,
+      "prior_px": 559602,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4033,7 +4298,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1665499,
+      "prior_px": 1665250,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4086,7 +4351,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 61681,
+      "prior_px": 61602,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4139,7 +4404,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1375005,
+      "prior_px": 1374566,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4192,7 +4457,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 515609,
+      "prior_px": 515212,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4245,7 +4510,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1364891,
+      "prior_px": 1364587,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4298,7 +4563,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 503798,
+      "prior_px": 503610,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4351,7 +4616,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1170339,
+      "prior_px": 1170273,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4404,7 +4669,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 79637,
+      "prior_px": 79611,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4457,7 +4722,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 443411,
+      "prior_px": 443241,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4510,7 +4775,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1587665,
+      "prior_px": 1587333,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4563,7 +4828,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1974299,
+      "prior_px": 1973967,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4616,7 +4881,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 461652,
+      "prior_px": 461522,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4669,7 +4934,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 810115,
+      "prior_px": 809812,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4722,7 +4987,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2356735,
+      "prior_px": 2356268,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4775,7 +5040,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1181556,
+      "prior_px": 1181198,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4828,7 +5093,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1511150,
+      "prior_px": 1510863,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4881,7 +5146,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 256308,
+      "prior_px": 256300,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -4934,7 +5199,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 27257,
+      "prior_px": 27253,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5015,7 +5280,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 179558,
+      "prior_px": 179523,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5068,7 +5333,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 317830,
+      "prior_px": 317821,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5121,7 +5386,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 209424,
+      "prior_px": 209338,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5174,7 +5439,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1229965,
+      "prior_px": 1229909,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5227,7 +5492,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 413191,
+      "prior_px": 413122,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5280,7 +5545,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1558249,
+      "prior_px": 1558043,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5319,7 +5584,7 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 348,
+     "valid_px": 346,
      "mean_p": -0.100859,
      "class_px": [
       146,
@@ -5338,9 +5603,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 952983,
+      "prior_px": 952805,
       "stable_px": 348,
-      "season_px": 49711,
+      "season_px": 49524,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -5352,7 +5617,7 @@
       "total_counties": 124
      },
      "threshold": 0.01,
-     "png_bytes": 34199
+     "png_bytes": 34186
     },
     "45": {
      "prov": "45",
@@ -5391,7 +5656,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1045207,
+      "prior_px": 1045018,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5449,9 +5714,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 123901,
+      "prior_px": 123841,
       "stable_px": 4874,
-      "season_px": 26149,
+      "season_px": 26090,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -5463,15 +5728,15 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 64662
+     "png_bytes": 64661
     }
    },
    "national_valid_px": 63,
-   "national_prior_nodata_px": 877,
+   "national_prior_nodata_px": 876,
    "national_mean_p": 0.11475,
-   "national_bytes": 9384,
+   "national_bytes": 9382,
    "province_count": 9,
-   "total_valid_px": 5222,
+   "total_valid_px": 5220,
    "mean_p": 0.175183
   },
   "maize": {
@@ -5531,7 +5796,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 42522,
+      "prior_px": 42511,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5584,7 +5849,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 53974,
+      "prior_px": 53844,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5637,7 +5902,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1267361,
+      "prior_px": 1266872,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5690,7 +5955,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 366827,
+      "prior_px": 366780,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5743,7 +6008,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1572287,
+      "prior_px": 1571591,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5796,7 +6061,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1335815,
+      "prior_px": 1335571,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5849,7 +6114,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1781832,
+      "prior_px": 1781558,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -5902,7 +6167,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2609260,
+      "prior_px": 2609133,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6008,7 +6273,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 465592,
+      "prior_px": 465457,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6061,7 +6326,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 18340,
+      "prior_px": 18338,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6114,7 +6379,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 657564,
+      "prior_px": 657223,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6167,7 +6432,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 89530,
+      "prior_px": 89503,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6220,7 +6485,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 66036,
+      "prior_px": 66029,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6273,7 +6538,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1618636,
+      "prior_px": 1618388,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6326,7 +6591,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1721097,
+      "prior_px": 1720454,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6379,7 +6644,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 123199,
+      "prior_px": 123080,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6538,7 +6803,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 3865,
+      "prior_px": 3864,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6644,7 +6909,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 105525,
+      "prior_px": 105517,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6697,7 +6962,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 19936,
+      "prior_px": 19929,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6750,7 +7015,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 221406,
+      "prior_px": 221379,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6803,7 +7068,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 184960,
+      "prior_px": 184941,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6856,7 +7121,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 244824,
+      "prior_px": 244804,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6909,7 +7174,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 365,
+      "prior_px": 362,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -6962,7 +7227,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 56193,
+      "prior_px": 56182,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7015,7 +7280,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 239658,
+      "prior_px": 239657,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7096,7 +7361,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 30,
+      "prior_px": 29,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7202,7 +7467,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 127724,
+      "prior_px": 127694,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7255,7 +7520,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 614591,
+      "prior_px": 614562,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7308,7 +7573,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 585138,
+      "prior_px": 584843,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7361,7 +7626,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 316799,
+      "prior_px": 316755,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7414,7 +7679,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 882843,
+      "prior_px": 882704,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7467,7 +7732,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 2766856,
+      "prior_px": 2766677,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7573,7 +7838,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 410065,
+      "prior_px": 409997,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7679,7 +7944,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 550432,
+      "prior_px": 550179,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7785,7 +8050,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 869763,
+      "prior_px": 869628,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7838,7 +8103,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 1013094,
+      "prior_px": 1012919,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7891,7 +8156,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 239563,
+      "prior_px": 239491,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7944,7 +8209,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 5605,
+      "prior_px": 5604,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -7997,9 +8262,9 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 241,
+      "prior_px": 240,
       "stable_px": 0,
-      "season_px": 1,
+      "season_px": 0,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -8050,7 +8315,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 111856,
+      "prior_px": 111836,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -8103,7 +8368,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 107657,
+      "prior_px": 107639,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -8156,7 +8421,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 88614,
+      "prior_px": 88602,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -8214,9 +8479,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 254037,
+      "prior_px": 254024,
       "stable_px": 271,
-      "season_px": 780,
+      "season_px": 766,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -8267,7 +8532,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 568235,
+      "prior_px": 568183,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -8320,7 +8585,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 7521,
+      "prior_px": 7513,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -8418,713 +8683,17 @@
    },
    "national_file": "crops/rapeseed/national.png",
    "provinces": {
-    "31": {
-     "prov": "31",
-     "file": "crops/rapeseed/31.png",
+    "11": {
+     "prov": "11",
+     "file": "crops/rapeseed/11.png",
      "bbox": [
-      120.85709253722824,
-      30.693187470153273,
-      122.11473393499556,
-      31.86773470413953
+      115.41330191546402,
+      39.44277833747727,
+      117.50637652746248,
+      41.05974584889239
      ],
-     "width": 560,
-     "height": 523,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 2071,
-     "mean_p": 0.283003,
-     "class_px": [
-      184,
-      326,
-      1561
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 2071,
-      "removed_px": 0,
-      "winsorized_px": 136,
-      "winsorized_ratio": 0.0657,
-      "trim_counties": 9
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 3471,
-      "stable_px": 2071,
-      "season_px": 3471,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 16,
-      "total_counties": 16
-     },
-     "threshold": 0.01,
-     "png_bytes": 7801
-    },
-    "32": {
-     "prov": "32",
-     "file": "crops/rapeseed/32.png",
-     "bbox": [
-      116.35204138736891,
-      30.765052692882833,
-      121.95528297206434,
-      35.14209391475513
-     ],
-     "width": 2495,
-     "height": 1949,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 232382,
-     "mean_p": 0.221161,
-     "class_px": [
-      14743,
-      54043,
-      163596
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 232382,
-      "removed_px": 0,
-      "winsorized_px": 12432,
-      "winsorized_ratio": 0.0535,
-      "trim_counties": 82
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 332760,
-      "stable_px": 232382,
-      "season_px": 332760,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 95,
-      "total_counties": 95
-     },
-     "threshold": 0.01,
-     "png_bytes": 425878
-    },
-    "33": {
-     "prov": "33",
-     "file": "crops/rapeseed/33.png",
-     "bbox": [
-      118.0273993922518,
-      27.167299979984204,
-      122.83563195050145,
-      31.182769299998405
-     ],
-     "width": 2141,
-     "height": 1788,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 11358,
-     "mean_p": 0.232803,
-     "class_px": [
-      2199,
-      1630,
-      7529
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 11358,
-      "removed_px": 0,
-      "winsorized_px": 569,
-      "winsorized_ratio": 0.0501,
-      "trim_counties": 53
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 78304,
-      "stable_px": 11358,
-      "season_px": 78304,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 90,
-      "total_counties": 90
-     },
-     "threshold": 0.01,
-     "png_bytes": 84587
-    },
-    "34": {
-     "prov": "34",
-     "file": "crops/rapeseed/34.png",
-     "bbox": [
-      114.87431274499232,
-      29.395121884600584,
-      119.64661269187721,
-      34.6547578731203
-     ],
-     "width": 2125,
-     "height": 2342,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 34464,
-     "mean_p": 0.344655,
-     "class_px": [
-      2707,
-      6142,
-      25615
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 34464,
-      "removed_px": 0,
-      "winsorized_px": 1751,
-      "winsorized_ratio": 0.0508,
-      "trim_counties": 68
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 195569,
-      "stable_px": 34464,
-      "season_px": 195569,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 104,
-      "total_counties": 104
-     },
-     "threshold": 0.01,
-     "png_bytes": 197502
-    },
-    "35": {
-     "prov": "35",
-     "file": "crops/rapeseed/35.png",
-     "bbox": [
-      115.84673904005169,
-      23.571793055295878,
-      120.51124115284223,
-      28.312651967236576
-     ],
-     "width": 2077,
-     "height": 2111,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 332,
-     "mean_p": 0.1071,
-     "class_px": [
-      66,
-      72,
-      194
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 332,
-      "removed_px": 0,
-      "winsorized_px": 14,
-      "winsorized_ratio": 0.0422,
-      "trim_counties": 5
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 3111,
-      "stable_px": 332,
-      "season_px": 3111,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 84,
-      "total_counties": 84
-     },
-     "threshold": 0.01,
-     "png_bytes": 12603
-    },
-    "36": {
-     "prov": "36",
-     "file": "crops/rapeseed/36.png",
-     "bbox": [
-      113.57175558301903,
-      24.485828856887476,
-      118.48104861073215,
-      30.082333076952008
-     ],
-     "width": 2186,
-     "height": 2492,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 7244,
-     "mean_p": 0.483502,
-     "class_px": [
-      187,
-      723,
-      6334
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 7244,
-      "removed_px": 0,
-      "winsorized_px": 413,
-      "winsorized_ratio": 0.057,
-      "trim_counties": 17
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 149511,
-      "stable_px": 7244,
-      "season_px": 149511,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 100,
-      "total_counties": 100
-     },
-     "threshold": 0.01,
-     "png_bytes": 132573
-    },
-    "37": {
-     "prov": "37",
-     "file": "crops/rapeseed/37.png",
-     "bbox": [
-      114.80244752226275,
-      34.38526328788445,
-      122.69863886967323,
-      38.40073260789865
-     ],
-     "width": 3516,
-     "height": 1788,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 5513,
-     "mean_p": 0.790728,
-     "class_px": [
-      51,
-      109,
-      5353
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 5513,
-      "removed_px": 0,
-      "winsorized_px": 240,
-      "winsorized_ratio": 0.0435,
-      "trim_counties": 15
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 7478,
-      "stable_px": 5513,
-      "season_px": 7478,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 136,
-      "total_counties": 136
-     },
-     "threshold": 0.01,
-     "png_bytes": 19913
-    },
-    "41": {
-     "prov": "41",
-     "file": "crops/rapeseed/41.png",
-     "bbox": [
-      110.35354107766089,
-      31.382644450714995,
-      116.64848543112835,
-      36.37503164220916
-     ],
-     "width": 2803,
-     "height": 2223,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 11465,
-     "mean_p": 0.30554,
-     "class_px": [
-      1802,
-      1778,
-      7885
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 11465,
-      "removed_px": 0,
-      "winsorized_px": 306,
-      "winsorized_ratio": 0.0267,
-      "trim_counties": 49
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 32554,
-      "stable_px": 11465,
-      "season_px": 32554,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 157,
-      "total_counties": 157
-     },
-     "threshold": 0.01,
-     "png_bytes": 65105
-    },
-    "42": {
-     "prov": "42",
-     "file": "crops/rapeseed/42.png",
-     "bbox": [
-      108.36826429975679,
-      29.03579577095278,
-      116.12970835454934,
-      33.278089700207154
-     ],
-     "width": 3456,
-     "height": 1889,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 40345,
-     "mean_p": -0.115447,
-     "class_px": [
-      22642,
-      6621,
-      11082
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 40345,
-      "removed_px": 0,
-      "winsorized_px": 1692,
-      "winsorized_ratio": 0.0419,
-      "trim_counties": 51
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 331915,
-      "stable_px": 40345,
-      "season_px": 331915,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 103,
-      "total_counties": 103
-     },
-     "threshold": 0.01,
-     "png_bytes": 235204
-    },
-    "43": {
-     "prov": "43",
-     "file": "crops/rapeseed/43.png",
-     "bbox": [
-      108.78148933045176,
-      24.634050878767194,
-      114.25447519894986,
-      30.12949462936828
-     ],
-     "width": 2437,
-     "height": 2447,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 12076,
-     "mean_p": 0.027192,
-     "class_px": [
-      4646,
-      2832,
-      4598
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 12076,
-      "removed_px": 0,
-      "winsorized_px": 576,
-      "winsorized_ratio": 0.0477,
-      "trim_counties": 23
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 352947,
-      "stable_px": 12076,
-      "season_px": 352947,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 122,
-      "total_counties": 122
-     },
-     "threshold": 0.01,
-     "png_bytes": 229469
-    },
-    "44": {
-     "prov": "44",
-     "file": "crops/rapeseed/44.png",
-     "bbox": [
-      109.66408409709918,
-      20.216585469109518,
-      117.19196617802065,
-      25.521137221835207
-     ],
-     "width": 3352,
-     "height": 2362,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 63,
-     "mean_p": -0.094422,
-     "class_px": [
-      29,
-      11,
-      23
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 63,
-      "removed_px": 0,
-      "winsorized_px": 0,
-      "winsorized_ratio": 0.0,
-      "trim_counties": 1
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 1283,
-      "stable_px": 63,
-      "season_px": 1283,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 124,
-      "total_counties": 124
-     },
-     "threshold": 0.01,
-     "png_bytes": 13599
-    },
-    "45": {
-     "prov": "45",
-     "file": "crops/rapeseed/45.png",
-     "bbox": [
-      104.44487229636484,
-      21.018331860186176,
-      112.05809432927767,
-      26.388011471010532
-     ],
-     "width": 3390,
-     "height": 2391,
-     "res": 0.0022457882102987687,
-     "year": 2026,
-     "prev_year": 2025,
-     "window": "12-11~12-20",
-     "window_cur": [
-      "2026-12-11",
-      "2026-12-21"
-     ],
-     "window_prev": [
-      "2025-12-11",
-      "2025-12-21"
-     ],
-     "valid_px": 330,
-     "mean_p": 0.059073,
-     "class_px": [
-      88,
-      136,
-      106
-     ],
-     "trim": {
-      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": true,
-      "n_raw": 330,
-      "removed_px": 0,
-      "winsorized_px": 12,
-      "winsorized_ratio": 0.0364,
-      "trim_counties": 10
-     },
-     "no_data": false,
-     "masks": {
-      "stable": true,
-      "prior_px": 6761,
-      "stable_px": 330,
-      "season_px": 6761,
-      "new_px": null,
-      "reduced_px": null,
-      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
-     },
-     "season": {
-      "month": 12,
-      "xun": 2,
-      "active_counties": 111,
-      "total_counties": 111
-     },
-     "threshold": 0.01,
-     "png_bytes": 22279
-    },
-    "46": {
-     "prov": "46",
-     "file": "crops/rapeseed/46.png",
-     "bbox": [
-      108.61305521467935,
-      3.831314686769699,
-      117.86345685289999,
-      20.160440763852048
-     ],
-     "width": 4119,
-     "height": 7271,
+     "width": 932,
+     "height": 720,
      "res": 0.0022457882102987687,
      "year": 2026,
      "prev_year": 2025,
@@ -9151,9 +8720,990 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 7,
+      "prior_px": 3,
       "stable_px": 0,
-      "season_px": 7,
+      "season_px": 3,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 16,
+      "total_counties": 16
+     },
+     "threshold": 0.01,
+     "png_bytes": 1576
+    },
+    "13": {
+     "prov": "13",
+     "file": "crops/rapeseed/13.png",
+     "bbox": [
+      113.45722038429379,
+      36.04490077529524,
+      119.84873363080409,
+      42.61607707862944
+     ],
+     "width": 2846,
+     "height": 2926,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 5867,
+     "mean_p": 0.338295,
+     "class_px": [
+      321,
+      1137,
+      4409
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 5867,
+      "removed_px": 0,
+      "winsorized_px": 258,
+      "winsorized_ratio": 0.044,
+      "trim_counties": 35
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 9246,
+      "stable_px": 5867,
+      "season_px": 9246,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 167,
+      "total_counties": 167
+     },
+     "threshold": 0.01,
+     "png_bytes": 29557
+    },
+    "14": {
+     "prov": "14",
+     "file": "crops/rapeseed/14.png",
+     "bbox": [
+      110.22777693788417,
+      34.58289265039074,
+      114.56214818376078,
+      40.74533549945056
+     ],
+     "width": 1930,
+     "height": 2744,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 2321,
+     "mean_p": 0.710635,
+     "class_px": [
+      5,
+      72,
+      2245
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 2322,
+      "removed_px": 0,
+      "winsorized_px": 109,
+      "winsorized_ratio": 0.0469,
+      "trim_counties": 17
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 3631,
+      "stable_px": 2322,
+      "season_px": 3631,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 117,
+      "total_counties": 117
+     },
+     "threshold": 0.01,
+     "png_bytes": 16376
+    },
+    "15": {
+     "prov": "15",
+     "file": "crops/rapeseed/15.png",
+     "bbox": [
+      97.17076428320712,
+      37.40584843073629,
+      126.07630433796258,
+      53.33297841817516
+     ],
+     "width": 12871,
+     "height": 7092,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 426,
+     "mean_p": -0.203121,
+     "class_px": [
+      275,
+      131,
+      20
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 426,
+      "removed_px": 0,
+      "winsorized_px": 16,
+      "winsorized_ratio": 0.0376,
+      "trim_counties": 5
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 130159,
+      "stable_px": 426,
+      "season_px": 130159,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 103,
+      "total_counties": 103
+     },
+     "threshold": 0.01,
+     "png_bytes": 175906
+    },
+    "23": {
+     "prov": "23",
+     "file": "crops/rapeseed/23.png",
+     "bbox": [
+      121.18273182772155,
+      43.42231504612669,
+      135.08865242589152,
+      53.559803027415334
+     ],
+     "width": 6192,
+     "height": 4514,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "no_valid_s2_pixel",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 5,
+      "stable_px": 0,
+      "season_px": 5,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 121,
+      "total_counties": 121
+     },
+     "threshold": 0.01,
+     "png_bytes": 34868
+    },
+    "31": {
+     "prov": "31",
+     "file": "crops/rapeseed/31.png",
+     "bbox": [
+      120.85709253722824,
+      30.693187470153273,
+      122.11473393499556,
+      31.86773470413953
+     ],
+     "width": 560,
+     "height": 523,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 3832,
+     "mean_p": 0.225197,
+     "class_px": [
+      557,
+      667,
+      2608
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 3832,
+      "removed_px": 0,
+      "winsorized_px": 193,
+      "winsorized_ratio": 0.0504,
+      "trim_counties": 9
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 5931,
+      "stable_px": 3832,
+      "season_px": 5931,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 16,
+      "total_counties": 16
+     },
+     "threshold": 0.01,
+     "png_bytes": 11721
+    },
+    "32": {
+     "prov": "32",
+     "file": "crops/rapeseed/32.png",
+     "bbox": [
+      116.35204138736891,
+      30.765052692882833,
+      121.95528297206434,
+      35.14209391475513
+     ],
+     "width": 2495,
+     "height": 1949,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 239078,
+     "mean_p": 0.234157,
+     "class_px": [
+      15921,
+      52925,
+      170252
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 239099,
+      "removed_px": 0,
+      "winsorized_px": 13147,
+      "winsorized_ratio": 0.055,
+      "trim_counties": 83
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 320935,
+      "stable_px": 239098,
+      "season_px": 320935,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 95,
+      "total_counties": 95
+     },
+     "threshold": 0.01,
+     "png_bytes": 404619
+    },
+    "33": {
+     "prov": "33",
+     "file": "crops/rapeseed/33.png",
+     "bbox": [
+      118.0273993922518,
+      27.167299979984204,
+      122.83563195050145,
+      31.182769299998405
+     ],
+     "width": 2141,
+     "height": 1788,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 33127,
+     "mean_p": 0.296378,
+     "class_px": [
+      4869,
+      4154,
+      24105
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 33129,
+      "removed_px": 0,
+      "winsorized_px": 1722,
+      "winsorized_ratio": 0.052,
+      "trim_counties": 65
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 172990,
+      "stable_px": 33128,
+      "season_px": 172990,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 90,
+      "total_counties": 90
+     },
+     "threshold": 0.01,
+     "png_bytes": 148591
+    },
+    "34": {
+     "prov": "34",
+     "file": "crops/rapeseed/34.png",
+     "bbox": [
+      114.87431274499232,
+      29.395121884600584,
+      119.64661269187721,
+      34.6547578731203
+     ],
+     "width": 2125,
+     "height": 2342,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 74279,
+     "mean_p": 0.407054,
+     "class_px": [
+      4688,
+      10293,
+      59304
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 74285,
+      "removed_px": 0,
+      "winsorized_px": 3978,
+      "winsorized_ratio": 0.0536,
+      "trim_counties": 70
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 283720,
+      "stable_px": 74285,
+      "season_px": 283720,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 104,
+      "total_counties": 104
+     },
+     "threshold": 0.01,
+     "png_bytes": 270028
+    },
+    "35": {
+     "prov": "35",
+     "file": "crops/rapeseed/35.png",
+     "bbox": [
+      115.84673904005169,
+      23.571793055295878,
+      120.51124115284223,
+      28.312651967236576
+     ],
+     "width": 2077,
+     "height": 2111,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 1140,
+     "mean_p": 0.143451,
+     "class_px": [
+      191,
+      218,
+      731
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 1140,
+      "removed_px": 0,
+      "winsorized_px": 65,
+      "winsorized_ratio": 0.057,
+      "trim_counties": 11
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 12346,
+      "stable_px": 1140,
+      "season_px": 12346,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 84,
+      "total_counties": 84
+     },
+     "threshold": 0.01,
+     "png_bytes": 22857
+    },
+    "36": {
+     "prov": "36",
+     "file": "crops/rapeseed/36.png",
+     "bbox": [
+      113.57175558301903,
+      24.485828856887476,
+      118.48104861073215,
+      30.082333076952008
+     ],
+     "width": 2186,
+     "height": 2492,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 10612,
+     "mean_p": 0.467211,
+     "class_px": [
+      333,
+      1075,
+      9204
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 10612,
+      "removed_px": 0,
+      "winsorized_px": 572,
+      "winsorized_ratio": 0.0539,
+      "trim_counties": 17
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 285561,
+      "stable_px": 10612,
+      "season_px": 285561,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 100,
+      "total_counties": 100
+     },
+     "threshold": 0.01,
+     "png_bytes": 196275
+    },
+    "37": {
+     "prov": "37",
+     "file": "crops/rapeseed/37.png",
+     "bbox": [
+      114.80244752226275,
+      34.38526328788445,
+      122.69863886967323,
+      38.40073260789865
+     ],
+     "width": 3516,
+     "height": 1788,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 7295,
+     "mean_p": 0.79329,
+     "class_px": [
+      56,
+      67,
+      7174
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 7297,
+      "removed_px": 0,
+      "winsorized_px": 364,
+      "winsorized_ratio": 0.0499,
+      "trim_counties": 21
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 9414,
+      "stable_px": 7297,
+      "season_px": 9414,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 136,
+      "total_counties": 136
+     },
+     "threshold": 0.01,
+     "png_bytes": 21474
+    },
+    "41": {
+     "prov": "41",
+     "file": "crops/rapeseed/41.png",
+     "bbox": [
+      110.35354107766089,
+      31.382644450714995,
+      116.64848543112835,
+      36.37503164220916
+     ],
+     "width": 2803,
+     "height": 2223,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 52547,
+     "mean_p": 0.46595,
+     "class_px": [
+      5145,
+      5674,
+      41736
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 52555,
+      "removed_px": 0,
+      "winsorized_px": 1407,
+      "winsorized_ratio": 0.0268,
+      "trim_counties": 105
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 116823,
+      "stable_px": 52555,
+      "season_px": 116823,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 157,
+      "total_counties": 157
+     },
+     "threshold": 0.01,
+     "png_bytes": 167710
+    },
+    "42": {
+     "prov": "42",
+     "file": "crops/rapeseed/42.png",
+     "bbox": [
+      108.36826429975679,
+      29.03579577095278,
+      116.12970835454934,
+      33.278089700207154
+     ],
+     "width": 3456,
+     "height": 1889,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 70539,
+     "mean_p": 0.010496,
+     "class_px": [
+      32886,
+      9980,
+      27671
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 70537,
+      "removed_px": 0,
+      "winsorized_px": 2634,
+      "winsorized_ratio": 0.0373,
+      "trim_counties": 50
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 452817,
+      "stable_px": 70537,
+      "season_px": 452817,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 103,
+      "total_counties": 103
+     },
+     "threshold": 0.01,
+     "png_bytes": 269603
+    },
+    "43": {
+     "prov": "43",
+     "file": "crops/rapeseed/43.png",
+     "bbox": [
+      108.78148933045176,
+      24.634050878767194,
+      114.25447519894986,
+      30.12949462936828
+     ],
+     "width": 2437,
+     "height": 2447,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 16728,
+     "mean_p": -0.014189,
+     "class_px": [
+      7353,
+      3942,
+      5435
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 16730,
+      "removed_px": 0,
+      "winsorized_px": 834,
+      "winsorized_ratio": 0.0499,
+      "trim_counties": 24
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 631171,
+      "stable_px": 16730,
+      "season_px": 631171,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 122,
+      "total_counties": 122
+     },
+     "threshold": 0.01,
+     "png_bytes": 318540
+    },
+    "44": {
+     "prov": "44",
+     "file": "crops/rapeseed/44.png",
+     "bbox": [
+      109.66408409709918,
+      20.216585469109518,
+      117.19196617802065,
+      25.521137221835207
+     ],
+     "width": 3352,
+     "height": 2362,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 2388,
+     "mean_p": -0.046344,
+     "class_px": [
+      954,
+      584,
+      851
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 2389,
+      "removed_px": 0,
+      "winsorized_px": 118,
+      "winsorized_ratio": 0.0494,
+      "trim_counties": 21
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 14990,
+      "stable_px": 2389,
+      "season_px": 14990,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 124,
+      "total_counties": 124
+     },
+     "threshold": 0.01,
+     "png_bytes": 34511
+    },
+    "45": {
+     "prov": "45",
+     "file": "crops/rapeseed/45.png",
+     "bbox": [
+      104.44487229636484,
+      21.018331860186176,
+      112.05809432927767,
+      26.388011471010532
+     ],
+     "width": 3390,
+     "height": 2391,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 2875,
+     "mean_p": 0.025688,
+     "class_px": [
+      575,
+      1435,
+      865
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 2875,
+      "removed_px": 0,
+      "winsorized_px": 144,
+      "winsorized_ratio": 0.0501,
+      "trim_counties": 37
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 29547,
+      "stable_px": 2875,
+      "season_px": 29547,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 111,
+      "total_counties": 111
+     },
+     "threshold": 0.01,
+     "png_bytes": 55206
+    },
+    "46": {
+     "prov": "46",
+     "file": "crops/rapeseed/46.png",
+     "bbox": [
+      108.61305521467935,
+      3.831314686769699,
+      117.86345685289999,
+      20.160440763852048
+     ],
+     "width": 4119,
+     "height": 7271,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 112,
+     "mean_p": 0.159656,
+     "class_px": [
+      30,
+      24,
+      58
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 112,
+      "removed_px": 0,
+      "winsorized_px": 3,
+      "winsorized_ratio": 0.0268,
+      "trim_counties": 2
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 432,
+      "stable_px": 112,
+      "season_px": 432,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9165,7 +9715,7 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 44887
+     "png_bytes": 45967
     },
     "50": {
      "prov": "50",
@@ -9190,28 +9740,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 145,
-     "mean_p": -0.025106,
+     "valid_px": 217,
+     "mean_p": -0.062604,
      "class_px": [
-      43,
-      68,
-      34
+      78,
+      94,
+      45
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 145,
+      "n_raw": 217,
       "removed_px": 0,
-      "winsorized_px": 7,
-      "winsorized_ratio": 0.0483,
-      "trim_counties": 2
+      "winsorized_px": 8,
+      "winsorized_ratio": 0.0369,
+      "trim_counties": 3
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 64086,
-      "stable_px": 145,
-      "season_px": 64086,
+      "prior_px": 188899,
+      "stable_px": 217,
+      "season_px": 188899,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9223,7 +9773,7 @@
       "total_counties": 37
      },
      "threshold": 0.01,
-     "png_bytes": 66134
+     "png_bytes": 112839
     },
     "51": {
      "prov": "51",
@@ -9248,28 +9798,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 113212,
-     "mean_p": 0.388842,
+     "valid_px": 135477,
+     "mean_p": 0.373194,
      "class_px": [
-      4896,
-      11855,
-      96461
+      6171,
+      16493,
+      112815
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 113212,
+      "n_raw": 135479,
       "removed_px": 0,
-      "winsorized_px": 5770,
-      "winsorized_ratio": 0.051,
-      "trim_counties": 78
+      "winsorized_px": 7847,
+      "winsorized_ratio": 0.0579,
+      "trim_counties": 84
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 608851,
-      "stable_px": 113212,
-      "season_px": 608851,
+      "prior_px": 842556,
+      "stable_px": 135479,
+      "season_px": 842556,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9281,7 +9831,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 451435
+     "png_bytes": 510287
     },
     "52": {
      "prov": "52",
@@ -9306,28 +9856,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1336,
-     "mean_p": 0.21948,
+     "valid_px": 2808,
+     "mean_p": 0.092986,
      "class_px": [
-      204,
-      248,
-      884
+      852,
+      554,
+      1403
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 1336,
+      "n_raw": 2809,
       "removed_px": 0,
-      "winsorized_px": 55,
-      "winsorized_ratio": 0.0412,
-      "trim_counties": 17
+      "winsorized_px": 110,
+      "winsorized_ratio": 0.0392,
+      "trim_counties": 24
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 145029,
-      "stable_px": 1336,
-      "season_px": 145029,
+      "prior_px": 473118,
+      "stable_px": 2809,
+      "season_px": 473118,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9339,7 +9889,7 @@
       "total_counties": 88
      },
      "threshold": 0.01,
-     "png_bytes": 129934
+     "png_bytes": 272182
     },
     "53": {
      "prov": "53",
@@ -9364,28 +9914,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 54576,
-     "mean_p": 0.035046,
+     "valid_px": 124999,
+     "mean_p": 0.032675,
      "class_px": [
-      10146,
-      29762,
-      14668
+      24401,
+      69827,
+      30774
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 54576,
+      "n_raw": 125002,
       "removed_px": 0,
-      "winsorized_px": 2905,
-      "winsorized_ratio": 0.0532,
-      "trim_counties": 104
+      "winsorized_px": 6514,
+      "winsorized_ratio": 0.0521,
+      "trim_counties": 115
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 122846,
-      "stable_px": 54576,
-      "season_px": 122846,
+      "prior_px": 285050,
+      "stable_px": 125002,
+      "season_px": 285050,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9397,7 +9947,65 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 172221
+     "png_bytes": 354610
+    },
+    "54": {
+     "prov": "54",
+     "file": "crops/rapeseed/54.png",
+     "bbox": [
+      78.39148326868882,
+      26.857381206962977,
+      99.11337108511556,
+      36.485075264513796
+     ],
+     "width": 9227,
+     "height": 4287,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 2,
+     "mean_p": -0.134387,
+     "class_px": [
+      2,
+      0,
+      0
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 2,
+      "removed_px": 0,
+      "winsorized_px": 0,
+      "winsorized_ratio": 0.0,
+      "trim_counties": 0
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 11,
+      "stable_px": 2,
+      "season_px": 11,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 74,
+      "total_counties": 74
+     },
+     "threshold": 0.01,
+     "png_bytes": 48607
     },
     "61": {
      "prov": "61",
@@ -9422,28 +10030,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 6122,
-     "mean_p": 0.296994,
+     "valid_px": 15477,
+     "mean_p": 0.371857,
      "class_px": [
-      392,
-      920,
-      4810
+      1049,
+      2092,
+      12338
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 6122,
+      "n_raw": 15479,
       "removed_px": 0,
-      "winsorized_px": 341,
-      "winsorized_ratio": 0.0557,
-      "trim_counties": 8
+      "winsorized_px": 789,
+      "winsorized_ratio": 0.051,
+      "trim_counties": 19
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 20090,
-      "stable_px": 6122,
-      "season_px": 20090,
+      "prior_px": 136889,
+      "stable_px": 15479,
+      "season_px": 136889,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9455,7 +10063,7 @@
       "total_counties": 107
      },
      "threshold": 0.01,
-     "png_bytes": 37568
+     "png_bytes": 100993
     },
     "62": {
      "prov": "62",
@@ -9480,28 +10088,28 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 11,
-     "mean_p": -0.14912,
+     "valid_px": 3672,
+     "mean_p": -0.094745,
      "class_px": [
-      7,
-      3,
-      1
+      1380,
+      1572,
+      720
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
-      "applied": false,
-      "n_raw": 11,
+      "applied": true,
+      "n_raw": 3672,
       "removed_px": 0,
-      "winsorized_px": 0,
-      "winsorized_ratio": 0.0,
-      "trim_counties": 0
+      "winsorized_px": 142,
+      "winsorized_ratio": 0.0387,
+      "trim_counties": 25
      },
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 41,
-      "stable_px": 11,
-      "season_px": 41,
+      "prior_px": 34891,
+      "stable_px": 3672,
+      "season_px": 34891,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9513,7 +10121,65 @@
       "total_counties": 90
      },
      "threshold": 0.01,
-     "png_bytes": 42524
+     "png_bytes": 87477
+    },
+    "63": {
+     "prov": "63",
+     "file": "crops/rapeseed/63.png",
+     "bbox": [
+      89.40033707557339,
+      31.600485907113974,
+      103.07269569987228,
+      39.2137079400268
+     ],
+     "width": 6088,
+     "height": 3390,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 4376,
+     "mean_p": -0.452222,
+     "class_px": [
+      3864,
+      448,
+      64
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 4376,
+      "removed_px": 0,
+      "winsorized_px": 174,
+      "winsorized_ratio": 0.0398,
+      "trim_counties": 22
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 91342,
+      "stable_px": 4376,
+      "season_px": 91342,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 45,
+      "total_counties": 45
+     },
+     "threshold": 0.01,
+     "png_bytes": 86319
     },
     "64": {
      "prov": "64",
@@ -9538,28 +10204,23 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1,
-     "mean_p": -0.620553,
-     "class_px": [
-      1,
-      0,
-      0
-     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "no_valid_s2_pixel",
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": false,
-      "n_raw": 1,
+      "n_raw": 0,
       "removed_px": 0,
-      "winsorized_px": 0,
-      "winsorized_ratio": 0.0,
-      "trim_counties": 0
+      "removed_ratio": 0.0
      },
-     "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 6,
-      "stable_px": 1,
-      "season_px": 6,
+      "prior_px": 38,
+      "stable_px": 0,
+      "season_px": 38,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9571,16 +10232,127 @@
       "total_counties": 22
      },
      "threshold": 0.01,
-     "png_bytes": 5453
+     "png_bytes": 5368
+    },
+    "65": {
+     "prov": "65",
+     "file": "crops/rapeseed/65.png",
+     "bbox": [
+      73.4979107584478,
+      34.335855947257876,
+      96.38698419781285,
+      49.18276180554304
+     ],
+     "width": 10192,
+     "height": 6611,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 0,
+     "mean_p": null,
+     "class_px": null,
+     "no_data": true,
+     "reason": "no_valid_s2_pixel",
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": false,
+      "n_raw": 0,
+      "removed_px": 0,
+      "removed_ratio": 0.0
+     },
+     "masks": {
+      "stable": true,
+      "prior_px": 18466,
+      "stable_px": 0,
+      "season_px": 18466,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 108,
+      "total_counties": 108
+     },
+     "threshold": 0.01,
+     "png_bytes": 91638
+    },
+    "71": {
+     "prov": "71",
+     "file": "crops/rapeseed/71.png",
+     "bbox": [
+      119.41754229442672,
+      21.90092662683359,
+      124.59408411916539,
+      25.961311711053767
+     ],
+     "width": 2305,
+     "height": 1808,
+     "res": 0.0022457882102987687,
+     "year": 2026,
+     "prev_year": 2025,
+     "window": "12-11~12-20",
+     "window_cur": [
+      "2026-12-11",
+      "2026-12-21"
+     ],
+     "window_prev": [
+      "2025-12-11",
+      "2025-12-21"
+     ],
+     "valid_px": 3989,
+     "mean_p": -0.039377,
+     "class_px": [
+      1395,
+      1850,
+      745
+     ],
+     "trim": {
+      "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
+      "applied": true,
+      "n_raw": 3990,
+      "removed_px": 0,
+      "winsorized_px": 234,
+      "winsorized_ratio": 0.0586,
+      "trim_counties": 9
+     },
+     "no_data": false,
+     "masks": {
+      "stable": true,
+      "prior_px": 51949,
+      "stable_px": 3990,
+      "season_px": 51949,
+      "new_px": null,
+      "reduced_px": null,
+      "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
+     },
+     "season": {
+      "month": 12,
+      "xun": 2,
+      "active_counties": 20,
+      "total_counties": 20
+     },
+     "threshold": 0.01,
+     "png_bytes": 46030
     }
    },
-   "national_valid_px": 6752,
-   "national_prior_nodata_px": 24486,
-   "national_mean_p": 0.229678,
-   "national_bytes": 46343,
-   "province_count": 20,
-   "total_valid_px": 533046,
-   "mean_p": 0.228173
+   "national_valid_px": 10318,
+   "national_prior_nodata_px": 47726,
+   "national_mean_p": 0.237767,
+   "national_bytes": 69556,
+   "province_count": 29,
+   "total_valid_px": 814183,
+   "mean_p": 0.238876
   },
   "sugarcane": {
    "key": "sugarcane",
@@ -9842,7 +10614,7 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 1053,
+     "valid_px": 1050,
      "mean_p": -0.128528,
      "class_px": [
       536,
@@ -9861,9 +10633,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 79493,
+      "prior_px": 79487,
       "stable_px": 1053,
-      "season_px": 79493,
+      "season_px": 79487,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9875,7 +10647,7 @@
       "total_counties": 124
      },
      "threshold": 0.01,
-     "png_bytes": 60268
+     "png_bytes": 60267
     },
     "45": {
      "prov": "45",
@@ -9900,17 +10672,17 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 56638,
-     "mean_p": 0.024397,
+     "valid_px": 56584,
+     "mean_p": 0.0244,
      "class_px": [
       11331,
-      30187,
-      15120
+      30188,
+      15121
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 56638,
+      "n_raw": 56640,
       "removed_px": 0,
       "winsorized_px": 3236,
       "winsorized_ratio": 0.0571,
@@ -9919,9 +10691,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 478778,
-      "stable_px": 56638,
-      "season_px": 478778,
+      "prior_px": 478768,
+      "stable_px": 56640,
+      "season_px": 478768,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9933,7 +10705,7 @@
       "total_counties": 111
      },
      "threshold": 0.01,
-     "png_bytes": 291642
+     "png_bytes": 291643
     },
     "46": {
      "prov": "46",
@@ -9977,9 +10749,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 51553,
+      "prior_px": 51537,
       "stable_px": 2955,
-      "season_px": 51553,
+      "season_px": 51537,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -9991,7 +10763,7 @@
       "total_counties": 26
      },
      "threshold": 0.01,
-     "png_bytes": 90243
+     "png_bytes": 90237
     },
     "51": {
      "prov": "51",
@@ -10016,7 +10788,7 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 3674,
+     "valid_px": 3670,
      "mean_p": -0.004318,
      "class_px": [
       801,
@@ -10035,9 +10807,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 8583,
+      "prior_px": 8575,
       "stable_px": 3674,
-      "season_px": 8583,
+      "season_px": 8575,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -10049,7 +10821,7 @@
       "total_counties": 183
      },
      "threshold": 0.01,
-     "png_bytes": 42582
+     "png_bytes": 42586
     },
     "52": {
      "prov": "52",
@@ -10093,9 +10865,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 498,
+      "prior_px": 495,
       "stable_px": 2,
-      "season_px": 498,
+      "season_px": 495,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -10132,17 +10904,17 @@
       "2025-12-11",
       "2025-12-21"
      ],
-     "valid_px": 133791,
-     "mean_p": 0.010161,
+     "valid_px": 133646,
+     "mean_p": 0.010156,
      "class_px": [
       28866,
-      83739,
-      21186
+      83740,
+      21185
      ],
      "trim": {
       "method": "逐县均值±2σ 缩尾（winsorize，保留像元）",
       "applied": true,
-      "n_raw": 133791,
+      "n_raw": 133792,
       "removed_px": 0,
       "winsorized_px": 7694,
       "winsorized_ratio": 0.0575,
@@ -10151,9 +10923,9 @@
      "no_data": false,
      "masks": {
       "stable": true,
-      "prior_px": 515645,
+      "prior_px": 515612,
       "stable_px": 133791,
-      "season_px": 515645,
+      "season_px": 515612,
       "new_px": null,
       "reduced_px": null,
       "note": "缺少 2025/2026 年度作物分布图，无法构建年度 Mt/Mb 的新增/减少掩膜；当前以稳定种植区先验作为稳定掩膜，不对新增/减少面积作估算"
@@ -10165,16 +10937,16 @@
       "total_counties": 129
      },
      "threshold": 0.01,
-     "png_bytes": 494095
+     "png_bytes": 494096
     }
    },
    "national_valid_px": 2525,
    "national_prior_nodata_px": 11687,
-   "national_mean_p": 0.014268,
-   "national_bytes": 25684,
+   "national_mean_p": 0.014272,
+   "national_bytes": 25682,
    "province_count": 10,
-   "total_valid_px": 198114,
-   "mean_p": 0.014869
+   "total_valid_px": 197908,
+   "mean_p": 0.014867
   },
   "cotton": {
    "key": "cotton",
@@ -10233,7 +11005,7 @@
      },
      "masks": {
       "stable": true,
-      "prior_px": 844954,
+      "prior_px": 844948,
       "stable_px": 0,
       "season_px": 0,
       "new_px": null,
@@ -10258,7 +11030,7 @@
    "mean_p": null
   }
  },
- "crop_pixel_generated_at": "2026-12-28T07:34:14+00:00",
+ "crop_pixel_generated_at": "2026-12-28T09:24:49+00:00",
  "crop_pixel_mask": "稳定种植区先验（CN_Wheat10 2024 10 m 冬小麦按 250 m 块内占比 / NESDC 10m水稻 / 清华 CCOM / XJ_COTTON10 新疆棉花 / 甘蔗多源一致性，250 m 占比≥1%）",
  "crop_pixel_threshold": 0.01,
  "crop_pixel_formula": "P = NDVI_cur_max / NDVI_prev_max - 1",
@@ -10277,5 +11049,5 @@
  },
  "crop_pixel_season_gate": "按县级物候表（当月无记录时回退到随纬度平移的作物农事历）判定生长期；非生长期县不计算长势同比、不参与统计",
  "admin_index": "admin_index.json",
- "admin_generated_at": "2026-12-28T07:35:22+00:00"
+ "admin_generated_at": "2026-12-28T09:27:14+00:00"
 }
