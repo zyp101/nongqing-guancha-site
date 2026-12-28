@@ -17,7 +17,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: deploy-static-site
+  # 与 publish-admin-static 共用同一组，避免两个工作流同时提交 main 互相覆盖
+  group: public-site-publish
   cancel-in-progress: false
 
 jobs:
@@ -33,13 +34,29 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 publish_guard.py bump --public-dir public
-          if git diff --quiet -- public; then
-            echo "快照版本无变化"
-          else
+          pushed=0
+          for attempt in 1 2 3; do
+            # 始终基于远端最新 main 重新 bump，避免与后台静态页等其他提交互相覆盖
+            git fetch origin main
+            git reset --hard origin/main
+            python3 publish_guard.py bump --public-dir public
+            if git diff --quiet -- public; then
+              echo "快照版本无变化"
+              pushed=1
+              break
+            fi
             git add public
             git commit -m "chore(snapshot): 自动刷新版本与健康快照 [skip ci]"
-            git push origin HEAD:main
+            if git push origin HEAD:main; then
+              pushed=1
+              break
+            fi
+            echo "push 冲突，等待后基于最新 main 重试（第 ${attempt} 次）"
+            sleep 4
+          done
+          if [ "$pushed" != "1" ]; then
+            echo "自动 bump 提交连续 3 次冲突，停止部署" >&2
+            exit 1
           fi
 
       - name: 校验资源版本与快照内容指纹

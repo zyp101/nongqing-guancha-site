@@ -15,7 +15,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-admin-static
+  # 与 deploy-static-site 共用同一组，避免同时提交 main 互相覆盖
+  group: public-site-publish
   cancel-in-progress: false
 
 jobs:
