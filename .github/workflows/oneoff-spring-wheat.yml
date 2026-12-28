@@ -9,7 +9,9 @@ jobs:
       - name: deps
         run: |
           python3 -m pip install --quiet --only-binary=:all: rasterio
-          python3 -c "import rasterio; print('rasterio', rasterio.__version__)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin
+          gdalinfo --version
           which gdalwarp gdalinfo 7z
       - name: download and extract SW_H
         run: |
@@ -18,6 +20,7 @@ jobs:
           ls -lh /tmp/w2024.rar
           7z e -y /tmp/w2024.rar "CN-Wheat10_2024/CN-Wheat10_2024_SW_H.tif" -o/tmp
           ls -lh /tmp/CN-Wheat10_2024_SW_H.tif
+          gdalinfo /tmp/CN-Wheat10_2024_SW_H.tif | head -n 35
       - name: build province arrays
         run: python3 scripts/oneoff_build_spring_wheat.py
       - name: upload
