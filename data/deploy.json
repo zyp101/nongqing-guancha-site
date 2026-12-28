@@ -1,8 +1,8 @@
 {
-  "artifact_sha256": "6fe4065332af979794652a69be5e234018e0395240061a2830093ec6fe1c7c46",
-  "published_at": "2026-12-28T11:37:45+00:00",
-  "publisher": "github-admin-static",
+  "artifact_sha256": "1625c506e882782a2c9368f383e80a2d05d73721f5b8d67ef4a61ef1f02e5c0f",
+  "published_at": "2026-12-28T13:07:47+00:00",
+  "publisher": "github-primary",
   "schema": 1,
-  "snapshot_id": "6fe4065332af9797",
-  "source_commit": "e5382560e5d5dee410806e0253f5d425b9f7f5b0"
+  "snapshot_id": "1625c506e882782a",
+  "source_commit": "2c9843b4d4e6b56a3a1a84fc80f75b18046bd257"
 }
