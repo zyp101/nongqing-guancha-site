@@ -1,0 +1,28 @@
+name: oneoff build spring wheat 250m
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          python3 -m pip install --quiet rasterio==1.4.3 numpy
+          gdalinfo --version
+          which 7z
+      - name: download and extract SW_H
+        run: |
+          set -e
+          curl -sS -L --max-time 900 -o /tmp/w2024.rar "https://figshare.com/ndownloader/files/53955743"
+          ls -lh /tmp/w2024.rar
+          7z e -y /tmp/w2024.rar "CN-Wheat10_2024/CN-Wheat10_2024_SW_H.tif" -o/tmp
+          ls -lh /tmp/CN-Wheat10_2024_SW_H.tif
+      - name: build province arrays
+        run: python3 scripts/oneoff_build_spring_wheat.py
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: sw250-prov
+          path: /tmp/sw250_prov.tar.gz
+          retention-days: 7
