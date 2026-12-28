@@ -10272,5 +10272,5 @@
  },
  "crop_pixel_season_gate": "按县级物候表（当月无记录时回退到随纬度平移的作物农事历）判定生长期；非生长期县不计算长势同比、不参与统计",
  "admin_index": "admin_index.json",
- "admin_generated_at": "2026-12-27T23:37:01+00:00"
+ "admin_generated_at": "2026-12-28T07:30:14+00:00"
 }
