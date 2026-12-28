@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """One-off: aggregate CN-Wheat10 2024 10 m SW_H to province 250 m percent arrays."""
-import json, math, os, subprocess, time
+import json, math, os, subprocess, time, urllib.request
 import numpy as np
 import rasterio
 from rasterio.transform import from_origin
@@ -57,7 +57,14 @@ def main():
             dst.write(np.rint(a * 100.0).astype('uint8'), 1, window=win)
     log('u8 done', round(time.time()-t0,1), 's', os.path.getsize(u8)/1e6, 'MB')
 
-    meta = json.load(open('data/pixel-growth/meta.json', encoding='utf-8'))
+    metap = 'data/pixel-growth/meta.json'
+    if not os.path.exists(metap):
+        os.makedirs(os.path.dirname(metap), exist_ok=True)
+        url = 'https://zyp101.github.io/nongqing-guancha-site/data/pixel-growth/meta.json'
+        data = urllib.request.urlopen(url, timeout=60).read()
+        open(metap, 'wb').write(data)
+        log('meta downloaded', len(data))
+    meta = json.load(open(metap, encoding='utf-8'))
     provs = meta['provinces']
     outdir = '/tmp/sw250_prov'
     os.makedirs(outdir, exist_ok=True)
