@@ -3,12 +3,13 @@ on: workflow_dispatch
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: probe
+      - name: inspect rar
         run: |
-          for id in 53955743 53954525 70580223 70575471; do
-            echo "== $id"
-            curl -sS -I -L --max-time 30 "https://figshare.com/ndownloader/files/$id" | head -n 12
-          done
-          echo "== api"
-          curl -sS --max-time 30 "https://api.figshare.com/v2/articles/28852220/versions/2" | head -c 2000
+          set -e
+          which 7z || true
+          curl -sS -L --max-time 600 -o /tmp/w.rar "https://figshare.com/ndownloader/files/53955743"
+          ls -lh /tmp/w.rar
+          md5sum /tmp/w.rar
+          if which 7z >/dev/null; then 7z l /tmp/w.rar | head -n 120; else echo no7z; fi
