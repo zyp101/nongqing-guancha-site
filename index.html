@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>农情观察 · 分作物像元级长势监测</title>
   <meta name="description" content="农情观察：以分作物像元级长势监测结果为准，250 m 像元长势指数 P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期最大值−1（稳定种植区先验 + 逐县均值±2σ 缩尾，三级分级；全国→省→市→县下钻，县级像元均值、市/省县均不加权；好/差仅表示长势相对变化，不直接等同增产/减产）。" />
-  <link rel="stylesheet" href="styles.css?v=19c556f1eecba474" />
+  <link rel="stylesheet" href="styles.css?v=12785abc4110cb06" />
   <link rel="preload" as="fetch" href="geo/china_province.geojson" fetchpriority="high" />
   <link rel="preload" as="script" href="vendor/echarts.min.js" fetchpriority="high" />
-  <link rel="preload" as="script" href="map.js?v=19c556f1eecba474" fetchpriority="high" />
+  <link rel="preload" as="script" href="map.js?v=12785abc4110cb06" fetchpriority="high" />
 </head>
 <body class="dashboard-page">
   <header class="topbar">
@@ -187,7 +187,7 @@
     <div class="nq-method-backdrop" data-sub-close></div>
     <div class="nq-method-dialog nq-sub-dialog" role="dialog" aria-modal="true" aria-labelledby="nqSubTitle">
       <div class="nq-method-head">
-        <div><h3 id="nqSubTitle">每日监测简报订阅</h3><p>按所选省份发送当日气象、灾害风险与最新长势摘要</p></div>
+        <div><h3 id="nqSubTitle">每日监测简报订阅</h3><p>按所选省份发送平台全量监测简报（农业气象、长势、物候、灾害、墒情、水域、NDVI、长期趋势与数据健康），并附完整县域 CSV 明细</p></div>
         <button type="button" class="nq-method-close" data-sub-close aria-label="关闭">×</button>
       </div>
       <div class="nq-method-body nq-sub-body">
@@ -210,16 +210,16 @@
           </label>
           <button type="submit" id="nqSubSubmit" class="nq-sub-submit">提交订阅</button>
           <div id="nqSubMsg" class="nq-sub-msg" role="status" aria-live="polite"></div>
-          <p class="nq-sub-note">每天 09:00 后发送当日数据摘要；仅在当日数据刷新完成后发送。平台不会公开你的邮箱。</p>
+          <p class="nq-sub-note">每天数据刷新完成后发送当日全量监测简报，并附完整县域 CSV 明细；平台不会公开你的邮箱。</p>
         </form>
       </div>
     </div>
   </div>
 <script src="vendor/echarts.min.js" defer></script>
-  <script src="dem-hillshade.js?v=19c556f1eecba474" defer></script>
-  <script src="data.js?v=19c556f1eecba474" defer></script>
-  <script src="map.js?v=19c556f1eecba474" defer></script>
-  <script src="report.js?v=19c556f1eecba474" defer></script>
+  <script src="dem-hillshade.js?v=12785abc4110cb06" defer></script>
+  <script src="data.js?v=12785abc4110cb06" defer></script>
+  <script src="map.js?v=12785abc4110cb06" defer></script>
+  <script src="report.js?v=12785abc4110cb06" defer></script>
 </body>
 </html>
 

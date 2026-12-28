@@ -1,5 +1,5 @@
 {
-  "artifact_sha256": "19c556f1eecba4748313fd9299a15c7691047018c67cc81142f02de512231cd8",
+  "artifact_sha256": "12785abc4110cb06fa6695d787ed4b0f343aa4aa5c68fa37123475c27586393c",
   "data_as_of": {
     "agromet": "2026-12-28T19:27:27+08:00",
     "climate": "2026-12-28T19:21:47+08:00",
@@ -9,6 +9,6 @@
   },
   "file_count": 6925,
   "schema": 1,
-  "snapshot_id": "19c556f1eecba474",
-  "total_bytes": 253873268
+  "snapshot_id": "12785abc4110cb06",
+  "total_bytes": 253873383
 }
