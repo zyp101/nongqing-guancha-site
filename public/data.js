@@ -84,7 +84,7 @@
   }
 
   function vurl(path, v) {
-    var b = v && (v.build || v.maoqing || v.generated_at);
+    var b = v && (v.build || v.generated_at);
     return b ? path + (path.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(String(b)) : path;
   }
 
@@ -155,8 +155,6 @@
     refresh: refresh,
     refreshMs: REFRESH_MS,
     lastCheck: function () { return lastCheck; },
-    maoqingSummary: function () { return get("m:summary", "data/maoqing/province.json"); },
-    maoqingProv: function (prov) { return get("m:" + prov, "data/maoqing/" + prov + ".json"); },
     // 分作物像元级长势（主展示口径）：全国 meta / 省级索引 / 各省市县统计
     // 默认读取 data/pixel-growth/；启动时会读期次清单并切换到 latest_base（GitHub raw 或 R2）
     setPixelSource: function (base, verKey, force) {
@@ -214,11 +212,11 @@
     if (started) return;
     started = true;
     var links = [
-      ["phenology-kpi.css?v=55326431dddb94f8", "phenology-kpi"],
-      ["ndvi-curve.css?v=55326431dddb94f8", "ndvi-curve"],
-      ["disaster-monitor.css?v=55326431dddb94f8", "disaster-monitor"],
-      ["monitoring-views.css?v=55326431dddb94f8", "monitoring-views"],
-      ["subscription.css?v=55326431dddb94f8", "subscription"]
+      ["phenology-kpi.css?v=b4d4f91fac50e08f", "phenology-kpi"],
+      ["ndvi-curve.css?v=b4d4f91fac50e08f", "ndvi-curve"],
+      ["disaster-monitor.css?v=b4d4f91fac50e08f", "disaster-monitor"],
+      ["monitoring-views.css?v=b4d4f91fac50e08f", "monitoring-views"],
+      ["subscription.css?v=b4d4f91fac50e08f", "subscription"]
     ];
     links.forEach(function (x) {
       var l = document.createElement("link");
@@ -227,12 +225,12 @@
       document.head.appendChild(l);
     });
     var scripts = [
-      "phenology-kpi.js?v=55326431dddb94f8",
-      "ndvi-curve.js?v=55326431dddb94f8",
-      "disaster-monitor.js?v=55326431dddb94f8",
-      "monitoring-views.js?v=55326431dddb94f8",
-      "pixel-pilot.js?v=55326431dddb94f8",
-      "subscription.js?v=55326431dddb94f8"
+      "phenology-kpi.js?v=b4d4f91fac50e08f",
+      "ndvi-curve.js?v=b4d4f91fac50e08f",
+      "disaster-monitor.js?v=b4d4f91fac50e08f",
+      "monitoring-views.js?v=b4d4f91fac50e08f",
+      "pixel-pilot.js?v=b4d4f91fac50e08f",
+      "subscription.js?v=b4d4f91fac50e08f"
     ];
     scripts.forEach(function (src) {
       var s = document.createElement("script");

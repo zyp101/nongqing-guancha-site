@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "55326431dddb94f8";
+  var PIXEL_VER = "b4d4f91fac50e08f";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -2336,135 +2336,12 @@ function renderLegend(data) {
     PERIOD_PENDING = null;
     setBackfillButton(false);
   }
-  var NQ_TS_SCRIPT = "";
-  function loadTurnstileScript() {
-    if (window.turnstile) return Promise.resolve(window.turnstile);
-    if (NQ_TS_SCRIPT) return NQ_TS_SCRIPT;
-    NQ_TS_SCRIPT = new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      s.async = true;
-      s.onload = function () { window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile_load_failed")); };
-      s.onerror = function () { reject(new Error("turnstile_load_failed")); };
-      document.head.appendChild(s);
-    });
-    return NQ_TS_SCRIPT;
-  }
-  function getTurnstileToken(ep) {
-    var root = String(ep).replace(/\/ensure.*$/, "");
-    var infoUrl = root + "/";
-    return fetch(infoUrl, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (cfg) {
-      if (!cfg || !cfg.turnstile_required) return "";
-      if (!cfg.turnstile_site_key) throw new Error("人机校验尚未配置，请联系管理员");
-      return loadTurnstileScript().then(function (ts) {
-        return new Promise(function (resolve, reject) {
-          var box = document.createElement("div");
-          box.style.display = "none";
-          document.body.appendChild(box);
-          var done = false;
-          var timer = setTimeout(function () {
-            if (done) return;
-            done = true;
-            try { ts.remove(box); } catch (e) { box.remove(); }
-            reject(new Error("人机校验超时，请稍后重试"));
-          }, 40000);
-          var finish = function (fn, arg) {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            try { ts.remove(box); } catch (e) { box.remove(); }
-            fn(arg);
-          };
-          var widget = ts.render(box, {
-            sitekey: cfg.turnstile_site_key,
-            size: "invisible",
-            callback: function (token) { finish(resolve, token); },
-            "error-callback": function () { finish(reject, new Error("人机校验失败，请刷新页面后重试")); },
-            "timeout-callback": function () { finish(reject, new Error("人机校验超时，请稍后重试")); }
-          });
-          try { ts.execute(widget); } catch (e) { finish(reject, e); }
-        });
-      });
-    });
-  }
-  function pollPeriodReady(key) {
-    stopPeriodPoll();
-    var tries = 0;
-    // 工作流超时 360 分钟，轮询覆盖 6 小时；超时后保留 PERIOD_PENDING，再点“获取”可继续轮询
-    var maxTries = 1080;
-    PERIOD_POLL = setInterval(function () {
-      tries += 1;
-      NQData.pixelHistory().then(function (m) {
-        if (!m) return;
-        PERIOD_MANIFEST = m;
-        if (key !== PERIOD_PENDING) { stopPeriodPoll(); return; }
-        var e = m.periods && m.periods[key];
-        if (!e || !e.base) {
-          if (tries >= maxTries) {
-            stopPeriodPoll();
-            setBackfillButton(false);
-            setPeriodStatus("该期回算仍在排队或处理中，完成后刷新页面或再次点击“获取”即可查看", true);
-          }
-          return;
-        }
-        stopPeriodPoll();
-        PERIOD_PENDING = null;
-        setBackfillButton(false);
-        applyPeriod(key, resolvePeriodBases(key), e.generated_at);
-      });
-    }, 20000);
-  }
-  function confirmBackfill(key) {
-    var label = periodLabel(key) || key;
-    var msg = "“" + label + "”尚未生成。\n仅在该期没有缓存时才会触发回算；回算将消耗平台计算配额（免费额度有限），是否确定回算？";
-    try { return window.confirm(msg); } catch (e) { return false; }
-  }
   function requestBackfill(key) {
-    var ep = PERIOD_MANIFEST && PERIOD_MANIFEST.worker_endpoint;
-    if (!ep) {
-      setPeriodStatus("该期暂无结果（未配置回算服务）", true);
-      return false;
-    }
-    if (PERIOD_PENDING === key) {
-      setPeriodStatus("该期回算申请已提交，请等待完成", true);
-      if (!PERIOD_POLL) pollPeriodReady(key);
-      return true;
-    }
-    PERIOD_PENDING = key;
-    setBackfillButton(true);
-    setPeriodStatus("该期暂无结果，正在进行人机校验并提交回算申请…", true, "回算申请已提交，完成后自动加载");
-    getTurnstileToken(ep).then(function (token) {
-      return fetch(ep, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json", "X-NQ-Client": "web" },
-        body: JSON.stringify({ period: key, turnstile_token: token })
-      }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) {
-          if (!r.ok) throw new Error((j && j.message) || ("HTTP " + r.status));
-          return j;
-        });
-      });
-    }).then(function (j) {
-      if (j && (j.status === "ready" || j.status === "exists")) {
-        stopPeriodPollAndReset();
-        NQData.pixelHistory().then(function (m) {
-          PERIOD_MANIFEST = m || PERIOD_MANIFEST;
-          var e = PERIOD_MANIFEST && PERIOD_MANIFEST.periods && PERIOD_MANIFEST.periods[key];
-          if (e && e.base) applyPeriod(key, resolvePeriodBases(key), e.generated_at);
-        });
-      } else if (j && j.status === "pending") {
-        setPeriodStatus("该期回算已在队列中，请等待完成", true);
-      } else if (j && j.status === "queued") {
-        setPeriodStatus("回算申请已提交（消耗配额），通常需 30–120 分钟，完成后自动加载", true);
-      }
-    }).catch(function (e) {
-      console.warn("回算申请失败：", e);
-      setPeriodStatus("回算申请失败：" + (e && e.message ? e.message : "请稍后再试"), true);
-      stopPeriodPollAndReset();
-    });
-    pollPeriodReady(key);
-    return true;
+    var label = periodLabel(key) || key;
+    setBackfillButton(false);
+    stopPeriodPollAndReset();
+    setPeriodStatus("“" + label + "”暂无结果：历史期由每月 4/14/24 日自动回算生成，本页不提供手动触发，请等待自动回算完成后刷新页面", true);
+    return false;
   }
   function goPeriod(key) {
     if (!parsePeriod(key)) return;
@@ -2491,12 +2368,8 @@ function renderLegend(data) {
     var known = (PERIOD_MANIFEST && key === PERIOD_MANIFEST.latest) || !!(entry && entry.base);
     // 只有“清单中没有该期缓存”才进入回算确认；已有缓存直接加载，不弹窗
     if (!known) {
-      if (!confirmBackfill(key)) {
-        setPeriodStatus("已取消回算", false);
-        setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
-        return;
-      }
-      if (!requestBackfill(key)) setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
+      requestBackfill(key);
+      setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }
     applyPeriod(key, resolvePeriodBases(key), entry && entry.generated_at);

@@ -1317,9 +1317,11 @@
       var sel = !c.missing && state.selected.has(key);
       var shownStage = c.missing ? "暂无物候记录" : (c.scopeOnly ? "非生长期" : prettyStage(c.stage));
       var conf = c.confidence || "";
+      var strictLateRice = !!(c.missing && c.crop === "双季晚稻");
       var meta;
       if (c.missing) {
-        meta = (c.referenceStage && c.referenceStage !== "—") ? ("参考农事历：" + prettyStage(c.referenceStage)) : "物候源暂未收录";
+        var refTxt = (c.referenceStage && c.referenceStage !== "—") ? ("参考农事历：" + prettyStage(c.referenceStage)) : "物候源暂未收录";
+        meta = strictLateRice ? ("物候源未单列双季晚稻（不套用晚稻） · " + refTxt) : refTxt;
       } else if (c.local) {
         var matched = (c.match || c.count || 0);
         var total = c.total || matched;
@@ -1339,7 +1341,9 @@
       var aliasText = c.aliases && c.aliases.length > 1 ? ("；物候源别名：" + c.aliases.join("/")) : (c.sourceCrop && c.sourceCrop !== c.crop ? ("；物候源作物：" + c.sourceCrop) : "");
       var title;
       if (c.missing) {
-        title = c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText;
+        title = strictLateRice
+          ? (c.crop + " · 物候源未单独收录“双季晚稻”，按严格口径不套用“晚稻”；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText)
+          : (c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText);
       } else if (c.leftActive && !c.active && state.stageMode === "growing") {
         title = c.crop + " · 非生长期（物候源）" + aliasText +
           "；左侧当前有长势记录（在田），物候与长势不一致，请复核" + shareText + minorText;
@@ -2046,7 +2050,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=55326431dddb94f8", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=b4d4f91fac50e08f", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2141,7 +2145,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "55326431dddb94f8",
+    version: "b4d4f91fac50e08f",
     local: function () { return state.local; }
   };
 })();

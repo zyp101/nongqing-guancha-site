@@ -67,6 +67,8 @@ jobs:
           OPENMETEO_JITTER_SEC: "1.5"
         run: |
           set -euo pipefail
+          # 先把上一版完整像元层轮转到 pixel-history，再覆盖 current，保留最近 3 期
+          python -u src/archive_disaster_history.py rotate-pixel --mirror-dir .
           python -u src/refresh_disaster_openmeteo.py
           cp src/disaster_raw.json ./disaster_raw.json
           rm -rf disaster_grid
@@ -109,6 +111,21 @@ jobs:
               raise SystemExit(f"Open-Meteo 回退通道不应写 imerg_cutoff={imerg}")
           print(f"灾害数据校验通过：generated_at={gen} provider_class={cls} imerg_cutoff={imerg} counties={total_counties} source={doc.get('fallback_from') or 'github'}")
           PY
+
+      - name: 归档县级旬度历史与像元层清单
+        run: |
+          set -euo pipefail
+          PERIOD=$(python - <<'PY'
+          import datetime as dt
+          cst = dt.timezone(dt.timedelta(hours=8))
+          d = dt.datetime.now(cst)
+          part = 1 if d.day <= 10 else (2 if d.day <= 20 else 3)
+          print(f"{d.year:04d}-{d.month:02d}-{part}")
+          PY
+          )
+          echo "归档旬度：$PERIOD"
+          python -u src/archive_disaster_history.py archive-county --mirror-dir . --period "$PERIOD"
+          python -u src/archive_disaster_history.py finalize-pixel --mirror-dir .
 
       - name: 上传待提交产物
         uses: actions/upload-artifact@v4
