@@ -1,1 +1,57 @@
-{"climate":{"count":34,"generated_at":"2026-12-28T19:21:47+08:00","period":{"day":28,"last_year_month":"2025-12","month":"2026-12"},"period_day":28,"source":"Open-Meteo（forecast + ERA5）· 全国层按 34 省面积加权（省界球面面积）；省级为省会代表点，非面积加权"},"disaster":{"built_at":"2026-12-28T18:19:34+08:00","data_timing":{"built_at":"2026-12-28T18:19:34+08:00","era5_land_cutoff":"2026-12-27","imerg_cutoff":"","quick_response_note":"快速响应以 0.1° 气象格点层（ERA5-Land / IMERG）为主，页面标注数据截止时间；遥感像元层（MODIS）存在云/重访滞后，仅作滞后展示参考。"},"era_cutoff":"2026-12-27","generated_at":"2026-12-28T18:19:27+08:00","provider":"GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样 + Open-Meteo 24h/72h 回退","provider_class":"github_openmeteo_fallback","soil_moisture":{"cutoff":"2026-12-27","generated_at":"2026-12-28T18:19:27+08:00","source":"ECMWF ERA5-Land 逐日聚合（volumetric_soil_water_layer_1，0–7 cm 表层土壤湿度，0.1° 格点）","window":"近 5 天均值，对比前 10 年同日历窗口均值与标准差"},"water_area":{"generated_at":"2026-12-20T08:26:22+08:00","period":"2026-11-24 ~ 2026-12-01","source":"MODIS MOD09GQ 逐日地表反射率（250 m，QC_250m 晴空/无云影 QA）+ JRC 永久水体剔除 + ESA WorldCover 2021 耕地"}},"ndvi_curve":{"base_years":[2021,2022,2023,2024,2025],"cur_year":2026,"generated_at":"2026-12-28T01:51:40+08:00","source":"MODIS MOD13Q1 16 天合成（Terra，250 m；Planetary Computer COG 2 km 概览网格面积加权统计）"},"pixel_growth":{"data_source":"Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭","generated_at":"2026-12-24T08:06:58+00:00","period":"2026-12-2","period_label":"2026年12月中旬","strict_window":true},"schema":1}
+{
+  "climate": {
+    "count": 34,
+    "generated_at": "2026-12-28T19:21:47+08:00",
+    "period": {
+      "day": 28,
+      "last_year_month": "2025-12",
+      "month": "2026-12"
+    },
+    "period_day": 28,
+    "source": "Open-Meteo（forecast + ERA5）· 全国层按 34 省面积加权（省界球面面积）；省级为省会代表点，非面积加权"
+  },
+  "disaster": {
+    "built_at": "2026-12-28T18:19:34+08:00",
+    "data_timing": {
+      "built_at": "2026-12-28T18:19:34+08:00",
+      "era5_land_cutoff": "2026-12-27",
+      "imerg_cutoff": "",
+      "quick_response_note": "快速响应以 0.1° 气象格点层（ERA5-Land / IMERG）为主，页面标注数据截止时间；遥感像元层（MODIS）存在云/重访滞后，仅作滞后展示参考。"
+    },
+    "era_cutoff": "2026-12-27",
+    "generated_at": "2026-12-28T18:19:27+08:00",
+    "provider": "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样 + Open-Meteo 24h/72h 回退",
+    "provider_class": "github_openmeteo_fallback",
+    "soil_moisture": {
+      "cutoff": "2026-12-27",
+      "generated_at": "2026-12-28T18:19:27+08:00",
+      "source": "ECMWF ERA5-Land 逐日聚合（volumetric_soil_water_layer_1，0–7 cm 表层土壤湿度，0.1° 格点）",
+      "window": "近 5 天均值，对比前 10 年同日历窗口均值与标准差"
+    },
+    "water_area": {
+      "generated_at": "2026-12-20T08:26:22+08:00",
+      "period": "2026-11-24 ~ 2026-12-01",
+      "source": "MODIS MOD09GQ 逐日地表反射率（250 m，QC_250m 晴空/无云影 QA）+ JRC 永久水体剔除 + ESA WorldCover 2021 耕地"
+    }
+  },
+  "ndvi_curve": {
+    "base_years": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "cur_year": 2026,
+    "generated_at": "2026-12-28T01:51:40+08:00",
+    "source": "MODIS MOD13Q1 16 天合成（Terra，250 m；Planetary Computer COG 2 km 概览网格面积加权统计）"
+  },
+  "pixel_growth": {
+    "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭",
+    "generated_at": "2026-12-24T08:06:58+00:00",
+    "period": "2026-12-2",
+    "period_label": "2026年12月中旬",
+    "strict_window": true
+  },
+  "schema": 1
+}
