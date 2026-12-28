@@ -1,0 +1,25 @@
+name: oneoff build carm30 rapeseed 250m
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          python3 -m pip install --quiet --only-binary=:all: rasterio
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin
+          gdalinfo --version
+          which gdalwarp gdalinfo
+      - name: build province arrays
+        run: python3 scripts/oneoff_build_carm30_rapeseed.py
+      - name: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carm30-rapeseed-prov
+          path: /tmp/carm_rapeseed_prov.tar.gz
+          retention-days: 7
+          if-no-files-found: ignore
