@@ -91,8 +91,8 @@
 
   function explainNoData(gb) {
     if (!wrap) return;
-    if (elStats) elStats.textContent = "该县暂无 NDVI 历年同期统计（无作物先验掩膜或掩膜占比不足 1%）。";
-    elNote.textContent = "NDVI 曲线仅对存在作物先验掩膜（crop_masks_250m 中该作物占比≥1% 的县）生成。";
+    if (elStats) elStats.textContent = "该县暂无 NDVI 历年同期统计（可能尚未生成、缺少该作物先验掩膜或 2 km 网格无有效像元）。";
+    elNote.textContent = "NDVI 曲线仅在存在作物先验掩膜且 2 km 网格有有效像元的县生成；缺失不影响县级长势监测结果。";
     if (chart) { chart.clear(); }
   }
 
@@ -109,7 +109,7 @@
       if (!doc || !doc.crops) { explainNoData(gb); return; }
       var c = doc.crops[crop];
       if (!c) {
-        elStats.textContent = "该县无「" + (cropName || crop) + "」作物先验掩膜或物候匹配记录，无法生成 NDVI 曲线。";
+        elStats.textContent = "该县暂无「" + (cropName || crop) + "」NDVI 历史曲线（可能未生成或缺少先验/物候条件）；县级长势监测结果不受影响。";
         elNote.textContent = "可用作物：" + Object.keys(doc.crops).map(function (k) { return doc.crops[k].crop || k; }).join("、") + "。";
         if (chart) chart.clear();
         return;
