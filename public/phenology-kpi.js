@@ -2063,7 +2063,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=8a5ee8367e7204c7", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=cb60a6541151470e", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2135,10 +2135,7 @@
       var early = getView();
       if (early) { try { refresh(); } catch (e) {} }
     }
-    var chart = window.echarts && echarts.getInstanceByDom(document.getElementById("map"));
-    if (!chart) return false;
-    if (state.local) { refresh(); watchPanel(); return true; }
-    // 先挂出物候面板和“加载中”骨架；县级农事历与行政区中心点等面板进入可视区后再加载
+    // 物候面板不依赖地图图表初始化：地图/底图加载慢或超时，也不能让县级农事历懒加载永久停在兜底数据。
     if (!state.panel) refresh();
     bind();
     refresh();
@@ -2158,7 +2155,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "8a5ee8367e7204c7",
+    version: "cb60a6541151470e",
     local: function () { return state.local; }
   };
 })();
