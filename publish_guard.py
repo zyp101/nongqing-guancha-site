@@ -708,6 +708,7 @@ def _freshness_item(as_of: str, warn_days: int, hard_days: int, ref_date: str) -
         "max_age_days": warn_days,
         "hard_max_age_days": hard_days,
         "stale": bool(age is None or age > warn_days),
+        "hard_stale": bool(age is None or age > hard_days),
     }
 
 
@@ -772,6 +773,28 @@ def _probe_subscription() -> dict:
     return res
 
 
+def _water_as_of(wa: dict) -> str:
+    """水域数据以观测窗口末日（window_end / period 末日）为数据日期，不用本次重算生成时间掩盖源数据滞后。"""
+    we = str((wa or {}).get("window_end") or "").strip()[:10]
+    if we:
+        return we
+    period = str((wa or {}).get("period") or "").replace("至", "~")
+    for token in reversed(period.split("~")):
+        token = token.strip()[:10]
+        if len(token) == 10 and token[4:5] == "-" and token[7:8] == "-":
+            return token
+    return _date_only((wa or {}).get("generated_at"))
+
+
+def _climate_source(raw: str) -> str:
+    """统一气候指标口径说明；历史快照 source 若仍写“省会代表点”则纠正为真实算法。"""
+    s = str(raw or "").strip()
+    if (not s) or ("省会代表点" in s):
+        return ("Open-Meteo（forecast + ERA5；temperature_2m_mean）· 省/市/县为行政区几何中心附近代表点，"
+                "非面积加权；全国层为 34 个省级代表点值按省界球面面积加权估算，非全省格点实况")
+    return s
+
+
 def write_health(public_dir: str) -> dict:
     """与私有仓 bump_versions.write_health 保持同一输出格式。"""
     def lj(rel: str) -> dict:
@@ -797,10 +820,10 @@ def write_health(public_dir: str) -> dict:
         "climate": _date_only(climate.get("generated_at")),
         "disaster": _date_only(dis.get("generated_at") or dis.get("built_at")),
         "agromet": _date_only(agm.get("generated_at")),
-        "pixel_growth": _date_only(pg.get("generated_at")),
+        "pixel_growth": _date_only(pg.get("crop_pixel_generated_at") or pg.get("generated_at")),
         "ndvi_curve": _date_only(ndvi.get("generated_at")),
         "soil_moisture": _date_only(sm.get("generated_at")),
-        "water_area": _date_only(wa.get("generated_at")),
+        "water_area": _water_as_of(wa),
     }
     ref_date = max([d for d in dates.values() if d] or [""])
     fresh_spec = {
@@ -824,13 +847,17 @@ def write_health(public_dir: str) -> dict:
             "climate": climate.get("generated_at") or "",
             "disaster": dis.get("generated_at") or dis.get("built_at") or "",
             "agromet": agm.get("generated_at") or "",
-            "pixel_growth": pg.get("generated_at") or "",
+            "pixel_growth": pg.get("crop_pixel_generated_at") or pg.get("generated_at") or "",
             "ndvi_curve": ndvi.get("generated_at") or "",
+            "water_area": _water_as_of(wa),
         },
-        "pixel_growth": pick(pg, (
-            "generated_at", "period", "period_label", "source_provider", "computed_by",
-            "fallback_from", "fallback_at", "data_source", "hls_provider", "strict_window",
-        )),
+        "pixel_growth": {
+            **pick(pg, (
+                "generated_at", "crop_pixel_generated_at", "period", "period_label", "source_provider", "computed_by",
+                "fallback_from", "fallback_at", "data_source", "hls_provider", "strict_window",
+            )),
+            "generated_at": pg.get("crop_pixel_generated_at") or pg.get("generated_at") or "",
+        },
         "disaster": {
             **pick(dis, (
                 "generated_at", "built_at", "provider", "provider_class", "peer_fallback",
@@ -851,6 +878,7 @@ def write_health(public_dir: str) -> dict:
         },
         "climate": {
             **pick(climate, ("generated_at", "period", "source", "count")),
+            "source": _climate_source(climate.get("source")),
             "period_day": (climate.get("period") or {}).get("day") if isinstance(climate.get("period"), dict) else None,
         },
         "freshness": freshness,
