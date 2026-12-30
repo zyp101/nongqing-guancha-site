@@ -1,6 +1,58 @@
 /* 物候期：全国/省/市/县主要农作物当前物候期，以 KPI 卡片展示并联动左侧地图。
    优先使用各县上报的县级农事历；无县级记录的单元回退到省级农事历 + 行政区纬度。
    休眠/非生长期卡片显示“非生长期”，只表达该作物当前无活跃物候期。 */
+/* 物候作物家族别名唯一来源：右侧物候卡与“物候进度”子页共用同一份表，避免两份表漂移。 */
+(function () {
+  "use strict";
+  if (window.NQ_PHENOLOGY_CROPS) return;
+  // 注意：“晚稻”归并到“双季晚稻”，统一按“双季晚稻”展示。
+  var FAMILY_MEMBERS = {
+    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
+    "春小麦": ["春小麦"],
+    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
+    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
+    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
+    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
+    "早稻": ["早稻"],
+    "双季晚稻": ["双季晚稻", "晚稻"],
+    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
+    "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
+    "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
+    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
+    "棉花": ["棉花"],
+    "高粱": ["高粱", "高梁", "夏高粱"],
+    "谷子": ["谷子", "春谷子", "夏谷子", "小米"],
+    "杂豆": ["杂豆", "其它杂豆", "其他杂豆", "其他豆类", "其它豆类", "豆类", "夏杂豆", "豌豆", "蚕豆", "蚕豌豆", "蚕豆豌豆", "红小豆", "红豆", "绿豆", "鹰嘴豆", "红芸豆"],
+    "大蒜": ["大蒜", "蒜头", "大蒜头"],
+    "柑橘": ["柑橘", "其他柑橘", "沃柑", "砂糖橘", "橙", "柚子", "柑", "橘", "柠檬", "佛手柑"]
+  };
+  var CROP_FAMILY = {};
+  Object.keys(FAMILY_MEMBERS).forEach(function (fam) {
+    FAMILY_MEMBERS[fam].forEach(function (alias) { CROP_FAMILY[alias] = fam; });
+  });
+  // 仅展示主要农作物和大宗经济作物；其余作物仍保留在数据中，但不在物候面板展示。
+  var MAJOR_FAMILIES = {
+    "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
+    "中稻和一季晚稻": 1, "早稻": 1, "双季晚稻": 1,
+    "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
+  };
+  function familyOf(crop) { crop = String(crop || ""); return CROP_FAMILY[crop] || crop; }
+  function familyAliases(crop) {
+    var fam = familyOf(crop);
+    return FAMILY_MEMBERS[fam] ? FAMILY_MEMBERS[fam].slice() : [String(crop || "")];
+  }
+  function isMajorFamily(fam) { return !!MAJOR_FAMILIES[fam]; }
+  window.NQ_PHENOLOGY_CROPS = {
+    version: 1,
+    familyMembers: FAMILY_MEMBERS,
+    cropFamily: CROP_FAMILY,
+    majorFamilies: MAJOR_FAMILIES,
+    familyOf: familyOf,
+    familyAliases: familyAliases,
+    isMajorFamily: isMajorFamily
+  };
+})();
+
 (function () {
   "use strict";
   if (window.__NQ_PHENO_LOADED__) return;
@@ -291,45 +343,12 @@
   CAL["蚕豆"] = CAL["大豆"];
   CAL["木薯"] = CAL["甘薯"];
 
-  // 作物别名家族：用于统一右侧物候源与左侧长势作物名称。
-  // 注意：“晚稻”归并到“双季晚稻”，统一按“双季晚稻”展示。
-  var FAMILY_MEMBERS = {
-    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
-    "春小麦": ["春小麦"],
-    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
-    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
-    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
-    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
-    "早稻": ["早稻"],
-    "双季晚稻": ["双季晚稻", "晚稻"],
-    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
-    "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
-    "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
-    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
-    "棉花": ["棉花"],
-    "高粱": ["高粱", "高梁", "夏高粱"],
-    "谷子": ["谷子", "春谷子", "夏谷子", "小米"],
-    "杂豆": ["杂豆", "其它杂豆", "其他杂豆", "其他豆类", "其它豆类", "豆类", "夏杂豆", "豌豆", "蚕豆", "蚕豌豆", "蚕豆豌豆", "红小豆", "红豆", "绿豆", "鹰嘴豆", "红芸豆"],
-    "大蒜": ["大蒜", "蒜头", "大蒜头"],
-    "柑橘": ["柑橘", "其他柑橘", "沃柑", "砂糖橘", "橙", "柚子", "柑", "橘", "柠檬", "佛手柑"]
-  };
-  var CROP_FAMILY = {};
-  Object.keys(FAMILY_MEMBERS).forEach(function (fam) {
-    FAMILY_MEMBERS[fam].forEach(function (alias) { CROP_FAMILY[alias] = fam; });
-  });
+  // 作物别名家族由文件顶部唯一来源 window.NQ_PHENOLOGY_CROPS 提供，避免两份表漂移。
+  var CROP_META = window.NQ_PHENOLOGY_CROPS;
+  var familyOf = CROP_META.familyOf;
+  var familyAliases = CROP_META.familyAliases;
+  var isMajorFamily = CROP_META.isMajorFamily;
   var MAIN_FAMILIES = { "冬小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1, "中稻和一季晚稻": 1, "春小麦": 1, "双季晚稻": 1, "甘蔗": 1, "棉花": 1 };
-  // 仅展示主要农作物和大宗经济作物；其余作物仍保留在数据中，但不在物候面板展示。
-  var MAJOR_FAMILIES = {
-    "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
-    "中稻和一季晚稻": 1, "早稻": 1, "双季晚稻": 1,
-    "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
-  };
-  function isMajorFamily(fam) { return !!MAJOR_FAMILIES[fam]; }
-  function familyOf(crop) { crop = String(crop || ""); return CROP_FAMILY[crop] || crop; }
-  function familyAliases(crop) {
-    var fam = familyOf(crop);
-    return FAMILY_MEMBERS[fam] ? FAMILY_MEMBERS[fam].slice() : [String(crop || "")];
-  }
 
   // 仅用于缺失物候记录时的参考农事历提示，不改变右侧物候源匹配规则。
   CAL["玉米"] = CAL["夏玉米"];

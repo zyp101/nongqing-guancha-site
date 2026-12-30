@@ -27,40 +27,25 @@
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
   var LEVEL_CLS = { 3: "bad", 2: "warn", 1: "mid", 0: "gray" };
   var PH_XUN = ["上旬", "中旬", "下旬"];
-  // 物候作物家族：与总览右侧物候卡（phenology-kpi.js）保持一致，
+  // 物候作物家族统一由 phenology-kpi.js 的 window.NQ_PHENOLOGY_CROPS 提供，
   // 用于“物候进度”子页统一别名、合并展示，并在县级缺记录时补充左侧长势作物。
-  var PH_FAMILY_MEMBERS = {
-    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
-    "春小麦": ["春小麦"],
-    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
-    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
-    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
-    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
-    "早稻": ["早稻"],
-    "双季晚稻": ["双季晚稻", "晚稻"],
-    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
-    "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
-    "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
-    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
-    "棉花": ["棉花"],
-    "高粱": ["高粱", "高梁", "夏高粱"],
-    "谷子": ["谷子", "春谷子", "夏谷子", "小米"],
-    "杂豆": ["杂豆", "其它杂豆", "其他杂豆", "其他豆类", "其它豆类", "豆类", "夏杂豆", "豌豆", "蚕豆", "蚕豌豆", "蚕豆豌豆", "红小豆", "红豆", "绿豆", "鹰嘴豆", "红芸豆"],
-    "大蒜": ["大蒜", "蒜头", "大蒜头"],
-    "柑橘": ["柑橘", "其他柑橘", "沃柑", "砂糖橘", "橙", "柚子", "柑", "橘", "柠檬", "佛手柑"]
-  };
-  var PH_CROP_FAMILY = {};
-  Object.keys(PH_FAMILY_MEMBERS).forEach(function (fam) {
-    PH_FAMILY_MEMBERS[fam].forEach(function (alias) { PH_CROP_FAMILY[alias] = fam; });
-  });
-  var PH_MAJOR_FAMILIES = {
-    "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
-    "中稻和一季晚稻": 1, "早稻": 1, "双季晚稻": 1,
-    "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
-  };
+  function phenoMeta() { return window.NQ_PHENOLOGY_CROPS || null; }
   function phenoFamilyOf(name) {
     name = String(name || "");
-    return PH_CROP_FAMILY[name] || name;
+    var m = phenoMeta();
+    if (m && m.familyOf) return m.familyOf(name);
+    return name;
+  }
+  function phenoFamilyMembers(fam) {
+    fam = phenoFamilyOf(fam);
+    var m = phenoMeta();
+    if (m && m.familyMembers && m.familyMembers[fam]) return m.familyMembers[fam].slice();
+    return [fam];
+  }
+  function phenoIsMajorFamily(name) {
+    var m = phenoMeta();
+    if (m && m.isMajorFamily) return m.isMajorFamily(phenoFamilyOf(name));
+    return true;
   }
 
   var cache = {};
@@ -953,7 +938,7 @@
     function nonGrowStage(st) { return !st || st === "非生长期" || st === "休眠期" || st === "休闲期"; }
     function localStageFor(rec, fam) {
       if (!rec || !rec.c) return null;
-      var aliases = PH_FAMILY_MEMBERS[fam] || [fam];
+      var aliases = phenoFamilyMembers(fam);
       var chosen = null, fallback = null;
       for (var ai = 0; ai < aliases.length; ai++) {
         var obj = rec.c[aliases[ai]], v = obj && obj.v;
@@ -980,7 +965,7 @@
         var rr = rec.crops[key];
         if (!rr || rr.no_data || rr.value == null) return;
         var fam = PH_GROWTH_FAMILY[key];
-        if (fam && PH_MAJOR_FAMILIES[fam]) out[fam] = 1;
+        if (fam && phenoIsMajorFamily(fam)) out[fam] = 1;
       });
       return out;
     }
@@ -991,7 +976,7 @@
       if (rec && rec.c) {
         Object.keys(rec.c).forEach(function (raw) {
           var fam = phenoFamilyOf(raw);
-          if (!PH_MAJOR_FAMILIES[fam]) return;
+          if (!phenoIsMajorFamily(fam)) return;
           if (local[fam] && local[fam].active) return;
           var cand = localStageFor(rec, fam);
           if (cand && (!local[fam] || (cand.active && !local[fam].active))) local[fam] = cand;
