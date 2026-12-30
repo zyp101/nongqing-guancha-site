@@ -107,10 +107,17 @@
       var meta = arr[0] || {};
       var doc = arr[1];
       if (!doc || !doc.crops) { explainNoData(gb); return; }
+      var cropKeys = Object.keys(doc.crops);
+      if (!cropKeys.length) {
+        elStats.textContent = "该县作物先验掩膜为全零（无有效作物像元，主要为城市建成区），不生成 NDVI 历年同期曲线。";
+        elNote.textContent = "该县已保留空记录；缺失不影响县级长势监测结果。";
+        if (chart) { chart.clear(); }
+        return;
+      }
       var c = doc.crops[crop];
       if (!c) {
         elStats.textContent = "该县暂无「" + (cropName || crop) + "」NDVI 历史曲线（可能未生成或缺少先验/物候条件）；县级长势监测结果不受影响。";
-        elNote.textContent = "可用作物：" + Object.keys(doc.crops).map(function (k) { return doc.crops[k].crop || k; }).join("、") + "。";
+        elNote.textContent = "可用作物：" + cropKeys.map(function (k) { return doc.crops[k].crop || k; }).join("、") + "。";
         if (chart) chart.clear();
         return;
       }
