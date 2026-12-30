@@ -1,0 +1,71 @@
+name: 每日刷新兜底检查（CloudBase 定时触发失效时）
+
+# 正常情况下 09:40 气候 / 10:20 灾害由 CloudBase 定时触发器派发；
+# 本工作流在 11:20 北京时间检查 health.json 是否已更新为当日数据，
+# 仅对缺失项补触发对应 workflow_dispatch 工作流；已更新则直接跳过，不重复计算。
+on:
+  schedule:
+    - cron: "20 3 * * *"   # 每日 11:20 北京时间
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: daily-refresh-fallback
+  cancel-in-progress: false
+
+jobs:
+  check-and-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出公开站点仓
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 判断气候与灾害是否已更新到今日
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import datetime as dt, json, sys
+          from pathlib import Path
+          cst = dt.timezone(dt.timedelta(hours=8))
+          today = dt.datetime.now(cst).date().isoformat()
+          try:
+              h = json.loads(Path("public/data/health.json").read_text(encoding="utf-8"))
+          except Exception:
+              h = {}
+          def day_of(key):
+              raw = str(((h.get("data_as_of") or {}).get(key)) or "")
+              if not raw:
+                  return ""
+              try:
+                  return dt.datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(cst).date().isoformat()
+              except Exception:
+                  return ""
+          items = ((h.get("freshness") or {}).get("items") or {})
+          for key in ("climate", "disaster"):
+              fresh = day_of(key) == today and not bool((items.get(key) or {}).get("stale", False))
+              print(f"{key.upper()}_NEED={'0' if fresh else '1'}")
+              print(f"{key.upper()}_DATE={day_of(key) or 'missing'}")
+          print(f"TODAY_CST={today}")
+          print(f"兜底检查：今日={today} 气候={day_of('climate') or '缺失'} 灾害={day_of('disaster') or '缺失'}", file=sys.stderr)
+          PY
+
+      - name: 补触发缺失的每日刷新
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${CLIMATE_NEED:-0}" = "1" ]; then
+            echo "气候快照未更新到今日，补触发 refresh-light-climate.yml"
+            gh workflow run refresh-light-climate.yml --ref main
+          fi
+          if [ "${DISASTER_NEED:-0}" = "1" ]; then
+            echo "灾害快照未更新到今日，补触发 refresh-light-disaster.yml"
+            gh workflow run refresh-light-disaster.yml --ref main
+          fi

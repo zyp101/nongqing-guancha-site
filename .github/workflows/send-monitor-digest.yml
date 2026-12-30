@@ -7,6 +7,8 @@ name: 每日监测简报发信（QQ 邮箱）
 # 遇到 550 Sender/IP frequency limited 等限流错误：立即写入当日停止标志并退出，不重试。
 
 on:
+  schedule:
+    - cron: "40 4 * * *"   # 每日 12:40 北京时间：CloudBase 定时触发失败时的兜底；当日已发送的订阅邮箱会自动跳过
   workflow_dispatch:
     inputs:
       send_test_to:

@@ -1,0 +1,55 @@
+name: 数据资产与业务本底校验
+
+# 从私有源码仓只读检出 data_src 与校验脚本，用当前公开仓已发布的数据覆盖校验对象，
+# 在公开仓 Actions（免费额度）执行，避免依赖私有仓 Actions 额度。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/data/phenology-county.json"
+      - "public/data/health.json"
+      - ".github/workflows/data-governance.yml"
+  schedule:
+    - cron: "0 3 * * *"   # 每日 11:00 北京时间：每日刷新完成后复核
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-governance
+  cancel-in-progress: true
+
+jobs:
+  validate-data-governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出公开站点数据
+        uses: actions/checkout@v5
+
+      - name: 只读检出私有源码与业务本底
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 使用当前公开仓已发布数据替换校验对象
+        run: |
+          set -euo pipefail
+          cp public/data/phenology-county.json src/public/data/phenology-county.json
+          cp public/data/health.json src/public/data/health.json
+
+      - name: 安装校验依赖
+        run: python -m pip install --quiet pyyaml
+
+      - name: 运行数据治理校验
+        run: python src/validate_data_src.py
