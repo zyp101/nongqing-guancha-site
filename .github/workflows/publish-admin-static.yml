@@ -37,8 +37,15 @@ jobs:
       - name: 写入后台页面并更新快照版本
         run: |
           set -euo pipefail
-          cp admin/nongqing-admin.html public/nongqing-admin.html
-          python3 - <<'PY'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pushed=0
+          for attempt in 1 2 3; do
+            # 始终基于远端最新 main 重做后台同步与 bump，避免与部署工作流并发提交互相覆盖
+            git fetch origin main
+            git reset --hard origin/main
+            cp admin/nongqing-admin.html public/nongqing-admin.html
+            python3 - <<'PY'
           import pathlib
           p = pathlib.Path('public/index.html')
           s = p.read_text(encoding='utf-8')
@@ -46,20 +53,25 @@ jobs:
           s = s.replace('title="进入数据维护后台（需 GitHub Token 登录）"', 'title="进入数据维护后台（需账号密码登录）"')
           p.write_text(s, encoding='utf-8')
           PY
-          python3 publish_guard.py bump --public-dir public
-
-      - name: 提交并推送公开站点快照
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet; then
-            echo "没有需要提交的变化"
-            exit 0
+            python3 publish_guard.py bump --public-dir public
+            if git diff --quiet -- public; then
+              echo "没有需要提交的变化"
+              pushed=1
+              break
+            fi
+            git add public
+            git commit -m "chore(admin): 发布静态维护后台并刷新公开站点快照"
+            if git push origin HEAD:main; then
+              pushed=1
+              break
+            fi
+            echo "推送冲突，第 ${attempt} 次重试前重新同步远端 main"
+            sleep 5
+          done
+          if [ "$pushed" != "1" ]; then
+            echo "后台快照同步连续 3 次推送失败"
+            exit 1
           fi
-          git add public
-          git commit -m "chore(admin): 发布静态维护后台并刷新公开站点快照"
-          git push origin HEAD:main
 
       - name: 校验公开站点快照
         run: python3 publish_guard.py check-versions --public-dir public
