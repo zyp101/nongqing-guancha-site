@@ -309,7 +309,7 @@ def validate_disaster_dir(
     _check_origin(origin, reject_origin)
 
     # 主灾害数据必需文件
-    for name in ("baseline.json", "soil_moisture.json", "water_area.json"):
+    for name in ("baseline.json", "soil_moisture.json"):
         p = os.path.join(path, name)
         if os.path.exists(p):
             load_json(p)

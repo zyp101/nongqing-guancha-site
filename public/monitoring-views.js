@@ -1,7 +1,7 @@
 /* 农情观察 · 子视图与农业气象模块
    在现有“长势监测 / 灾害监测”下增加子视图，并新增一级模块“农业气象”：
    - 长势监测：物候进度、苗情分级（弱苗识别）
-   - 灾害监测：核查优先序、灾损与恢复、淹没分析
+   - 灾害监测：仅保留灾害总览
    - 农业气象：墒情与灌溉、积温与无霜期、越冬条件
    全部基于站点现有数据与 data/agromet/provinces.json，不改变原有主地图口径。 */
 (function () {
@@ -27,30 +27,41 @@
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
   var LEVEL_CLS = { 3: "bad", 2: "warn", 1: "mid", 0: "gray" };
   var PH_XUN = ["上旬", "中旬", "下旬"];
-  // 物候与灾情影响评估仅采用主要农作物和大宗经济作物。
-  var MAJOR_PH = {
-    "冬小麦": 1, "春小麦": 1, "玉米": 1, "春玉米": 1, "夏玉米": 1, "秋玉米": 1, "大豆": 1, "春大豆": 1, "夏大豆": 1,
-    "油菜": 1, "中稻和一季晚稻": 1, "中稻": 1, "水稻": 1, "早稻": 1, "双季晚稻": 1,
+  // 物候作物家族：与总览右侧物候卡（phenology-kpi.js）保持一致，
+  // 用于“物候进度”子页统一别名、合并展示，并在县级缺记录时补充左侧长势作物。
+  var PH_FAMILY_MEMBERS = {
+    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
+    "春小麦": ["春小麦"],
+    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
+    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
+    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
+    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
+    "早稻": ["早稻"],
+    "双季晚稻": ["双季晚稻", "晚稻"],
+    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
+    "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
+    "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
+    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
+    "棉花": ["棉花"],
+    "高粱": ["高粱", "高梁", "夏高粱"],
+    "谷子": ["谷子", "春谷子", "夏谷子", "小米"],
+    "杂豆": ["杂豆", "其它杂豆", "其他杂豆", "其他豆类", "其它豆类", "豆类", "夏杂豆", "豌豆", "蚕豆", "蚕豌豆", "蚕豆豌豆", "红小豆", "红豆", "绿豆", "鹰嘴豆", "红芸豆"],
+    "大蒜": ["大蒜", "蒜头", "大蒜头"],
+    "柑橘": ["柑橘", "其他柑橘", "沃柑", "砂糖橘", "橙", "柚子", "柑", "橘", "柠檬", "佛手柑"]
+  };
+  var PH_CROP_FAMILY = {};
+  Object.keys(PH_FAMILY_MEMBERS).forEach(function (fam) {
+    PH_FAMILY_MEMBERS[fam].forEach(function (alias) { PH_CROP_FAMILY[alias] = fam; });
+  });
+  var PH_MAJOR_FAMILIES = {
+    "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
+    "中稻和一季晚稻": 1, "早稻": 1, "双季晚稻": 1,
     "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
   };
-  var STAGE_SENS = {
-    freeze: {
-      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "起身期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "现蕾期", "蕾薹期", "抽薹期", "移栽期", "插秧期", "缓苗期", "发根缓苗期", "还苗期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "花铃期", "坐果期", "结果期", "果实膨大期", "开花下针期", "萌芽期", "春茶期"],
-      low: ["成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", "休眠期", ""]
-    },
-    drought: {
-      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "起身期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "开花下针期", "结铃期", "花铃期", "坐果期", "结果期", "果实膨大期", "块根膨大期", "块茎形成期", "块茎膨大期", "薯块膨大期", "茎叶旺长期", "伸长期", "蕾薹期", "抽薹期", "分枝期", "发棵期", "莲座期", "结球期"],
-      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
-    },
-    heat: {
-      high: ["孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "花铃期", "开花下针期", "结铃期", "坐果期", "结果期", "果实膨大期", "花芽分化期", "块茎膨大期", "薯块膨大期", "淀粉积累期", "吐絮期"],
-      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
-    },
-    flood: {
-      high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "现蕾期", "花铃期", "开花下针期", "坐果期", "结果期", "果实膨大期", "块根膨大期", "块茎形成期", "块茎膨大期", "薯块膨大期", "移栽期", "插秧期", "缓苗期", "发根缓苗期", "还苗期"],
-      low: ["越冬期", "休眠期", "成熟期", "完熟期", "蜡熟期", "收获期", "采收期", "非生长期", ""]
-    }
-  };
+  function phenoFamilyOf(name) {
+    name = String(name || "");
+    return PH_CROP_FAMILY[name] || name;
+  }
 
   var cache = {};
   var S = {
@@ -65,12 +76,7 @@
     seedGrade: "all",
     trendCrop: "",
     trendDrill: null,
-    priType: "all",
-    priMin: 0,
-    dmgType: "drought",
-    dmgPrev: "",
-    soilProv: "",
-    waterProv: ""
+    soilProv: ""
   };
 
   function $(id) { return document.getElementById(id); }
@@ -171,23 +177,8 @@
   function ensurePhenology() {
     return cached("phenology", function () { return fetchJSON("data/phenology-county.json"); });
   }
-  function ensureAlerts() {
-    return cached("alerts", function () { return fetchJSON("data/disaster/alerts.json"); });
-  }
-  function alertsCutoffText(alerts) {
-    var t = (alerts && alerts.data_timing) || {};
-    var era = t.era5_land_cutoff || (alerts && alerts.era_cutoff) || "";
-    var imerg = t.imerg_cutoff || (alerts && alerts.imerg_cutoff) || "";
-    var parts = [];
-    if (era) parts.push("ERA5-Land 截至 " + era);
-    if (imerg) parts.push("IMERG 截至 " + imerg);
-    return parts.length ? parts.join("；") + "（每日刷新）" : "—";
-  }
   function ensureSoil() {
     return cached("soil", function () { return fetchJSON("data/disaster/soil_moisture.json"); });
-  }
-  function ensureWater() {
-    return cached("water", function () { return fetchJSON("data/disaster/water_area.json"); });
   }
   function ensureAgromet() {
     return cached("agromet", function () { return fetchJSON("data/agromet/provinces.json"); });
@@ -283,39 +274,6 @@
     return (c && c.name) || fallback || gb;
   }
   function provOfGb(gb) { return String(gb || "").replace(/^156/, "").slice(0, 2); }
-  function classifyStageSens(type, stage) {
-    var rule = STAGE_SENS[type] || STAGE_SENS.drought;
-    var s = String(stage || "");
-    if (!s || rule.low.indexOf(s) >= 0) return 0;
-    if (rule.high.indexOf(s) >= 0) return 2;
-    return 1;
-  }
-  function countyCropImpact(ph, gb, typeKeys, slotIdx) {
-    if (!ph || !ph.county) return { active: 0, high: 0, highNames: [] };
-    var rec = ph.county[String(gb || "").replace(/^156/, "")];
-    if (!rec || !rec.c) return { active: 0, high: 0, highNames: [] };
-    var stages = (ph.meta && ph.meta.stages) || [];
-    var activeSet = {}, highSet = {};
-    Object.keys(rec.c).forEach(function (name) {
-      if (name === "晚稻") {
-        if (rec.c["双季晚稻"]) return; // 同县已有双季晚稻记录时，晚稻不重复计数
-        name = "双季晚稻";
-      }
-      if (!MAJOR_PH[name]) return;
-      var v = rec.c[name] && rec.c[name].v;
-      if (!v || slotIdx >= v.length) return;
-      var sid = v[slotIdx];
-      var st = (sid != null && stages[sid]) ? String(stages[sid]) : "";
-      if (!st || st === "非生长期" || st === "休眠期") return;
-      activeSet[name] = 1;
-      for (var i = 0; i < typeKeys.length; i++) {
-        if (classifyStageSens(typeKeys[i], st) === 2) { highSet[name] = 1; break; }
-      }
-    });
-    var highNames = Object.keys(highSet);
-    return { active: Object.keys(activeSet).length, high: highNames.length, highNames: highNames.slice(0, 6) };
-  }
-
   // ---------- 导航骨架 ----------
   function buildNav() {
     if ($("nqSubnav")) return;
@@ -418,7 +376,7 @@
     });
     var oldTop = dv.querySelector(".nq-dm-top");
     if (oldTop) oldTop.remove();
-    // 灾害监测只保留总览内容：不再渲染“灾害总览 / 核查优先序 / 灾损与恢复 / 淹没分析”二级页签行
+    // 灾害监测只保留总览内容：不再渲染二级页签行
     var oldTabs = $("nqDisasterTabsMain");
     if (oldTabs) oldTabs.remove();
   }
@@ -434,7 +392,7 @@
     if (!inner) return;
     var items = SUBS[S.top] || [];
     var notes = {
-      disaster: "灾害模块子视图：总览 / 核查优先序 / 灾损与恢复 / 淹没分析",
+      disaster: "灾害模块仅保留总览",
       agromet: "常规农业气象背景：墒情 / 积温与无霜期 / 越冬条件"
     };
     inner.innerHTML = items.map(function (it) {
@@ -916,33 +874,6 @@
     o.insetId = "nqSouthInset";
     return linkedSplitHtml(o);
   }
-  // 灾害监测专用三栏布局：左信息 / 中地图 / 右明细
-  function disasterSplitHtml(o) {
-    return '<div class="nq-dm3-wrap">' +
-      '<div class="nq-dm3-head">' +
-        '<div class="nq-growth-tabs" id="' + (o.tabsId || "nqDisasterTabsSub") + '">' + o.tabsHtml + "</div>" +
-        '<div class="nq-g-crumb-wrap">' + (o.crumbs || "") + "</div>" +
-      "</div>" +
-      '<div class="nq-dm3-grid">' +
-        '<aside class="nq-dm3-col nq-dm3-left">' +
-          '<div class="nq-dm3-side-head"><h3>' + (o.leftTitle || "分析摘要") + "</h3><span>" + (o.leftSub || "") + "</span></div>" +
-          '<div class="nq-dm3-left-scroll">' + o.leftBody + "</div>" +
-        "</aside>" +
-        '<section class="nq-dm3-col nq-dm3-center">' +
-          '<div class="nq-dm3-map-card">' +
-            '<div id="' + (o.mapId || "nqMapD") + '" class="nq-g-map"></div>' +
-            '<div class="nq-g-inset" id="' + (o.insetId || "nqSouthInsetD") + '" title="南海诸岛"><div class="nq-g-inset-title">南海诸岛</div></div>' +
-            '<div class="nq-g-legend">' + (o.legend || "") + "</div>" +
-          "</div>" +
-        "</section>" +
-        '<aside class="nq-dm3-col nq-dm3-right">' +
-          '<div class="nq-g-right-head"><div><h2>' + o.rightTitle + "</h2><p>" + o.rightSub + "</p></div>" +
-            '<div class="nq-g-right-meta">' + (o.rightMeta || "") + "</div></div>" +
-          '<div class="nq-g-right-scroll">' + o.rightBody + "</div>" +
-        "</aside>" +
-      "</div>" +
-    "</div>";
-  }
   function bindGrowthSubTabs() {
     var tb = $("nqGrowTabsSub");
     if (!tb) return;
@@ -961,8 +892,13 @@
     "双季晚稻": "late_rice", "晚稻": "late_rice",
     "油菜": "rapeseed", "甘蔗": "sugarcane", "棉花": "cotton"
   };
+  var PH_GROWTH_FAMILY = {
+    winter_wheat: "冬小麦", spring_wheat: "春小麦", middle_rice: "中稻和一季晚稻",
+    late_rice: "双季晚稻", maize: "玉米", soybean: "大豆", rapeseed: "油菜",
+    sugarcane: "甘蔗", cotton: "棉花"
+  };
   function remoteJoinPheno(growth, crop, code) {
-    var key = PH_REMOTE_CROP[crop] || "";
+    var key = PH_REMOTE_CROP[phenoFamilyOf(crop)] || PH_REMOTE_CROP[crop] || "";
     if (!key) return { status: "unmapped", key: "" };
     var rec = growth && growth.byCounty && growth.byCounty["156" + code];
     var rr = rec && rec.crops && rec.crops[key];
@@ -974,6 +910,7 @@
     var NON_GROW = { "非生长期": 1, "休眠期": 1, "休闲期": 1 };
     return rows.map(function (r) {
       var rem = remoteJoinPheno(growth, r.crop, r.code);
+      var refTxt = r.inferred ? (r.refSource === "calendar" ? "农事历参考" : "省级参考") : "";
       var st = r.stage, status = "", label = "", cls = "gray", note = "", corrected = false, ok = false, validObs = false;
       if (rem.status === "unmapped") {
         status = "unmapped"; label = "未纳入遥感统计"; cls = "gray"; note = "该作物不在当前 9 类遥感长势作物范围";
@@ -981,12 +918,13 @@
         validObs = true;
         if (NON_GROW[r.stage]) {
           st = "生长期"; corrected = true; status = "corrected"; label = "遥感判为生长期"; cls = "warn";
-          note = "候选阶段为" + r.stage + "，遥感有有效像元，已按遥感修正为生长期";
+          note = "候选阶段为" + r.stage + "，遥感有有效像元，已按遥感修正为生长期" + (refTxt ? "（原物候为" + refTxt + "）" : "");
         } else {
           ok = true; status = "normal";
           label = rem.cls === 0 ? "物候期内 · 长势偏弱" : "正常物候期内";
           cls = rem.cls === 0 ? "warn" : "ok";
           if (rem.cls === 0) note = "P<−0.10，长势偏弱但仍在物候期内";
+          if (r.inferred) note = (note ? note + "；" : "") + "物候为" + refTxt + "，非本县实测";
         }
       } else if (rem.status === "off_season") {
         if (!NON_GROW[r.stage]) {
@@ -1000,39 +938,130 @@
       } else {
         status = "no_record"; label = "无遥感种植记录"; cls = "gray"; note = "县级长势统计中无该作物记录";
       }
-      var o = { stage: st, stageRaw: r.stage, remote: rem, rstatus: status, rlabel: label, rcls: cls, rnote: note, corrected: corrected, ok: ok, validObs: validObs };
+      var o = { stage: st, stageRaw: r.stage, remote: rem, rstatus: status, rlabel: label, rcls: cls, rnote: note, corrected: corrected, ok: ok, validObs: validObs, inferred: !!r.inferred, refSource: r.refSource || "", refLabel: refTxt };
       for (var k in r) if (!(k in o)) o[k] = r[k];
       return o;
     });
   }
-  function buildPhenoIndex(ph, slot) {
-    if (S.phenoIndex && S.phenoIndex.ph === ph && S.phenoIndex.slot === slot) return S.phenoIndex;
+  function buildPhenoIndex(ph, slot, growth, centroids) {
+    if (S.phenoIndex && S.phenoIndex.ph === ph && S.phenoIndex.slot === slot && S.phenoIndex.growthRef === growth) return S.phenoIndex;
     var stages = (ph.meta && ph.meta.stages) || [];
-    var entries = [], cropCounts = {}, provSet = {};
-    Object.keys(ph.county || {}).forEach(function (code) {
-      var rec = ph.county[code];
-      if (!rec || !rec.c) return;
-      var prov = String(code).slice(0, 2);
-      Object.keys(rec.c).forEach(function (crop) {
-        if (crop === "晚稻") {
-          if (rec.c["双季晚稻"]) return; // 同县已有双季晚稻记录时，晚稻不重复计数
-          crop = "双季晚稻";
+    var countyCodes = {};
+    Object.keys(ph.county || {}).forEach(function (code) { countyCodes[String(code)] = 1; });
+    var growthByCounty = (growth && growth.byCounty) || {};
+    Object.keys(growthByCounty).forEach(function (gb) { countyCodes[String(gb).replace(/^156/, "")] = 1; });
+    function nonGrowStage(st) { return !st || st === "非生长期" || st === "休眠期" || st === "休闲期"; }
+    function localStageFor(rec, fam) {
+      if (!rec || !rec.c) return null;
+      var aliases = PH_FAMILY_MEMBERS[fam] || [fam];
+      var chosen = null, fallback = null;
+      for (var ai = 0; ai < aliases.length; ai++) {
+        var obj = rec.c[aliases[ai]], v = obj && obj.v;
+        if (!v || !v.length) continue;
+        var idx = (slot < v.length) ? (Number(v[slot]) || 0) : 0;
+        if (!idx) {
+          var m0 = Math.floor(slot / 3) * 3;
+          for (var k = 0; k < 3 && !idx; k++) idx = Number(v[m0 + k]) || 0;
         }
-        if (!MAJOR_PH[crop]) return;
-        var obj = rec.c[crop], v = obj && obj.v;
-        if (!v || slot >= v.length) return;
-        var sid = v[slot];
-        var st = (sid != null && stages[sid]) ? String(stages[sid]) : "";
-        if (!st) return;
-        entries.push({ code: String(code), county: rec.n || code, prov: prov, crop: crop, stage: st, x: Number(obj.x || 0) });
-        cropCounts[crop] = (cropCounts[crop] || 0) + 1;
+        if (!idx) continue;
+        var st = stages[idx] ? String(stages[idx]) : "";
+        if (!st) continue;
+        var cand = { stage: st, active: !nonGrowStage(st), x: Number(obj.x || 0) };
+        if (cand.active) { chosen = cand; break; }
+        if (!fallback) fallback = cand;
+      }
+      return chosen || fallback;
+    }
+    function growthFamiliesFor(code) {
+      var rec = growthByCounty["156" + code] || growthByCounty[code];
+      var out = {};
+      if (!rec || !rec.crops) return out;
+      Object.keys(rec.crops).forEach(function (key) {
+        var rr = rec.crops[key];
+        if (!rr || rr.no_data || rr.value == null) return;
+        var fam = PH_GROWTH_FAMILY[key];
+        if (fam && PH_MAJOR_FAMILIES[fam]) out[fam] = 1;
+      });
+      return out;
+    }
+    var localByCode = {}, growthFamsByCode = {}, provCounts = {};
+    Object.keys(countyCodes).sort().forEach(function (code) {
+      var rec = ph.county && ph.county[code];
+      var local = {};
+      if (rec && rec.c) {
+        Object.keys(rec.c).forEach(function (raw) {
+          var fam = phenoFamilyOf(raw);
+          if (!PH_MAJOR_FAMILIES[fam]) return;
+          if (local[fam] && local[fam].active) return;
+          var cand = localStageFor(rec, fam);
+          if (cand && (!local[fam] || (cand.active && !local[fam].active))) local[fam] = cand;
+        });
+      }
+      localByCode[code] = local;
+      growthFamsByCode[code] = growthFamiliesFor(code);
+      var prov = code.slice(0, 2);
+      Object.keys(local).forEach(function (fam) {
+        if (!provCounts[prov]) provCounts[prov] = {};
+        if (!provCounts[prov][fam]) provCounts[prov][fam] = {};
+        var st = local[fam].stage;
+        provCounts[prov][fam][st] = (provCounts[prov][fam][st] || 0) + 1;
+      });
+    });
+    function provinceStage(prov, fam) {
+      var counts = (provCounts[prov] || {})[fam];
+      if (!counts) return "";
+      var best = "", bestN = 0, bestActive = false;
+      Object.keys(counts).forEach(function (st) {
+        var n = counts[st], active = !nonGrowStage(st);
+        if (n > bestN || (n === bestN && active && !bestActive)) { best = st; bestN = n; bestActive = active; }
+      });
+      return best;
+    }
+    function calendarStage(code, fam) {
+      try {
+        var api = window.NQPhenology;
+        if (!api || typeof api.stageOf !== "function") return "";
+        var c = centroids && (centroids[code] || centroids["156" + code]);
+        var lat = c && c.lat != null ? Number(c.lat) : (c && c.latitude != null ? Number(c.latitude) : 35);
+        if (isNaN(lat)) lat = 35;
+        var out = api.stageOf(fam, lat, new Date());
+        var st = out && out.stage ? String(out.stage) : "";
+        return (!st || st === "—" || st === "无记录") ? "" : st;
+      } catch (e) { return ""; }
+    }
+    var entries = [], cropCounts = {}, provSet = {};
+    Object.keys(countyCodes).sort().forEach(function (code) {
+      var rec = ph.county && ph.county[code];
+      var growRec = growthByCounty["156" + code] || growthByCounty[code];
+      var countyName = (rec && rec.n) || (growRec && growRec.name) || code;
+      var prov = code.slice(0, 2);
+      var local = localByCode[code] || {};
+      var gFams = growthFamsByCode[code] || {};
+      var famSet = {};
+      Object.keys(local).forEach(function (fam) { famSet[fam] = 1; });
+      Object.keys(gFams).forEach(function (fam) { famSet[fam] = 1; });
+      Object.keys(famSet).sort().forEach(function (fam) {
+        var obj = local[fam], inferred = false, refSource = "", x = obj ? obj.x : 0;
+        var st = obj ? obj.stage : "";
+        if (!st) {
+          if (!gFams[fam]) return;
+          var pst = provinceStage(prov, fam);
+          if (pst) { st = pst; inferred = true; refSource = "province"; }
+          else {
+            var cst = calendarStage(code, fam);
+            if (cst) { st = cst; inferred = true; refSource = "calendar"; }
+          }
+          if (!st) return;
+        }
+        entries.push({ code: code, county: countyName, prov: prov, crop: fam, stage: st, x: x, inferred: inferred, refSource: refSource });
+        cropCounts[fam] = (cropCounts[fam] || 0) + 1;
         provSet[prov] = 1;
       });
     });
     var crops = Object.keys(cropCounts).sort(function (a, b) {
       return cropCounts[b] - cropCounts[a] || a.localeCompare(b, "zh-CN");
     });
-    S.phenoIndex = { ph: ph, slot: slot, entries: entries, crops: crops, cropCounts: cropCounts, provs: Object.keys(provSet).sort() };
+    S.phenoIndex = { ph: ph, slot: slot, growthRef: growth, entries: entries, crops: crops, cropCounts: cropCounts, provs: Object.keys(provSet).sort() };
     return S.phenoIndex;
   }
   function renderGrowthSub(key, el) {
@@ -1046,11 +1075,12 @@
     if (!cache["phenology"]) setLoading(el, "加载县级物候记录并匹配遥感影像…");
     Promise.all([
       ensurePhenology(),
-      ensureGrowthAdmin().catch(function () { return { byCounty: {}, crops: {}, meta: {}, index: {} }; })
+      ensureGrowthAdmin().catch(function () { return { byCounty: {}, crops: {}, meta: {}, index: {} }; }),
+      ensureCentroids().catch(function () { return {}; })
     ]).then(function (rs) {
       if (S.top !== "growth" || S.sub.growth !== "phenology" || el.hidden) return;
-      var ph = rs[0], growth = rs[1];
-      var idx = buildPhenoIndex(ph, x.idx);
+      var ph = rs[0], growth = rs[1], centroids = rs[2] || {};
+      var idx = buildPhenoIndex(ph, x.idx, growth, centroids);
       var crop = S.phenoCrop;
       if (!crop || !idx.cropCounts[crop]) {
         crop = idx.cropCounts["冬小麦"] ? "冬小麦" : (idx.crops[0] || "");
@@ -1077,6 +1107,7 @@
       var total = rows.length;
       var main = dist[0] || { label: "—", value: 0 };
       var validObsCount = rows.filter(function (r) { return r.validObs; }).length;
+      var inferredCount = rows.filter(function (r) { return r.inferred; }).length;
       var normalCount = rows.filter(function (r) { return r.rstatus === "normal"; }).length;
       var missingCount = rows.filter(function (r) { return r.rstatus === "missing" || r.rstatus === "no_record"; }).length;
       var correctedCount = rows.filter(function (r) { return r.corrected; }).length;
@@ -1087,7 +1118,7 @@
         for (var i = 0; i < cropOptions.length; i++) if (cropOptions[i][0] === c) return;
         cropOptions.push([c, label || c]);
       }
-      ["冬小麦", "油菜", "春玉米", "夏玉米", "中稻和一季晚稻", "中稻", "一季晚稻", "早稻", "晚稻", "大豆", "马铃薯", "甘薯", "花生", "甘蔗", "辣椒", "棉花", "春小麦", "高粱", "谷子", "茶叶"].forEach(function (c) { addCrop(c); });
+      ["冬小麦", "油菜", "玉米", "大豆", "中稻和一季晚稻", "双季晚稻", "春小麦", "甘蔗", "棉花", "马铃薯", "甘薯", "花生", "早稻", "高粱", "谷子", "茶叶"].forEach(function (c) { addCrop(c); });
       idx.crops.slice(0, 60).forEach(function (c) { addCrop(c); });
       if (crop && cropOptions.every(function (o) { return o[0] !== crop; })) cropOptions.unshift([crop, crop]);
       var provSet = {};
@@ -1114,8 +1145,10 @@
       var tableRows = sortedRows.slice(0, 200).map(function (r) {
         var pTxt = (r.remote && r.remote.status === "valid") ? signed(r.remote.value, 3) : "—";
         var note;
+        var refTxt = r.refLabel || (r.refSource === "calendar" ? "农事历参考" : "省级参考");
         if (r.rstatus === "normal") {
           note = r.remote && r.remote.cls === 2 ? "长势偏好，物候正常" : (r.remote && r.remote.cls === 0 ? "长势偏弱，仍在物候期内" : "长势持平，物候正常");
+          if (r.inferred) note = "物候为" + refTxt + "，非本县实测；" + note;
         } else if (r.rstatus === "missing") {
           note = "无晴空像元，待复核";
         } else if (r.rstatus === "no_record") {
@@ -1125,7 +1158,8 @@
         } else {
           note = r.rnote || "—";
         }
-        return [esc(PROV_NAME[r.prov] || r.prov), esc(r.county), esc(r.stage), badge(r.rlabel, r.rcls), '<span class="num">' + pTxt + "</span>", esc(note)];
+        var stageTxt = esc(r.stage) + (r.inferred && !r.corrected ? ' <span style="color:#7a857e;font-size:11px;">（' + refTxt + '）</span>' : "");
+        return [esc(PROV_NAME[r.prov] || r.prov), esc(r.county), stageTxt, badge(r.rlabel, r.rcls), '<span class="num">' + pTxt + "</span>", esc(note)];
       });
 
       var legendTitle = drill.level === "country" ? "省主导阶段" : (drill.level === "province" ? "市主导阶段" : "县物候阶段");
@@ -1142,12 +1176,13 @@
       var rightMeta = '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>";
       var secondStage = dist[1] ? "，其次" + esc(dist[1].label) + "（" + pct(dist[1].value / total) + "）" : "";
       var phInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop) + "主导阶段：" + esc(main.label) + "（" + (total ? pct(main.value / total) : "—") + "）" + secondStage +
-        "；遥感有效观测覆盖率 " + (total ? pct(validObsCount / total) : "—") + "。</div>";
+        "；遥感有效观测覆盖率 " + (total ? pct(validObsCount / total) : "—") + "。" +
+        (inferredCount ? "其中物候参考 " + inferredCount + " 条（省级/农事历，非本县实测）。" : "") + "</div>";
 
       var rightBody = phInsight +
-        '<div class="nq-card"><div class="nq-card-head"><h3>各物候阶段县级数量</h3><span>' + esc(crop) + " · " + total + " 个县级记录</span></div>" +
+        '<div class="nq-card"><div class="nq-card-head"><h3>各物候阶段县级数量</h3><span>' + esc(crop) + " · " + total + " 个县级记录" + (inferredCount ? "（含参考 " + inferredCount + "）" : "") + "</span></div>" +
           bars(dist.slice(0, 12), { digits: 0 }) + "</div>" +
-        '<div class="nq-card nq-g-fill-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 共 " + total + " 条（显示前 " + tableRows.length + "）</span></div>" +
+        '<div class="nq-card nq-g-fill-card"><div class="nq-card-head"><h3>县级物候明细</h3><span>' + esc(crop) + " · 共 " + total + " 条（显示前 " + tableRows.length + (inferredCount ? "，含参考 " + inferredCount : "") + "）</span></div>" +
           table([{ label: "省份" }, { label: "县名" }, { label: "当前物候阶段" }, { label: "遥感校验结果" }, { label: "遥感 P", num: true }, { label: "说明" }], tableRows, { fill: true, empty: "当前范围无记录" }) +
         "</div>";
 
@@ -1815,296 +1850,6 @@
     });
   }
 
-  // ---------- 灾害：核查优先序 ----------
-  function renderDisasterSub(key, el) {
-    if (key === "priority") renderPriorityLinked(el);
-    else if (key === "damage") renderDamageLinked(el);
-    else if (key === "water") renderWaterLinked(el);
-  }
-  function renderPriority(el) {
-    setLoading(el, "汇总当前灾害告警县并叠加当前物候期…");
-    Promise.all([ensureAlerts(), ensurePhenology()]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "priority" || el.hidden) return;
-      var alerts = rs[0], ph = rs[1];
-      var types = alerts.types || {};
-      var x = getXunInfo();
-      var typeKeys = ["drought", "heat", "flood", "freeze"].filter(function (k) { return types[k]; });
-      if (S.priType !== "all" && typeKeys.indexOf(S.priType) < 0) S.priType = "all";
-      var union = {};
-      typeKeys.forEach(function (tk) {
-        (types[tk].counties || []).forEach(function (c) {
-          var gb = c.gb || "";
-          if (!union[gb]) union[gb] = { gb: gb, name: c.name || gb, prov: c.prov || provOfGb(gb), types: {} };
-          union[gb].types[tk] = { lv: Number(c.lv || 0), rec: c };
-        });
-      });
-      var selectedTypes = S.priType === "all" ? typeKeys : [S.priType];
-      var rows = Object.keys(union).map(function (gb) {
-        var u = union[gb];
-        var present = Object.keys(u.types).filter(function (t) { return selectedTypes.indexOf(t) >= 0; });
-        if (!present.length) return null;
-        var maxLv = 0, totalLv = 0;
-        present.forEach(function (t) { maxLv = Math.max(maxLv, u.types[t].lv); totalLv += u.types[t].lv; });
-        if (maxLv < S.priMin) return null;
-        var imp = countyCropImpact(ph, gb, present, x.idx);
-        var score = maxLv * 100 + (present.length - 1) * 20 + Math.min(30, imp.high * 4 + imp.active);
-        var advice = (maxLv === 3 && imp.high > 0) ? "立即核查" : (maxLv === 3 || (maxLv === 2 && imp.high > 0)) ? "优先核查" : (maxLv === 2 || imp.high > 0) ? "关注排查" : "常规监测";
-        return {
-          gb: gb, name: u.name, prov: u.prov, types: present, maxLv: maxLv, totalLv: totalLv,
-          nTypes: present.length, active: imp.active, high: imp.high, highNames: imp.highNames, score: score, advice: advice
-        };
-      }).filter(Boolean).sort(function (a, b) {
-        return b.score - a.score || b.maxLv - a.maxLv || b.high - a.high || String(a.name).localeCompare(String(b.name), "zh-CN");
-      });
-      var multi = rows.filter(function (r) { return r.nTypes >= 2; }).length;
-      var lv3 = rows.filter(function (r) { return r.maxLv === 3; }).length;
-      var high = rows.filter(function (r) { return r.high > 0; }).length;
-      var top = rows.slice(0, 10).map(function (r) {
-        return { label: r.name, value: r.score, text: String(r.score) + " 分" };
-      });
-      var tableRows = rows.slice(0, 140).map(function (r, i) {
-        var badges = r.types.map(function (t) {
-          var lv = union[r.gb].types[t].lv;
-          return badge((TYPE_SHORT[t] || t) + "·" + (LEVEL_NAME[lv] || lv), LEVEL_CLS[lv] || "gray");
-        }).join(" ");
-        var cropTxt = r.active ? (r.active + " 种" + (r.high ? " / 高敏感 " + r.high + " 种" : "")) : "无在田记录";
-        var tip = r.highNames.length ? r.highNames.join("、") : "";
-        return [String(i + 1), esc(r.name), esc(PROV_NAME[r.prov] || r.prov), badges, esc(cropTxt) + (tip ? '<div class="nq-note">' + esc(tip) + "</div>" : ""), '<b>' + r.score + "</b>", esc(r.advice)];
-      });
-      var typeBtns = '<button type="button" data-ptype="all" class="' + (S.priType === "all" ? "on" : "") + '">全部灾种</button>' + typeKeys.map(function (t) {
-        return '<button type="button" data-ptype="' + t + '" class="' + (S.priType === t ? "on" : "") + '">' + esc(TYPE_SHORT[t] || t) + "</button>";
-      }).join("");
-      var minBtns = [[0, "全部等级"], [1, "关注及以上"], [2, "预警及以上"], [3, "严重"]].map(function (m) {
-        return '<button type="button" data-pmin="' + m[0] + '" class="' + (Number(S.priMin) === m[0] ? "on" : "") + '">' + m[1] + "</button>";
-      }).join("");
-      el.innerHTML = '<div class="nq-inner">' +
-        pageHead("核查优先序", "把当前灾害告警县按“灾种等级 + 多灾种叠加 + 当前物候期高敏感在田作物”排序，辅助现场核查与保险初筛；为<b>定性优先序</b>，不是灾损定量或产量损失。") +
-        '<div class="nq-toolbar"><div class="nq-seg" id="nqPriType">' + typeBtns + '</div><div class="nq-seg" id="nqPriMin">' + minBtns + "</div>" +
-          '<span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "</span></div>" +
-        '<div class="nq-kpis">' +
-          kpi("筛选范围告警县", rows.length, S.priType === "all" ? "四类灾种并集" : TYPE_SHORT[S.priType] + "风险", "bad") +
-          kpi("严重县", lv3, "max 等级 = 严重", "bad") +
-          kpi("多灾种叠加县", multi, "同时命中 ≥2 类灾种", "warn") +
-          kpi("有高敏感作物县", high, "当前旬物候期敏感", "cool") +
-        "</div>" +
-        '<div class="nq-grid">' +
-          '<div class="nq-card"><div class="nq-card-head"><h3>高优先核查县 TOP 10</h3><span>优先分越高越靠前</span></div>' + bars(top, { max: 140 }) +
-            '<p class="nq-note">优先分 = 最高灾种等级×100 + 多灾种叠加×20 + min(30, 高敏感在田作物数×4 + 在田作物种数)。仅为排序用的透明规则。</p></div>' +
-          '<div class="nq-card"><div class="nq-card-head"><h3>使用建议</h3><span>核查调度</span></div>' +
-            '<p class="nq-note"><b>立即核查：</b>严重等级且当前旬有高敏感在田作物，建议优先安排现场核查或电话调度。</p>' +
-            '<p class="nq-note"><b>优先核查：</b>严重等级或预警等级叠加高敏感作物，建议列入近 1–2 日核查清单。</p>' +
-            '<p class="nq-note"><b>关注排查：</b>预警等级或一般敏感作物，可结合县域长势 P、土壤墒情和水域面积复核。</p>' +
-            '<p class="nq-note">当前旬无在田作物记录的县仍保留告警等级，但“当前作物期影响”标为无记录，不强行解释为当季作物受灾。</p></div>' +
-        "</div>" +
-        '<div class="nq-card"><div class="nq-card-head"><h3>告警县核查优先序清单</h3><span>显示 ' + tableRows.length + " / " + rows.length + " 条</span></div>" +
-          table([{ label: "#" }, { label: "县名" }, { label: "省份" }, { label: "灾种与等级" }, { label: "在田作物 / 高敏感" }, { label: "优先分", num: true }, { label: "建议" }], tableRows, { empty: "当前筛选无告警县" }) +
-        "</div></div>";
-      var pt = $("nqPriType"), pm = $("nqPriMin");
-      if (pt) pt.addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-ptype]") : null; if (b) { S.priType = b.getAttribute("data-ptype"); renderPriority(el); } });
-      if (pm) pm.addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-pmin]") : null; if (b) { S.priMin = Number(b.getAttribute("data-pmin")); renderPriority(el); } });
-    }).catch(function (e) {
-      if (S.top === "disaster" && S.sub.disaster === "priority") setError(el, e);
-    });
-  }
-
-  // ---------- 灾害：灾损评估与恢复跟踪 ----------
-  function ensureHistoryAdmin(provs, base) {
-    var key = "histAdmin:" + base + ":" + provs.slice().sort().join(",");
-    return cached(key, function () {
-      return Promise.all(provs.map(function (p) {
-        return fetchJSON(base + "admin/" + p + ".json").catch(function () { return null; });
-      })).then(function (files) {
-        var map = {};
-        files.forEach(function (f) {
-          if (!f || !f.crops) return;
-          Object.keys(f.crops).forEach(function (k) {
-            var cs = (f.crops[k] && f.crops[k].counties) || {};
-            Object.keys(cs).forEach(function (gb) {
-              var r = cs[gb];
-              if (!map[gb]) map[gb] = { gb: gb, name: r.name || gb, prov: r.prov || provOfGb(gb), crops: {} };
-              map[gb].crops[k] = { value: r.value, cls: r.cls, grade: r.grade, area_wanmu: r.area_wanmu, no_data: !!r.no_data };
-            });
-          });
-        });
-        return map;
-      });
-    });
-  }
-  function pickPrevPeriod(manifest, cur) {
-    var ps = Object.keys((manifest && manifest.periods) || {});
-    var curScore = periodScore(cur);
-    var before = ps.filter(function (p) { return p !== cur && periodScore(p) < curScore; }).sort(function (a, b) { return periodScore(b) - periodScore(a); });
-    if (before.length) return before[0];
-    var other = ps.filter(function (p) { return p !== cur; }).sort(function (a, b) { return periodScore(b) - periodScore(a); });
-    return other[0] || "";
-  }
-  function adminStats(rec) {
-    if (!rec || !rec.crops) return null;
-    var keys = Object.keys(rec.crops).filter(function (k) { var x = rec.crops[k]; return x && x.value != null && !x.no_data; });
-    if (!keys.length) return null;
-    var sum = 0, area = 0, weakArea = 0, weakCount = 0;
-    keys.forEach(function (k) {
-      var x = rec.crops[k];
-      sum += Number(x.value || 0);
-      area += Number(x.area_wanmu || 0);
-      if (x.cls === 0 || x.value < -0.1) { weakCount++; weakArea += Number(x.area_wanmu || 0); }
-    });
-    return { n: keys.length, avg: sum / keys.length, area: area, weakArea: weakArea, weakCount: weakCount };
-  }
-  function renderDamage(el) {
-    setLoading(el, "汇总风险县灾损暴露并对比可用历史期长势…");
-    Promise.all([ensureAlerts(), ensurePhenology(), ensureGrowthAdmin(), fetchJSON("data/pixel-growth-history.json")]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "damage" || el.hidden) return;
-      var alerts = rs[0], ph = rs[1], growth = rs[2], manifest = rs[3];
-      var types = alerts.types || {};
-      var typeKeys = ["drought", "heat", "flood", "freeze"].filter(function (k) { return types[k]; });
-      if (typeKeys.indexOf(S.dmgType) < 0) S.dmgType = "drought";
-      var curPeriod = (growth.meta && growth.meta.period) || manifest.latest || "";
-      var prevPeriod = S.dmgPrev || pickPrevPeriod(manifest, curPeriod);
-      var prevBase = prevPeriod && manifest.periods && manifest.periods[prevPeriod] && manifest.periods[prevPeriod].base;
-      if (prevBase && prevBase.slice(-1) !== "/") prevBase += "/";
-      var list = (types[S.dmgType] && types[S.dmgType].counties) || [];
-      var provSet = {};
-      list.forEach(function (c) { provSet[c.prov || provOfGb(c.gb)] = 1; });
-      var provs = Object.keys(provSet);
-      var histP = prevBase ? ensureHistoryAdmin(provs, prevBase).catch(function () { return {}; }) : Promise.resolve({});
-      histP.then(function (histMap) {
-        if (S.top !== "disaster" || S.sub.disaster !== "damage" || el.hidden) return;
-        var x = getXunInfo();
-        var rows = list.map(function (c) {
-          var gb = c.gb || "";
-          var curRec = growth.byCounty[gb];
-          var prevRec = histMap[gb];
-          var cs = adminStats(curRec), ps = adminStats(prevRec);
-          var delta = (cs && ps) ? cs.avg - ps.avg : null;
-          var status = "历史不足", scls = "gray";
-          if (cs && ps) {
-            var curWeak = cs.avg < -0.1, prevWeak = ps.avg < -0.1;
-            if (prevWeak && !curWeak) { status = "改善"; scls = "ok"; }
-            else if (!prevWeak && curWeak) { status = "转差"; scls = "bad"; }
-            else if (curWeak && prevWeak) { status = "持续偏弱"; scls = "warn"; }
-            else { status = "稳定"; scls = "mid"; }
-          }
-          var imp = countyCropImpact(ph, gb, [S.dmgType], x.idx);
-          var lv = Number(c.lv || 0);
-          return {
-            gb: gb, name: c.name || (curRec && curRec.name) || gb, prov: c.prov || provOfGb(gb), lv: lv,
-            cs: cs, ps: ps, delta: delta, status: status, scls: scls, active: imp.active, high: imp.high,
-            score: lv * 100 + (cs ? Math.min(20, cs.area / 10) : 0) + (imp.high ? 10 : 0)
-          };
-        }).sort(function (a, b) { return b.score - a.score || b.lv - a.lv; });
-        var totArea = 0, weakArea = 0, improved = 0, worsened = 0;
-        rows.forEach(function (r) {
-          if (r.cs) { totArea += r.cs.area; weakArea += r.cs.weakArea; }
-          if (r.status === "改善") improved++;
-          if (r.status === "转差" || r.status === "持续偏弱") worsened++;
-        });
-        var statusCount = {};
-        rows.forEach(function (r) { statusCount[r.status] = (statusCount[r.status] || 0) + 1; });
-        var statusBars = ["改善", "稳定", "持续偏弱", "转差", "历史不足"].map(function (k) {
-          var cls = k === "改善" ? "" : k === "转差" ? "bad" : k === "持续偏弱" ? "warn" : k === "历史不足" ? "cool" : "";
-          return { label: k, value: statusCount[k] || 0, cls: cls };
-        });
-        var tableRows = rows.slice(0, 140).map(function (r, i) {
-          var curTxt = r.cs ? signed(r.cs.avg, 3) : "—";
-          var dTxt = r.delta == null ? "—" : signed(r.delta, 3);
-          var prevTxt = r.ps ? signed(r.ps.avg, 3) : "—";
-          var weakTxt = r.cs ? fmt(r.cs.weakArea, 2) : "—";
-          var areaTxt = r.cs ? fmt(r.cs.area, 2) : "—";
-          return [String(i + 1), esc(r.name), esc(PROV_NAME[r.prov] || r.prov), badge(LEVEL_NAME[r.lv] || ("L" + r.lv), LEVEL_CLS[r.lv] || "gray"),
-            r.active ? (r.active + (r.high ? " / 高敏 " + r.high : "")) : "无记录", areaTxt, curTxt, weakTxt, prevTxt, dTxt, badge(r.status, r.scls)];
-        });
-        var typeBtns = typeKeys.map(function (t) {
-          return '<button type="button" data-dtype="' + t + '" class="' + (S.dmgType === t ? "on" : "") + '">' + esc(TYPE_SHORT[t] || t) + "</button>";
-        }).join("");
-        el.innerHTML = '<div class="nq-inner">' +
-          pageHead("灾损评估与恢复跟踪", "把当前灾害告警县与分作物 250 m 长势 P 叠加，估计<b>风险暴露的监测覆盖面积、弱苗面积</b>，并与可用历史期对比识别改善/转差；为风险暴露与遥感长势口径，不等同实地灾损调查或产量损失。") +
-          '<div class="nq-toolbar"><div class="nq-seg" id="nqDmgType">' + typeBtns + "</div>" +
-            '<span class="nq-toolbar-note">当前期：' + esc((growth.meta && growth.meta.period_label) || curPeriod) + (prevPeriod ? " · 对比历史期：" + esc((manifest.periods[prevPeriod] && manifest.periods[prevPeriod].label) || prevPeriod) : " · 暂无可用历史期") + "</span></div>" +
-          '<div class="nq-kpis">' +
-            kpi("风险县数", rows.length, TYPE_SHORT[S.dmgType] + "风险", "bad") +
-            kpi("风险县监测面积", fmt(totArea, 1), "万亩 · 分作物监测面积合计", "warn") +
-            kpi("其中弱苗面积", fmt(weakArea, 1), "P < −0.1 作物监测面积", "bad") +
-            kpi("较前期改善县", improved, prevPeriod ? "由弱转非弱" : "历史期不足", "good") +
-            kpi("较前期转差/持续弱", worsened, prevPeriod ? "含持续偏弱" : "历史期不足", "warn") +
-          "</div>" +
-          '<div class="nq-grid">' +
-            '<div class="nq-card"><div class="nq-card-head"><h3>灾损/恢复状态县数</h3><span>' + (prevPeriod ? esc(prevPeriod) + " → " + esc(curPeriod) : "无历史期") + "</span></div>" +
-              bars(statusBars, { digits: 0 }) +
-              '<p class="nq-note">恢复状态按县内多作物平均长势 P 与上期对比：上期 P&lt;−0.1、本期≥−0.1 记为改善；上期≥−0.1、本期&lt;−0.1 记为转差；两期均&lt;−0.1 记为持续偏弱。</p></div>' +
-            '<div class="nq-card"><div class="nq-card-head"><h3>口径与限制</h3><span>风险暴露评估</span></div>' +
-              '<p class="nq-note"><b>监测面积</b>为各县分作物 250 m 像元监测覆盖面积之和，同一地块可属于多种作物，合计值可能重叠，不能当作统计播种面积或实际成灾面积。</p>' +
-              '<p class="nq-note"><b>弱苗面积</b>按县级长势 P &lt; −0.1 的作物监测面积汇总；县级 P 为缩尾后像元均值，弱苗面积不是像元级受灾面积。</p>' +
-              '<p class="nq-note"><b>恢复跟踪</b>依赖可用的历史期目录（当前可用 ' + (manifest && manifest.periods ? Object.keys(manifest.periods).length : 0) + ' 期，最多保留 18 期）；历史期不足时标为“历史不足”，不做无依据推断。</p></div>' +
-          "</div>" +
-          '<div class="nq-card"><div class="nq-card-head"><h3>风险县灾损暴露与恢复跟踪清单</h3><span>显示 ' + tableRows.length + " / " + rows.length + " 条 · “在田/高敏”为当前旬物候期作物种数</span></div>" +
-            table([{ label: "#" }, { label: "县名" }, { label: "省份" }, { label: "灾种等级" }, { label: "在田 / 高敏" }, { label: "监测面积（万亩）", num: true }, { label: "当前P", num: true }, { label: "弱苗面积", num: true }, { label: "前期P", num: true }, { label: "ΔP", num: true }, { label: "状态" }], tableRows, { empty: "当前灾种暂无风险县" }) +
-          "</div></div>";
-        var dt = $("nqDmgType");
-        if (dt) dt.addEventListener("click", function (ev) {
-          var b = ev.target.closest ? ev.target.closest("button[data-dtype]") : null;
-          if (b) { S.dmgType = b.getAttribute("data-dtype"); renderDamage(el); }
-        });
-      });
-    }).catch(function (e) {
-      if (S.top === "disaster" && S.sub.disaster === "damage") setError(el, e);
-    });
-  }
-
-  // ---------- 灾害：淹没分析 ----------
-  function renderWater(el) {
-    setLoading(el, "加载耕地疑似地表水体/积水面积…");
-    Promise.all([ensureWater(), ensureCentroids(), ensureAlerts()]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "water" || el.hidden) return;
-      var water = rs[0], centroids = rs[1], alerts = rs[2];
-      var floodMap = {};
-      ((alerts.types && alerts.types.flood && alerts.types.flood.counties) || []).forEach(function (c) { floodMap[c.gb] = Number(c.lv || 0); });
-      var counties = Object.keys(water.counties || {}).map(function (gb) {
-        var a = water.counties[gb] || [0, 0, 0];
-        return { gb: gb, prov: provOfGb(gb), name: nameOf(gb, centroids, gb), a1: Number(a[0] || 0), a2: Number(a[1] || 0), a3: Number(a[2] || 0), lv: floodMap[gb] || 0 };
-      }).filter(function (c) { return c.a1 > 0; }).sort(function (a, b) { return b.a1 - a.a1; });
-      var provRows = Object.keys(water.provinces || {}).map(function (p) {
-        var a = water.provinces[p] || {};
-        var a1 = Array.isArray(a) ? Number(a[0] || 0) : Number(a.a1 || 0);
-        var a2 = Array.isArray(a) ? Number(a[1] || 0) : Number(a.a2 || 0);
-        var a3 = Array.isArray(a) ? Number(a[2] || 0) : Number(a.a3 || 0);
-        return { p: p, label: PROV_NAME[p] || p, a1: a1, a2: a2, a3: a3 };
-      }).sort(function (a, b) { return b.a1 - a.a1; });
-      var topProv = provRows.slice(0, 12).map(function (r) { return { label: r.label, value: r.a1, text: fmt(r.a1, 1) + " km²" }; });
-      var tableRows = counties.slice(0, 140).map(function (c, i) {
-        var lvTxt = c.lv ? badge(LEVEL_NAME[c.lv] || String(c.lv), LEVEL_CLS[c.lv] || "gray") : '<span class="nq-badge gray">—</span>';
-        return [String(i + 1), esc(PROV_NAME[c.prov] || c.prov), esc(c.name), fmt(c.a1, 2), fmt(c.a2, 2), fmt(c.a3, 2), lvTxt];
-      });
-      var nat = water.national || { a1: 0, a2: 0, a3: 0 };
-      el.innerHTML = '<div class="nq-inner">' +
-        pageHead("洪涝 / 淹没分析", "基于 MODIS 250 m 近 8 天耕地内疑似地表水体/积水面积（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），按三级水体指数阈值累计统计；<b>不是全口径地表水域面积，也不等同于国标洪涝成灾面积</b>。") +
-        '<div class="nq-toolbar"><span class="nq-toolbar-note" style="margin-left:0">期次：' + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + " · 单位 km²</span></div>" +
-        '<div class="nq-kpis">' +
-          kpi("疑似地表水体（关注）", fmt(nat.a1, 1), "a1 ≥ 0.05 · km²", "cool") +
-          kpi("预警级水体", fmt(nat.a2, 1), "a2 ≥ 0.20 · km²", "warn") +
-          kpi("严重级水体", fmt(nat.a3, 1), "a3 ≥ 0.40 · km²", "bad") +
-          kpi("涉及县数（a1>0）", counties.length, "有疑似水体的县", "good") +
-          kpi("渍涝告警县", Object.keys(floodMap).length, "来自灾害告警", "warn") +
-        "</div>" +
-        '<div class="nq-grid">' +
-          '<div class="nq-card"><div class="nq-card-head"><h3>分省疑似水体面积 TOP 12</h3><span>a1 累计口径 · km²</span></div>' + bars(topProv, { digits: 1, cls: "cool" }) +
-            '<p class="nq-note">累计规则：a1 ≥ a2 ≥ a3，a1 为全部疑似地表水体面积；三级均为累计面积口径。</p></div>' +
-          '<div class="nq-card"><div class="nq-card-head"><h3>判定阈值</h3><span>MODIS MOD09GQ</span></div>' +
-            table([{ label: "等级" }, { label: "水体指数阈值" }], [
-              [badge("关注", "mid"), esc((water.thresholds && water.thresholds.a1) || "水体指数 ≥ 0.05")],
-              [badge("预警", "warn"), esc((water.thresholds && water.thresholds.a2) || "水体指数 ≥ 0.20")],
-              [badge("严重", "bad"), esc((water.thresholds && water.thresholds.a3) || "水体指数 ≥ 0.40")]
-            ]) +
-            '<p class="nq-note">' + esc(water.note || "") + "</p></div>" +
-        "</div>" +
-        '<div class="nq-card"><div class="nq-card-head"><h3>县级疑似地表水体清单</h3><span>按 a1 降序 · 显示 ' + tableRows.length + " / " + counties.length + " 条</span></div>" +
-          table([{ label: "#" }, { label: "省份" }, { label: "县名" }, { label: "a1 关注（km²）", num: true }, { label: "a2 预警（km²）", num: true }, { label: "a3 严重（km²）", num: true }, { label: "渍涝告警" }], tableRows, { empty: "当前无耕地疑似地表水体记录" }) +
-        "</div></div>";
-    }).catch(function (e) {
-      if (S.top === "disaster" && S.sub.disaster === "water") setError(el, e);
-    });
-  }
-
   // ---------- 农业气象：墒情与灌溉 ----------
   function soilClass(z) {
     if (z == null || isNaN(Number(z))) return { label: "—", cls: "gray", tip: "无数据" };
@@ -2329,365 +2074,6 @@
   function statKpi(label, val, sub, cls) {
     return '<div class="stat-kpi"><span>' + esc(label) + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + esc(val) + "</b><span>" + esc(sub || "") + "</span></div>";
   }
-  function topBarsFromRows(rows, keyFn, labelFn, valFn, topN) {
-    var m = {};
-    rows.forEach(function (r) {
-      var k = keyFn(r);
-      if (!m[k]) m[k] = { key: k, sum: 0, n: 0, max: 0 };
-      m[k].sum += Number(valFn(r) || 0);
-      m[k].n++;
-      m[k].max = Math.max(m[k].max, Number(valFn(r) || 0));
-    });
-    return Object.keys(m).map(function (k) {
-      return { label: labelFn(k, m[k]), value: m[k].sum, n: m[k].n };
-    }).sort(function (a, b) { return b.value - a.value; }).slice(0, topN || 12);
-  }
-
-  // ---------- 灾害：核查优先序（左右联动） ----------
-  function renderPriorityLinked(el) {
-    Promise.all([ensureAlerts(), ensurePhenology()]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "priority" || el.hidden) return;
-      var alerts = rs[0], ph = rs[1];
-      var types = alerts.types || {};
-      var x = getXunInfo();
-      var typeKeys = ["drought", "heat", "flood", "freeze"].filter(function (k) { return types[k]; });
-      if (S.priType !== "all" && typeKeys.indexOf(S.priType) < 0) S.priType = "all";
-      if (!S.priDrill) S.priDrill = initDrill();
-      var drill = S.priDrill;
-      var union = {};
-      typeKeys.forEach(function (tk) {
-        (types[tk].counties || []).forEach(function (c) {
-          var gb = c.gb || "";
-          if (!union[gb]) union[gb] = { gb: gb, name: c.name || gb, prov: c.prov || provOfGb(gb), types: {} };
-          union[gb].types[tk] = { lv: Number(c.lv || 0), rec: c };
-        });
-      });
-      var selectedTypes = S.priType === "all" ? typeKeys : [S.priType];
-      var records = Object.keys(union).map(function (gb) {
-        var u = union[gb];
-        var present = Object.keys(u.types).filter(function (t) { return selectedTypes.indexOf(t) >= 0; });
-        if (!present.length) return null;
-        var maxLv = 0;
-        present.forEach(function (t) { maxLv = Math.max(maxLv, u.types[t].lv); });
-        if (maxLv < S.priMin) return null;
-        return { gb: gb, name: u.name, prov: u.prov, types: present, lvs: u.types, maxLv: maxLv };
-      }).filter(Boolean);
-      var allRows = records.map(function (r) {
-        var maxLv = r.maxLv, imp = countyCropImpact(ph, r.gb, r.types, x.idx);
-        var score = maxLv * 100 + (r.types.length - 1) * 20 + Math.min(30, imp.high * 4 + imp.active);
-        var advice = (maxLv === 3 && imp.high > 0) ? "立即核查" : (maxLv === 3 || (maxLv === 2 && imp.high > 0)) ? "优先核查" : (maxLv === 2 || imp.high > 0) ? "关注排查" : "常规监测";
-        return { gb: r.gb, name: r.name, prov: r.prov, types: r.types, lvs: r.lvs, maxLv: maxLv, nTypes: r.types.length, active: imp.active, high: imp.high, highNames: imp.highNames, score: score, advice: advice };
-      }).sort(function (a, b) { return b.score - a.score || b.maxLv - a.maxLv || b.high - a.high || String(a.name).localeCompare(String(b.name), "zh-CN"); });
-      var rows = allRows.filter(function (r) { return rowInDrill(r.prov, r.gb, drill); });
-      var lv3 = rows.filter(function (r) { return r.maxLv === 3; }).length;
-      var multi = rows.filter(function (r) { return r.nTypes >= 2; }).length;
-      var high = rows.filter(function (r) { return r.high > 0; }).length;
-      var top = rows.slice(0, 10).map(function (r) { return { label: r.name, value: r.score, text: r.score + " 分", cls: r.maxLv === 3 ? "bad" : r.maxLv === 2 ? "warn" : "" }; });
-      var tableRows = rows.slice(0, 140).map(function (r, i) {
-        var bd = r.types.map(function (t) { return badge((TYPE_SHORT[t] || t) + "·" + (LEVEL_NAME[r.lvs[t].lv] || r.lvs[t].lv), LEVEL_CLS[r.lvs[t].lv] || "gray"); }).join(" ");
-        var cropTxt = r.active ? (r.active + " 种" + (r.high ? " / 高敏 " + r.high : "")) : "无在田";
-        var tip = r.highNames && r.highNames.length ? '<div class="nq-note">' + esc(r.highNames.join("、")) + "</div>" : "";
-        return [String(i + 1), "<b>" + esc(r.name) + "</b>" + tip, esc(PROV_NAME[r.prov] || r.prov), bd, esc(cropTxt), "<b>" + r.score + "</b>", esc(r.advice)];
-      });
-      var col = { 3: "#b42318", 2: "#e07b00", 1: "#e0b400" };
-      var dataMap = {};
-      var mapRows = rowsForMap(allRows, drill);
-      if (drill.level === "country" || drill.level === "province") {
-        var isCountry = drill.level === "country";
-        var grp = {};
-        mapRows.forEach(function (r) {
-          var k = isCountry ? r.prov : gbCityOf(r.gb);
-          if (!grp[k]) grp[k] = { lv: 0, n: 0, l3: 0, high: 0, name: r.name };
-          grp[k].lv = Math.max(grp[k].lv, r.maxLv); grp[k].n++; if (r.maxLv === 3) grp[k].l3++; grp[k].high += r.high;
-        });
-        Object.keys(grp).forEach(function (k) {
-          var g = grp[k], share = g.l3 / g.n, nm = isCountry ? (PROV_NAME[k] || k) : "";
-          var sc = share >= 0.6 ? "#b42318" : share >= 0.3 ? "#e07b00" : share > 0 ? "#e0b400" : "#5b8db8";
-          dataMap[k] = { value: share, color: sc, tip: "<b>" + esc(nm || "当前单元") + "</b><br/>告警县：" + g.n + " · 严重县：" + g.l3 + "（" + pct(share) + "）<br/>最高等级：" + (LEVEL_NAME[g.lv] || "无") + " · 高敏感作物县：" + g.high + "<br/>" + (isCountry ? "点击下钻该省" : "点击下钻该市") };
-        });
-      } else {
-        mapRows.forEach(function (r) {
-          var code = gbCountyOf(r.gb);
-          dataMap[code] = { value: r.maxLv, color: col[r.maxLv] || "#e8f0eb", tip: "<b>" + esc(r.name) + "</b><br/>灾种：" + r.types.map(function (t) { return TYPE_SHORT[t] || t; }).join("、") + "<br/>最高等级：" + (LEVEL_NAME[r.maxLv] || "—") + "<br/>优先分：" + r.score + " · " + r.advice + "<br/>点击查看该县明细" };
-        });
-      }
-      var summary = '<div class="stat-bar">' +
-        statKpi("筛选范围告警县", rows.length, drill.level === "country" ? "四类灾种并集" : drillScopeTitle(drill), "bad") +
-        statKpi("严重县", lv3, "最高等级 = 严重", "bad") +
-        statKpi("多灾种叠加县", multi, "同时命中 ≥2 类", "warn") +
-        statKpi("有高敏感作物县", high, "当前旬物候期敏感", "cool") +
-        statKpi("首要核查县", rows[0] ? rows[0].name : "—", rows[0] ? rows[0].score + " 分 · " + rows[0].advice : "当前筛选无告警", "warn") +
-        '</div>';
-      var typeSel = '<option value="all"' + (S.priType === "all" ? " selected" : "") + '>全部灾种</option>' + typeKeys.map(function (t) { return '<option value="' + t + '"' + (S.priType === t ? " selected" : "") + ">" + esc(TYPE_SHORT[t] || t) + "风险</option>"; }).join("");
-      var minSel = [[0, "全部等级"], [1, "关注及以上"], [2, "预警及以上"], [3, "严重"]].map(function (m) { return '<option value="' + m[0] + '"' + (Number(S.priMin) === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
-      var topName = rows[0] ? rows[0].name + "（" + rows[0].score + " 分，" + rows[0].advice + "）" : "当前筛选无告警县";
-      var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前筛选共 <b>' + rows.length + '</b> 个告警县，严重县 <b>' + lv3 + '</b> 个、多灾种叠加 <b>' + multi + '</b> 个；最高优先：<b>' + esc(topName) + '</b>。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-      var priControls = '<label class="nq-field">灾种 <select id="nqPriTypeSel">' + typeSel + '</select></label><label class="nq-field">最低等级 <select id="nqPriMinSel">' + minSel + '</select></label><span class="nq-toolbar-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "</span>";
-      var leftBody = summary + '<div class="nq-dm3-controls">' + priControls + "</div>" +
-        '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>高优先核查县 TOP 10</h3><span>' + esc(drillScopeTitle(drill)) + " · 优先分越高越靠前</span></div>" + bars(top, { max: 400 }) +
-          '<p class="nq-note">优先分 = 最高灾种等级×100 + 多灾种叠加×20 + min(30, 高敏感在田作物数×4 + 在田作物种数)。</p></div>';
-      var rightBody = insight +
-        '<div class="nq-card"><div class="nq-card-head"><h3>告警县核查优先序清单</h3><span>显示 ' + tableRows.length + " / " + rows.length + " 条</span></div>" +
-          table([{ label: "#" }, { label: "县名" }, { label: "省份" }, { label: "灾种与等级" }, { label: "在田 / 高敏" }, { label: "优先分", num: true }, { label: "建议" }], tableRows, { maxHeight: 360, empty: "当前筛选无告警县" }) + "</div>" +
-        '<details class="nq-details"><summary>口径与使用建议</summary><div class="nq-details-body">' +
-          '<p class="nq-note"><b>立即核查：</b>严重等级且当前旬有高敏感在田作物，优先安排现场核查或电话调度。</p>' +
-          '<p class="nq-note"><b>优先核查：</b>严重等级或预警等级叠加高敏感作物，列入近 1–2 日核查清单。</p>' +
-          '<p class="nq-note"><b>关注排查：</b>预警等级或一般敏感作物，可结合县域长势 P、土壤墒情和水域面积复核；无在田作物记录的县仍保留告警等级，但不强行解释为当季作物受灾。</p>' +
-          '<p class="nq-note">评估时点：' + esc(x.label) + " · 告警数据：" + esc(alertsCutoffText(alerts)) + "；定性优先序，不是灾损定量或产量损失。</p></div></details>";
-      el.innerHTML = disasterSplitHtml({
-        tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
-        mapId: "nqMapD", insetId: "nqSouthInsetD",
-        crumbs: drillCrumbsHtml(drill, "nqDisaBack"),
-        leftTitle: "核查优先序摘要", leftSub: "筛选 · KPI · TOP 10",
-        leftBody: leftBody,
-        legend: (drill.level === "country" || drill.level === "province")
-          ? legendItems([{ label: "严重县占比≥60%", color: "#b42318" }, { label: "30–60%", color: "#e07b00" }, { label: "<30%", color: "#e0b400" }, { label: "无严重", color: "#5b8db8" }])
-          : legendItems([{ label: "严重", color: col[3] }, { label: "预警", color: col[2] }, { label: "关注", color: col[1] }, { label: "无告警", color: "#e8f0eb" }]),
-        rightTitle: esc(drillScopeTitle(drill)) + " · 核查优先序",
-        rightSub: "当前灾种：" + (S.priType === "all" ? "全部" : TYPE_SHORT[S.priType]) + " · 最低等级：" + (["全部等级", "关注及以上", "预警及以上", "严重"][Number(S.priMin)]) + " · 评估时点：" + x.label,
-        rightMeta: '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>",
-        rightBody: rightBody
-      });
-      bindTopSubTabs("nqDisasterTabsSub", "disaster");
-      bindGrowthNav(el, drill, function () { renderPriorityLinked(el); }, "nqDisaBack");
-      var ts = $("nqPriTypeSel"), ms = $("nqPriMinSel");
-      if (ts) ts.addEventListener("change", function () { S.priType = ts.value; S.priDrill = initDrill(); renderPriorityLinked(el); });
-      if (ms) ms.addEventListener("change", function () { S.priMin = Number(ms.value); renderPriorityLinked(el); });
-      loadDrillGeo(drill).catch(function () { return null; }).then(function (gi) {
-        if (S.top !== "disaster" || S.sub.disaster !== "priority" || el.hidden) return;
-        var nameByCode = {};
-        if (gi && gi.geo) (gi.geo.features || []).forEach(function (f) { nameByCode[gi.codeOf(f)] = (f.properties && f.properties.name) || ""; });
-        // 市级地图：把高优先单元名补入 tooltip
-        if (drill.level === "province") Object.keys(dataMap).forEach(function (k) { dataMap[k].tip = dataMap[k].tip.replace("当前单元", (nameByCode[k] || k) + (dataMap[k].tip.indexOf("<br/>告警县") < 0 ? "" : "")); });
-        drawGrowthMap({
-          geoInfo: gi, dataMap: dataMap, drill: drill, selectedCode: drill.level === "county" ? drill.county : "",
-          mapId: "nqMapD", insetId: "nqSouthInsetD", cacheKey: "disaster_priority",
-          onPick: function (code, name) { pickLinkedDrill(drill, code, name, allRows, function (d) { S.priDrill = d; }, function () { renderPriorityLinked(el); }); }
-        });
-      });
-    }).catch(function (e) { if (S.top === "disaster" && S.sub.disaster === "priority") setError(el, e); });
-  }
-
-  // ---------- 灾害：灾损与恢复（左右联动） ----------
-  function renderDamageLinked(el) {
-    Promise.all([ensureAlerts(), ensurePhenology(), ensureGrowthAdmin(), fetchJSON("data/pixel-growth-history.json")]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "damage" || el.hidden) return;
-      var alerts = rs[0], ph = rs[1], growth = rs[2], manifest = rs[3];
-      var types = alerts.types || {};
-      var typeKeys = ["drought", "heat", "flood", "freeze"].filter(function (k) { return types[k]; });
-      if (typeKeys.indexOf(S.dmgType) < 0) S.dmgType = typeKeys[0] || "drought";
-      if (!S.dmgDrill) S.dmgDrill = initDrill();
-      var drill = S.dmgDrill;
-      var curPeriod = (growth.meta && growth.meta.period) || manifest.latest || "";
-      var prevPeriod = S.dmgPrev || pickPrevPeriod(manifest, curPeriod);
-      var prevBase = prevPeriod && manifest.periods && manifest.periods[prevPeriod] && manifest.periods[prevPeriod].base;
-      if (prevBase && prevBase.slice(-1) !== "/") prevBase += "/";
-      var list = (types[S.dmgType] && types[S.dmgType].counties) || [];
-      var provSet = {};
-      list.forEach(function (c) { provSet[c.prov || provOfGb(c.gb)] = 1; });
-      var histP = prevBase ? ensureHistoryAdmin(Object.keys(provSet), prevBase).catch(function () { return {}; }) : Promise.resolve({});
-      histP.then(function (histMap) {
-        if (S.top !== "disaster" || S.sub.disaster !== "damage" || el.hidden) return;
-        var x = getXunInfo();
-        var allRows = list.map(function (c) {
-          var gb = c.gb || "";
-          var curRec = growth.byCounty[gb], prevRec = histMap[gb];
-          var cs = adminStats(curRec), ps = adminStats(prevRec);
-          var delta = (cs && ps) ? cs.avg - ps.avg : null;
-          var status = "历史不足", scls = "gray";
-          if (cs && ps) {
-            var curWeak = cs.avg < -0.1, prevWeak = ps.avg < -0.1;
-            if (prevWeak && !curWeak) { status = "改善"; scls = "ok"; }
-            else if (!prevWeak && curWeak) { status = "转差"; scls = "bad"; }
-            else if (curWeak && prevWeak) { status = "持续偏弱"; scls = "warn"; }
-            else { status = "稳定"; scls = "mid"; }
-          }
-          var imp = countyCropImpact(ph, gb, [S.dmgType], x.idx), lv = Number(c.lv || 0);
-          return { gb: gb, name: c.name || (curRec && curRec.name) || gb, prov: c.prov || provOfGb(gb), lv: lv, cs: cs, ps: ps, delta: delta, status: status, scls: scls, active: imp.active, high: imp.high, score: lv * 100 + (cs ? Math.min(20, cs.area / 10) : 0) + (imp.high ? 10 : 0) };
-        }).sort(function (a, b) { return b.score - a.score || b.lv - a.lv; });
-        var rows = allRows.filter(function (r) { return rowInDrill(r.prov, r.gb, drill); });
-        var totArea = 0, weakArea = 0, improved = 0, worsened = 0, statusCount = {};
-        rows.forEach(function (r) {
-          if (r.cs) { totArea += r.cs.area; weakArea += r.cs.weakArea; }
-          if (r.status === "改善") improved++;
-          if (r.status === "转差" || r.status === "持续偏弱") worsened++;
-          statusCount[r.status] = (statusCount[r.status] || 0) + 1;
-        });
-        var statusBars = ["改善", "稳定", "持续偏弱", "转差", "历史不足"].map(function (k) {
-          var cls = k === "改善" ? "" : k === "转差" ? "bad" : k === "持续偏弱" ? "warn" : k === "历史不足" ? "cool" : "";
-          return { label: k, value: statusCount[k] || 0, cls: cls };
-        });
-        var tableRows = rows.slice(0, 140).map(function (r, i) {
-          return [String(i + 1), "<b>" + esc(r.name) + "</b>", esc(PROV_NAME[r.prov] || r.prov), badge(LEVEL_NAME[r.lv] || ("L" + r.lv), LEVEL_CLS[r.lv] || "gray"),
-            r.cs ? signed(r.cs.avg, 3) : "—", r.cs ? fmt(r.cs.weakArea, 2) : "—", r.delta == null ? "—" : signed(r.delta, 3), badge(r.status, r.scls)];
-        });
-        var col = { "转差": "#b42318", "持续偏弱": "#e07b00", "历史不足": "#8a968f", "稳定": "#2f8a4c", "改善": "#185FA5" };
-        var rank = { "转差": 5, "持续偏弱": 4, "历史不足": 3, "稳定": 2, "改善": 1 };
-        var dataMap = {}, mapRows = rowsForMap(allRows, drill);
-        if (drill.level === "country" || drill.level === "province") {
-          var isCountry = drill.level === "country", grp = {};
-          mapRows.forEach(function (r) {
-            var k = isCountry ? r.prov : gbCityOf(r.gb);
-            if (!grp[k]) grp[k] = { n: 0, st: "稳定", rk: 0, weak: 0 };
-            grp[k].n++; if (rank[r.status] > grp[k].rk) { grp[k].rk = rank[r.status]; grp[k].st = r.status; }
-            grp[k].weak += r.cs ? r.cs.weakArea : 0;
-          });
-          Object.keys(grp).forEach(function (k) {
-            var g = grp[k];
-            dataMap[k] = { value: g.rk, color: col[g.st] || "#e8f0eb", tip: "<b>" + esc(isCountry ? (PROV_NAME[k] || k) : "当前单元") + "</b><br/>风险县：" + g.n + "<br/>主导恢复状态：" + g.st + "<br/>弱苗面积：" + fmt(g.weak, 1) + " 万亩<br/>" + (isCountry ? "点击下钻该省" : "点击下钻该市") };
-          });
-        } else {
-          mapRows.forEach(function (r) {
-            dataMap[gbCountyOf(r.gb)] = { value: rank[r.status], color: col[r.status], tip: "<b>" + esc(r.name) + "</b><br/>灾种等级：" + (LEVEL_NAME[r.lv] || "—") + "<br/>恢复状态：" + r.status + "<br/>当前 P：" + (r.cs ? signed(r.cs.avg, 3) : "—") + " · ΔP：" + (r.delta == null ? "—" : signed(r.delta, 3)) + "<br/>点击查看该县明细" };
-          });
-        }
-        var summary = '<div class="stat-bar">' +
-          statKpi("风险县数", rows.length, TYPE_SHORT[S.dmgType] + "风险", "bad") +
-          statKpi("风险县监测面积", fmt(totArea, 1), "万亩 · 分作物监测面积", "warn") +
-          statKpi("其中弱苗面积", fmt(weakArea, 1), "P < −0.1 · 万亩", "bad") +
-          statKpi("较前期改善县", improved, prevPeriod ? "由弱转非弱" : "历史期不足", "good") +
-          statKpi("转差 / 持续弱", worsened, prevPeriod ? "含持续偏弱" : "历史期不足", "warn") + "</div>";
-        var typeSel = typeKeys.map(function (t) { return '<option value="' + t + '"' + (S.dmgType === t ? " selected" : "") + ">" + esc(TYPE_SHORT[t] || t) + "风险</option>"; }).join("");
-        var worst = rows.slice().sort(function (a, b) { return rank[b.status] - rank[a.status] || b.lv - a.lv || b.score - a.score; })[0];
-        var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前' + esc(TYPE_SHORT[S.dmgType]) + '风险县 <b>' + rows.length + '</b> 个，监测面积 <b>' + fmt(totArea, 1) + '</b> 万亩，其中弱苗面积 <b>' + fmt(weakArea, 1) + '</b> 万亩；改善 <b>' + improved + '</b> 县、转差/持续偏弱 <b>' + worsened + '</b> 县' + (worst && (worst.status === "转差" || worst.status === "持续偏弱") ? "，重点县：<b>" + esc(worst.name) + "</b>（" + worst.status + "）" : "") + '。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-        var dmgControls = '<label class="nq-field">灾种 <select id="nqDmgTypeSel">' + typeSel + '</select></label><span class="nq-toolbar-note">当前期：' + esc((growth.meta && growth.meta.period_label) || curPeriod) + (prevPeriod ? " · 对比：" + esc((manifest.periods[prevPeriod] && manifest.periods[prevPeriod].label) || prevPeriod) : " · 暂无历史期") + "</span>";
-        var leftBody = summary + '<div class="nq-dm3-controls">' + dmgControls + "</div>" +
-          '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>灾损 / 恢复状态县数</h3><span>' + (prevPeriod ? esc(prevPeriod) + " → " + esc(curPeriod) : "无历史期") + "</span></div>" + bars(statusBars, { digits: 0 }) +
-            '<p class="nq-note">上期 P&lt;−0.1、本期≥−0.1 记为改善；上期≥−0.1、本期&lt;−0.1 记为转差；两期均&lt;−0.1 记为持续偏弱。</p></div>';
-        var rightBody = insight +
-          '<div class="nq-card"><div class="nq-card-head"><h3>风险县灾损暴露与恢复清单</h3><span>显示 ' + tableRows.length + " / " + rows.length + " 条</span></div>" +
-            table([{ label: "#" }, { label: "县名" }, { label: "省份" }, { label: "等级" }, { label: "当前P", num: true }, { label: "弱苗面积", num: true }, { label: "ΔP", num: true }, { label: "状态" }], tableRows, { maxHeight: 360, empty: "当前灾种暂无风险县" }) + "</div>" +
-          '<details class="nq-details"><summary>口径与限制</summary><div class="nq-details-body">' +
-            '<p class="nq-note"><b>监测面积</b>为各县分作物 250 m 像元监测覆盖面积之和，同一地块可属于多种作物，合计值可能重叠，不能当作统计播种面积或实际成灾面积。</p>' +
-            '<p class="nq-note"><b>弱苗面积</b>按县级长势 P &lt; −0.1 的作物监测面积汇总；县级 P 为缩尾后像元均值，不是像元级受灾面积。</p>' +
-            '<p class="nq-note"><b>恢复跟踪</b>依赖可用历史期目录（当前可用 ' + (manifest && manifest.periods ? Object.keys(manifest.periods).length : 0) + ' 期，最多保留 18 期）；历史期不足时标为“历史不足”，不做无依据推断。当前期：' + esc((growth.meta && growth.meta.period_label) || curPeriod) + (prevPeriod ? "；对比历史期：" + esc((manifest.periods[prevPeriod] && manifest.periods[prevPeriod].label) || prevPeriod) : "") + "。</p></div></details>";
-        el.innerHTML = disasterSplitHtml({
-          tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
-          mapId: "nqMapD", insetId: "nqSouthInsetD",
-          crumbs: drillCrumbsHtml(drill, "nqDisaBack"),
-          leftTitle: "灾损与恢复摘要", leftSub: "灾种 · KPI · 状态分布",
-          leftBody: leftBody,
-          legend: legendItems([{ label: "转差", color: col["转差"] }, { label: "持续偏弱", color: col["持续偏弱"] }, { label: "历史不足", color: col["历史不足"] }, { label: "稳定", color: col["稳定"] }, { label: "改善", color: col["改善"] }]),
-          rightTitle: esc(drillScopeTitle(drill)) + " · 灾损与恢复",
-          rightSub: "灾种：" + TYPE_SHORT[S.dmgType] + " · 当前期：" + esc(curPeriod) + (prevPeriod ? " · 对比历史期：" + esc(prevPeriod) : ""),
-          rightMeta: '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>",
-          rightBody: rightBody
-        });
-        bindTopSubTabs("nqDisasterTabsSub", "disaster");
-        bindGrowthNav(el, drill, function () { renderDamageLinked(el); }, "nqDisaBack");
-        var dt = $("nqDmgTypeSel");
-        if (dt) dt.addEventListener("change", function () { S.dmgType = dt.value; S.dmgDrill = initDrill(); renderDamageLinked(el); });
-        loadDrillGeo(drill).catch(function () { return null; }).then(function (gi) {
-          if (S.top !== "disaster" || S.sub.disaster !== "damage" || el.hidden) return;
-          var nameByCode = {};
-          if (gi && gi.geo) (gi.geo.features || []).forEach(function (f) { nameByCode[gi.codeOf(f)] = (f.properties && f.properties.name) || ""; });
-          if (drill.level === "province") Object.keys(dataMap).forEach(function (k) { dataMap[k].tip = dataMap[k].tip.replace("当前单元", nameByCode[k] || k); });
-          drawGrowthMap({
-            geoInfo: gi, dataMap: dataMap, drill: drill, selectedCode: drill.level === "county" ? drill.county : "",
-            mapId: "nqMapD", insetId: "nqSouthInsetD", cacheKey: "disaster_damage",
-            onPick: function (code, name) { pickLinkedDrill(drill, code, name, allRows, function (d) { S.dmgDrill = d; }, function () { renderDamageLinked(el); }); }
-          });
-        });
-      });
-    }).catch(function (e) { if (S.top === "disaster" && S.sub.disaster === "damage") setError(el, e); });
-  }
-
-  // ---------- 灾害：淹没分析（左右联动） ----------
-  function renderWaterLinked(el) {
-    Promise.all([ensureWater(), ensureCentroids(), ensureAlerts()]).then(function (rs) {
-      if (S.top !== "disaster" || S.sub.disaster !== "water" || el.hidden) return;
-      var water = rs[0], centroids = rs[1], alerts = rs[2];
-      if (!S.waterDrill) S.waterDrill = initDrill();
-      if (!S.waterMode) S.waterMode = "all";
-      var drill = S.waterDrill;
-      var floodMap = {};
-      ((alerts.types && alerts.types.flood && alerts.types.flood.counties) || []).forEach(function (c) { floodMap[c.gb] = Number(c.lv || 0); });
-      var allRows = Object.keys(water.counties || {}).map(function (gb) {
-        var a = water.counties[gb] || [0, 0, 0];
-        return { gb: gb, prov: provOfGb(gb), name: nameOf(gb, centroids, gb), a1: Number(a[0] || 0), a2: Number(a[1] || 0), a3: Number(a[2] || 0), lv: floodMap[gb] || 0 };
-      }).filter(function (c) { return c.a1 > 0; }).sort(function (a, b) { return b.a1 - a.a1; });
-      var scopeRows = allRows.filter(function (r) { return rowInDrill(r.prov, r.gb, drill); });
-      var nat = scopeRows.reduce(function (a, c) { a.a1 += c.a1; a.a2 += c.a2; a.a3 += c.a3; return a; }, { a1: 0, a2: 0, a3: 0 });
-      var rows = scopeRows.filter(function (r) {
-        if (S.waterMode === "a2") return r.a2 > 0;
-        if (S.waterMode === "a3") return r.a3 > 0;
-        return true;
-      });
-      var floodCount = scopeRows.filter(function (r) { return r.lv > 0; }).length;
-      var wcol = function (v) { return v >= 100 ? "#b42318" : v >= 30 ? "#e07b00" : v >= 5 ? "#e0b400" : v > 0 ? "#5b8db8" : "#e8f0eb"; };
-      var dataMap = {}, mapRows = rowsForMap(allRows, drill);
-      if (drill.level === "country" || drill.level === "province") {
-        var isCountry = drill.level === "country", grp = {};
-        mapRows.forEach(function (r) {
-          var k = isCountry ? r.prov : gbCityOf(r.gb);
-          if (!grp[k]) grp[k] = { a1: 0, a2: 0, a3: 0, n: 0 };
-          grp[k].a1 += r.a1; grp[k].a2 += r.a2; grp[k].a3 += r.a3; grp[k].n++;
-        });
-        Object.keys(grp).forEach(function (k) {
-          var g = grp[k];
-          dataMap[k] = { value: g.a1, color: wcol(g.a1), tip: "<b>" + esc(isCountry ? (PROV_NAME[k] || k) : "当前单元") + "</b><br/>a1 关注：" + fmt(g.a1, 1) + " km²<br/>a2 预警：" + fmt(g.a2, 1) + " km²<br/>a3 严重：" + fmt(g.a3, 1) + " km²<br/>涉及县：" + g.n + "<br/>" + (isCountry ? "点击下钻该省" : "点击下钻该市") };
-        });
-      } else {
-        mapRows.forEach(function (r) {
-          dataMap[gbCountyOf(r.gb)] = { value: r.a1, color: wcol(r.a1), tip: "<b>" + esc(r.name) + "</b><br/>a1 关注：" + fmt(r.a1, 2) + " km²<br/>a2 预警：" + fmt(r.a2, 2) + " km²<br/>a3 严重：" + fmt(r.a3, 2) + " km²<br/>渍涝告警：" + (r.lv ? LEVEL_NAME[r.lv] : "无") + "<br/>点击查看该县明细" };
-        });
-      }
-      var barsRows = (drill.level === "country"
-        ? topBarsFromRows(rows, function (r) { return r.prov; }, function (k) { return PROV_NAME[k] || k; }, function (r) { return r.a1; }, 12)
-        : rows.slice(0, 12).map(function (r) { return { label: r.name, value: r.a1, n: 1 }; })
-      ).map(function (b) { return { label: b.label, value: b.value, text: fmt(b.value, 1) + " km²", cls: "cool" }; });
-      var tableRows = rows.slice(0, 140).map(function (c, i) {
-        return [String(i + 1), esc(PROV_NAME[c.prov] || c.prov), "<b>" + esc(c.name) + "</b>", fmt(c.a1, 2), fmt(c.a2, 2), fmt(c.a3, 2), c.lv ? badge(LEVEL_NAME[c.lv] || String(c.lv), LEVEL_CLS[c.lv] || "gray") : badge("—", "gray")];
-      });
-      var summary = '<div class="stat-bar">' +
-        statKpi("疑似地表水体 a1", fmt(nat.a1, 1), "km² · 关注级累计", "cool") +
-        statKpi("预警级水体 a2", fmt(nat.a2, 1), "km² · 水体指数 ≥ 0.20", "warn") +
-        statKpi("严重级水体 a3", fmt(nat.a3, 1), "km² · 水体指数 ≥ 0.40", "bad") +
-        statKpi("涉及县数", new Set(scopeRows.map(function (r) { return r.gb; })).size, "a1 > 0 的县", "good") +
-        statKpi("渍涝告警县", floodCount, "来自灾害告警", "warn") + "</div>";
-      var modeSel = [[["all", "全部疑似水体"], ["a2", "预警级及以上"], ["a3", "严重级"]]].map(function (arr) { return arr; })[0].map(function (m) { return '<option value="' + m[0] + '"' + (S.waterMode === m[0] ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
-      var topRow = rows[0];
-      var insight = '<div class="nq-insight"><b>一句话结论：</b>' + esc(drillScopeTitle(drill)) + '当前耕地疑似地表水体 a1 合计 <b>' + fmt(nat.a1, 1) + '</b> km²，其中预警级 a2 <b>' + fmt(nat.a2, 1) + '</b> km²、严重级 a3 <b>' + fmt(nat.a3, 1) + '</b> km²；涉及 <b>' + new Set(scopeRows.map(function (r) { return r.gb; })).size + '</b> 个县，渍涝告警 <b>' + floodCount + '</b> 个县' + (topRow ? "，水体面积最大：<b>" + esc(topRow.name) + "</b>（" + fmt(topRow.a1, 2) + " km²）" : "") + '。<span>点击中间地图可下钻省→市→县，左右两侧信息同步更新。</span></div>';
-      var waterControls = '<label class="nq-field">筛选 <select id="nqWaterModeSel">' + modeSel + '</select></label><span class="nq-toolbar-note">期次：' + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + " · 单位 km²</span>";
-      var leftBody = summary + '<div class="nq-dm3-controls">' + waterControls + "</div>" +
-        '<div class="nq-card nq-dm3-card"><div class="nq-card-head"><h3>' + (drill.level === "country" ? "分省疑似水体面积 TOP 12" : "县级疑似水体面积 TOP 12") + '</h3><span>a1 累计口径 · km²</span></div>' + bars(barsRows, { digits: 1, cls: "cool" }) +
-          '<p class="nq-note">累计规则：a1 ≥ a2 ≥ a3，a1 为全部疑似地表水体面积；三级均为累计面积口径。</p></div>';
-      var rightBody = insight +
-        '<div class="nq-card"><div class="nq-card-head"><h3>县级疑似地表水体清单</h3><span>按 a1 降序 · 显示 ' + tableRows.length + " / " + rows.length + " 条</span></div>" +
-          table([{ label: "#" }, { label: "省份" }, { label: "县名" }, { label: "a1 关注", num: true }, { label: "a2 预警", num: true }, { label: "a3 严重", num: true }, { label: "渍涝告警" }], tableRows, { maxHeight: 360, empty: "当前筛选无耕地疑似地表水体记录" }) + "</div>" +
-        '<details class="nq-details"><summary>判定阈值与口径</summary><div class="nq-details-body">' +
-          '<p class="nq-note">关注：' + esc((water.thresholds && water.thresholds.a1) || "水体指数 ≥ 0.05") + "；预警：" + esc((water.thresholds && water.thresholds.a2) || "水体指数 ≥ 0.20") + "；严重：" + esc((water.thresholds && water.thresholds.a3) || "水体指数 ≥ 0.40") + "。</p>" +
-          '<p class="nq-note">' + esc(water.note || "") + " 期次：" + esc(water.period || "—") + " · 数据生成 " + esc((window.NQTime && NQTime.fmtDateTime(water.generated_at)) || water.generated_at || "—") + "；MODIS 250 m 近 8 天耕地内疑似地表水体/积水面积（JRC 永久水体剔除 + ESA WorldCover 耕地掩膜），不等同全口径地表水域面积或国标洪涝成灾面积。</p></div></details>";
-      el.innerHTML = disasterSplitHtml({
-        tabsId: "nqDisasterTabsSub", tabsHtml: linkedTabsHtml("disaster"),
-        mapId: "nqMapD", insetId: "nqSouthInsetD",
-        crumbs: drillCrumbsHtml(drill, "nqDisaBack"),
-        leftTitle: "淹没分析摘要", leftSub: "筛选 · KPI · TOP 12",
-        leftBody: leftBody,
-        legend: legendItems([{ label: "≥100 km²", color: wcol(100) }, { label: "30–100", color: wcol(30) }, { label: "5–30", color: wcol(5) }, { label: "0–5", color: wcol(1) }]),
-        rightTitle: esc(drillScopeTitle(drill)) + " · 淹没分析",
-        rightSub: "耕地内疑似地表水体/积水面积 · 期次 " + esc(water.period || "—") + " · MODIS 250 m 近 8 天",
-        rightMeta: '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>",
-        rightBody: rightBody
-      });
-      bindTopSubTabs("nqDisasterTabsSub", "disaster");
-      bindGrowthNav(el, drill, function () { renderWaterLinked(el); }, "nqDisaBack");
-      var wm = $("nqWaterModeSel");
-      if (wm) wm.addEventListener("change", function () { S.waterMode = wm.value; renderWaterLinked(el); });
-      loadDrillGeo(drill).catch(function () { return null; }).then(function (gi) {
-        if (S.top !== "disaster" || S.sub.disaster !== "water" || el.hidden) return;
-        var nameByCode = {};
-        if (gi && gi.geo) (gi.geo.features || []).forEach(function (f) { nameByCode[gi.codeOf(f)] = (f.properties && f.properties.name) || ""; });
-        if (drill.level === "province") Object.keys(dataMap).forEach(function (k) { dataMap[k].tip = dataMap[k].tip.replace("当前单元", nameByCode[k] || k); });
-        drawGrowthMap({
-          geoInfo: gi, dataMap: dataMap, drill: drill, selectedCode: drill.level === "county" ? drill.county : "",
-          mapId: "nqMapD", insetId: "nqSouthInsetD", cacheKey: "disaster_water",
-          onPick: function (code, name) { pickLinkedDrill(drill, code, name, allRows, function (d) { S.waterDrill = d; }, function () { renderWaterLinked(el); }); }
-        });
-      });
-    }).catch(function (e) { if (S.top === "disaster" && S.sub.disaster === "water") setError(el, e); });
-  }
-
   // ---------- 农业气象：墒情与灌溉（左右联动） ----------
   function renderSoilLinked(el) {
     Promise.all([ensureSoil(), ensureCentroids()]).then(function (rs) {
