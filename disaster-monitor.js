@@ -1877,21 +1877,27 @@
       '<p class="dm-note">当前范围 ' + n + " 个有资料县平均 · 数据截至 " + esc(d.cutoff || "—") + "。</p>";
   }
 
-  // 渍涝风险：地表水域面积（MOD09GQ 250 m 耕地内疑似水体）；按需加载 water_area.json
+  // 渍涝风险：耕地疑似水体/积水面积（MOD09GQ 250 m 耕地内疑似水体）；按需加载 water_area.json
   function waterSection(rec) {
     if (state.type !== "flood") return "";
     var d = state.water;
-    var title = '<div class="dm-sec-title">地表水域面积（耕地内疑似水体，MODIS 250 m）</div>';
+    var title = '<div class="dm-sec-title">耕地疑似水体面积（渍涝风险 · MODIS 250 m）</div>';
     if (!d) {
       ensureWaterData(function () { if (state.type === "flood") renderDetail(); });
-      return title + '<p class="dm-note">' + (state.waterErr ? "地表水域面积数据加载失败：" + esc(state.waterErr) : "地表水域面积数据加载中…") + "</p>";
+      return title + '<p class="dm-note">' + (state.waterErr ? "耕地疑似水体数据加载失败：" + esc(state.waterErr) : "耕地疑似水体数据加载中…") + "</p>";
     }
+    var gen = d.generated_at || "";
+    var genMs = gen ? new Date(gen).getTime() : NaN;
+    var ageDays = isNaN(genMs) ? null : Math.max(0, Math.floor((Date.now() - genMs) / 86400000));
+    var stale = ageDays != null && ageDays > 7;
+    var genTxt = !isNaN(genMs) ? new Date(genMs).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : (gen || "—");
+    var warn = stale ? '<p class="dm-note" style="color:#a51d16;"><b>历史参考：</b>该数据生成于 ' + esc(genTxt) + "（距今 " + ageDays + " 天），已超过 7 天常规时效，仅作历史参考，不代表当日实况。</p>" : "";
     var gb = currentCountyGb(rec);
     var a = null, scopeText = "";
     if (gb) {
       a = (d.counties || {})[gb] || null;
       scopeText = "县级";
-      if (!a) return title + '<p class="dm-note">该县暂无地表水域面积统计。</p>';
+      if (!a) return title + warn + '<p class="dm-note">该县暂无耕地疑似水体面积统计。</p>';
     } else if (state.level === "country" && d.national) {
       a = [d.national.a1, d.national.a2, d.national.a3]; scopeText = "全国";
     } else if (state.level === "province" && d.provinces && d.provinces[state.provCode]) {
@@ -1905,15 +1911,16 @@
       });
       if (cnt) { a = [s1, s2, s3]; scopeText = state.level === "city" ? shortProv(state.cityName) : shortProv(state.provName); }
     }
-    if (!a) return title + '<p class="dm-note">当前范围暂无地表水域面积统计。</p>';
+    if (!a) return title + warn + '<p class="dm-note">当前范围暂无耕地疑似水体面积统计。</p>';
     var a1 = +a[0], a2 = +a[1], a3 = +a[2];
-    return title +
+    return title + warn +
       '<table class="dm-kv">' +
-        "<tr><td>疑似地表水体面积（WI ≥ 0.05）</td><td>" + areaFmt(a1) + " km²</td></tr>" +
-        "<tr><td>其中预警级（WI ≥ 0.20）</td><td>" + areaFmt(a2) + " km²</td></tr>" +
-        "<tr><td>其中严重级（WI ≥ 0.40）</td><td>" + areaFmt(a3) + " km²</td></tr>" +
+        "<tr><td>疑似水体/积水面积 a1（WI ≥ 0.05，关注级）</td><td>" + areaFmt(a1) + " km²</td></tr>" +
+        "<tr><td>其中预警级 a2（WI ≥ 0.20）</td><td>" + areaFmt(a2) + " km²</td></tr>" +
+        "<tr><td>其中严重级 a3（WI ≥ 0.40）</td><td>" + areaFmt(a3) + " km²</td></tr>" +
       "</table>" +
-      '<p class="dm-note">' + esc(scopeText) + " · 统计时段 " + esc(d.period || "—") + " · 三级累计口径（a1 ≥ a2 ≥ a3）。</p>";
+      '<p class="dm-note">' + esc(scopeText) + " · 统计时段 " + esc(d.period || "—") + " · 数据生成 " + esc(genTxt) + " · 三级累计口径（a1 ≥ a2 ≥ a3）。</p>" +
+      '<p class="dm-note">口径：耕地内剔除 JRC 永久水体后的疑似水体/积水面积，不等同全口径地表水域面积或国标洪涝成灾面积；250 m MODIS 对细小坑塘/窄沟渠会漏计。</p>';
   }
 
   function gridSection(gb) {
@@ -2187,10 +2194,10 @@
       el.innerHTML =
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
         '<div class="dm-dt-sub">' + esc(t.title) + (rec.scope_label ? " · " + esc(rec.scope_label) : "") + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
+        waterSection(rec) +
         '<div class="dm-sec-title">县级面状均值指标（0.1° 格点聚合）</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
         soilSection(rec) +
-        waterSection(rec) +
         gridSection(rec.gb) +
         impactCountySection(rec) +
         pixelNote() +
@@ -2227,9 +2234,9 @@
       '<div class="dm-dt-sub">' + esc(sub) + " · 数据截至 " + esc(t.cutoff || "—") + "</div>" +
       '<div class="dm-sec-title">告警概况</div>' +
       '<p class="dm-note">' + overview + "</p>" +
+      waterSection(null) +
       impactOverviewSection(scoped) +
       soilSection(null) +
-      waterSection(null) +
       (state.level === "county" ? gridSection(state.countyGb) : "") +
       pixelNote() +
       methodHint();
