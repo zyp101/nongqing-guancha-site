@@ -1,0 +1,132 @@
+/* 农情观察 · 平台数据健康状态入口
+   读取 data/health.json，显示各监测模块数据日期、距今天数、是否偏旧，以及订阅存储健康。 */
+(function () {
+  "use strict";
+  if (window.__nqHealthUI) return;
+  window.__nqHealthUI = true;
+
+  var LABELS = {
+    agromet: "农业气象", climate: "农业气候", disaster: "灾害监测", soil_moisture: "土壤墒情",
+    water_area: "耕地疑似水体（渍涝风险）", pixel_growth: "分作物像元长势", ndvi_curve: "NDVI 历年同期"
+  };
+  var ORDER = ["climate", "agromet", "disaster", "soil_moisture", "pixel_growth", "water_area", "ndvi_curve"];
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function fmtTime(v) {
+    if (!v) return "—";
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v);
+    try {
+      return d.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return String(v); }
+  }
+  function modalEl() { return document.getElementById("nqHealthModal"); }
+  function closeModal() {
+    var m = modalEl();
+    if (m) m.hidden = true;
+    document.body.classList.remove("nq-method-open");
+  }
+  function openModal() {
+    var m = modalEl();
+    if (!m) return;
+    m.hidden = false;
+    document.body.classList.add("nq-method-open");
+    var body = document.getElementById("nqHealthBody");
+    var sub = document.getElementById("nqHealthSub");
+    if (body) body.innerHTML = '<div class="nq-health-loading">正在读取数据健康快照…</div>';
+    if (sub) sub.textContent = "读取中…";
+    fetch("data/health.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (h) {
+      renderHealth(h);
+    }).catch(function (e) {
+      if (sub) sub.textContent = "数据状态读取失败";
+      if (body) body.innerHTML = '<div class="nq-health-error">数据健康快照读取失败：' + esc((e && e.message) || e) + "。请稍后刷新页面重试。</div>";
+    });
+  }
+  function renderHealth(h) {
+    var body = document.getElementById("nqHealthBody");
+    var sub = document.getElementById("nqHealthSub");
+    var fresh = (h && h.freshness) || {};
+    var items = fresh.items || {};
+    var stale = ORDER.filter(function (k) { return items[k] && items[k].stale; });
+    var hard = ORDER.filter(function (k) { return items[k] && items[k].hard_max_age_days != null && items[k].age_days != null && Number(items[k].age_days) > Number(items[k].hard_max_age_days); });
+    var btn = document.getElementById("nqHealthOpen");
+    if (btn) btn.classList.toggle("nq-has-stale", stale.length > 0);
+    if (sub) sub.textContent = "快照参考日 " + (fresh.reference_date || "—") + " · " + (stale.length ? (stale.length + " 个模块偏旧，请以“历史参考”看待") : "全部模块在阈值内");
+    var html = "";
+    html += '<div class="nq-health-summary">';
+    html += '<span class="nq-health-pill' + (stale.length ? " bad" : "") + '">' + (stale.length ? ("偏旧模块 " + stale.length + " 个") : "数据新鲜度正常") + "</span>";
+    if (hard.length) html += '<span class="nq-health-pill bad">超过最大滞后 ' + hard.length + " 个</span>";
+    var subInfo = h && h.subscription;
+    if (subInfo) {
+      var ok = !!subInfo.ok;
+      html += '<span class="nq-health-pill' + (ok ? "" : " bad") + '">订阅存储：' + esc(subInfo.store || "—") + " · " + (ok ? "正常" : "异常") + " · 有效订阅 " + esc(subInfo.active_subscribers != null ? subInfo.active_subscribers : "—") + "</span>";
+    }
+    html += "</div>";
+    html += '<table class="nq-health-table"><thead><tr><th>监测模块</th><th>数据日期</th><th class="num">距参考日（天）</th><th>阈值（天）</th><th>状态</th></tr></thead><tbody>';
+    ORDER.forEach(function (k) {
+      var it = items[k];
+      if (!it) return;
+      var st = !!it.stale;
+      var hardOver = it.hard_max_age_days != null && it.age_days != null && Number(it.age_days) > Number(it.hard_max_age_days);
+      var badgeCls = hardOver ? "hard" : (st ? "stale" : "");
+      var badgeTxt = hardOver ? "超过最大滞后" : (st ? "偏旧 · 历史参考" : "正常");
+      html += "<tr><td><b>" + esc(LABELS[k] || k) + "</b></td><td>" + esc(it.as_of || "—") + '</td><td class="num">' + esc(it.age_days != null ? it.age_days : "—") + "</td><td>" + esc(it.max_age_days != null ? (it.max_age_days + " / " + (it.hard_max_age_days != null ? it.hard_max_age_days : "—")) : "—") + '</td><td><span class="nq-health-badge ' + badgeCls + '">' + badgeTxt + "</span></td></tr>";
+    });
+    html += "</tbody></table>";
+    if (stale.length) {
+      html += '<p class="nq-health-note"><b>偏旧提示：</b>' + stale.map(function (k) { return esc(LABELS[k] || k) + "（" + esc((items[k] && items[k].as_of) || "—") + "）"; }).join("、") + " 超过常规时效阈值；对应页面与订阅简报会标注“历史参考”，不代表当日实况。</p>";
+    }
+    var cov = h && h.ndvi_curve && h.ndvi_curve.coverage;
+    if (cov) {
+      html += '<p class="nq-health-note"><b>长势/NDVI 覆盖：</b>作物掩膜县 ' + esc(cov.crop_mask_counties != null ? cov.crop_mask_counties : "—") + " 个，NDVI 县作物文件 " + esc(cov.ndvi_county_files != null ? cov.ndvi_county_files : "—") + " 个，掩膜覆盖率 " + (cov.ndvi_mask_coverage != null ? esc((Number(cov.ndvi_mask_coverage) * 100).toFixed(2) + "%") : "—") + "，缺掩膜县 " + esc(cov.ndvi_missing_mask_counties != null ? cov.ndvi_missing_mask_counties : "—") + " 个。</p>";
+    }
+    html += '<p class="nq-health-note"><b>口径：</b>' + esc((h && h.climate && h.climate.source) || "Open-Meteo 代表点；全国为省级代表点按省界球面面积加权估算") + "。</p>";
+    html += '<p class="nq-health-note">数据健康由统一快照生成；农业气象与农业气候为不同产品：农业气象为省会/首府代表点，农业气候省/市/县为行政区几何中心附近代表点，二者均非全省面积加权实况。</p>';
+    if (body) body.innerHTML = html;
+  }
+  function init() {
+    var right = document.querySelector(".topbar-right");
+    if (!right) return;
+    if (!document.getElementById("nqHealthOpen")) {
+      var btn = document.createElement("button");
+      btn.id = "nqHealthOpen";
+      btn.type = "button";
+      btn.className = "nq-sub-open nq-health-open";
+      btn.textContent = "数据状态";
+      btn.title = "查看各监测模块数据新鲜度与订阅健康";
+      var sub = document.getElementById("nqSubOpen");
+      if (sub && sub.parentNode === right) right.insertBefore(btn, sub);
+      else right.appendChild(btn);
+      btn.addEventListener("click", openModal);
+    }
+    if (!document.getElementById("nqHealthModal")) {
+      var modal = document.createElement("div");
+      modal.id = "nqHealthModal";
+      modal.className = "nq-method-modal";
+      modal.hidden = true;
+      modal.innerHTML =
+        '<div class="nq-method-backdrop" data-health-close></div>' +
+        '<div class="nq-method-dialog nq-health-dialog" role="dialog" aria-modal="true" aria-labelledby="nqHealthTitle">' +
+          '<div class="nq-method-head"><div><h3 id="nqHealthTitle">平台数据状态</h3><p id="nqHealthSub">读取中…</p></div>' +
+          '<button type="button" class="nq-method-close" data-health-close aria-label="关闭">×</button></div>' +
+          '<div class="nq-method-body nq-health-body" id="nqHealthBody"><div class="nq-health-loading">加载中…</div></div>' +
+        "</div>";
+      document.body.appendChild(modal);
+      modal.addEventListener("click", function (e) {
+        if (e.target && e.target.closest && e.target.closest("[data-health-close]")) closeModal();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && modal && !modal.hidden) closeModal();
+      });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

@@ -1,0 +1,149 @@
+name: 每日刷新·耕地疑似水体面积（渍涝风险水域）
+
+# 说明：
+#   - 使用公开仓 Secret EE_GOOGLE_CREDENTIALS（GEE 服务账号）计算 MODIS MOD09GQ 近 8 天耕地内疑似水体面积；
+#   - 输出 public/data/disaster/water_area.json（250 m，耕地内剔除 JRC 永久水体后按 WI 阈值累计）；
+#   - 与其它公开仓提交共用 public-main-commit 并发组，提交后显式触发统一部署；
+#   - 若新窗口不比线上更新则保留旧数据，不倒退覆盖。
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 北京时间每日 10:40（UTC 02:40）；GitHub schedule 可能排队延迟，可随时手动触发
+    - cron: "40 2 * * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: refresh-water-area
+  cancel-in-progress: false
+
+jobs:
+  refresh-water:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency:
+      group: public-main-commit
+      cancel-in-progress: false
+    steps:
+      - name: 检出公开站点仓（完整历史以便提交）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 检出私有源码（运行水域计算与版本脚本）
+        uses: actions/checkout@v5
+        with:
+          repository: zyp101/nongqing-guancha-site-src
+          ref: main
+          path: src
+          ssh-key: ${{ secrets.SRC_READ_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            refresh_disaster_water.py
+            refresh_disaster_gha.py
+            bump_versions.py
+
+      - name: 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 安装 GEE 依赖
+        run: pip install --quiet earthengine-api google-auth google-auth-httplib2 google-api-python-client numpy rasterio shapely pyproj
+
+      - name: 写入 GEE 凭据
+        env:
+          EE_CRED_JSON: ${{ secrets.EE_GOOGLE_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EE_CRED_JSON" ]; then echo "缺少公开仓 Secret EE_GOOGLE_CREDENTIALS" >&2; exit 1; fi
+          python - <<'PY'
+          import os
+          d = os.path.join(os.path.expanduser('~'), '.config', 'earthengine')
+          os.makedirs(d, exist_ok=True)
+          p = os.path.join(d, 'credentials')
+          open(p, 'w', encoding='utf-8').write(os.environ['EE_CRED_JSON'])
+          os.chmod(p, 0o600)
+          print('GEE credentials written')
+          PY
+
+      - name: 计算近 8 天耕地疑似水体面积
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          EE_PROJECT: my-project-35852-zsd
+          EE_WATER_WORKERS: "4"
+        run: |
+          set -euo pipefail
+          python -u src/refresh_disaster_water.py
+
+      - name: 校验并覆盖水域数据（仅接受更新窗口）
+        id: check
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import datetime as dt, json, os, shutil
+          ws = os.environ["GITHUB_WORKSPACE"]
+          src = os.path.join(ws, "src", "water_area.json")
+          dst = os.path.join(ws, "public", "data", "disaster", "water_area.json")
+          if not os.path.exists(src):
+              raise SystemExit("缺少 src/water_area.json")
+          new = json.load(open(src, encoding="utf-8"))
+          gbs = new.get("counties") or {}
+          nat = new.get("national") or {}
+          if len(gbs) < 2500:
+              raise SystemExit(f"县级结果过少：{len(gbs)}")
+          if not str(new.get("window_start") or "").strip() or not str(new.get("window_end") or "").strip():
+              raise SystemExit("缺少 window_start/window_end")
+          if float(nat.get("a1") or 0) <= 0:
+              raise SystemExit(f"national.a1 异常：{nat}")
+          gen = str(new.get("generated_at") or "")
+          cst = dt.timezone(dt.timedelta(hours=8))
+          try:
+              gen_date = dt.datetime.fromisoformat(gen.replace("Z", "+00:00")).astimezone(cst).date().isoformat()
+          except Exception as exc:
+              raise SystemExit(f"generated_at 无法解析：{exc}")
+          today = dt.datetime.now(cst).date().isoformat()
+          if gen_date != today:
+              raise SystemExit(f"水域数据生成日期不是今天：{gen_date} vs {today}")
+          skip = False
+          if os.path.exists(dst):
+              try:
+                  old = json.load(open(dst, encoding="utf-8"))
+                  if str(new.get("window_end") or "") < str(old.get("window_end") or ""):
+                      print(f"新窗口 {new.get('window_start')}~{new.get('window_end')} 早于线上 {old.get('window_start')}~{old.get('window_end')}，保留旧数据")
+                      skip = True
+              except Exception as exc:
+                  print(f"读取旧水域数据失败，按覆盖处理：{exc}")
+          if skip:
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                  f.write("skip=1\n")
+          else:
+              os.makedirs(os.path.dirname(dst), exist_ok=True)
+              shutil.copyfile(src, dst)
+              print(f"水域数据校验通过并覆盖：{new.get('window_start')}~{new.get('window_end')}，{len(gbs)} 县，national={nat}")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                  f.write("skip=0\n")
+          PY
+
+      - name: 更新统一快照版本并校验
+        if: steps.check.outputs.skip != '1'
+        run: |
+          set -euo pipefail
+          python src/bump_versions.py
+          python3 publish_guard.py check-versions --public-dir public
+
+      - name: 提交并推送公开仓 main
+        id: commit
+        if: steps.check.outputs.skip != '1'
+        run: |
+          bash .github/scripts/commit_public_main.sh "chore(disaster): 每日刷新耕地疑似水体面积（渍涝风险）" src/bump_versions.py public
+
+      - name: 触发统一部署（gh-pages）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-static-site.yml --ref main

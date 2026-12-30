@@ -20,13 +20,19 @@
   };
   var SUBS = {
     growth: [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"], ["trend", "长期趋势"]],
-    disaster: [["overview", "灾害总览"]],
+    disaster: [["overview", "灾害总览"], ["priority", "核查优先序"], ["damage", "灾损与恢复"], ["water", "淹没分析"]],
     agromet: [["soil", "墒情与灌溉"], ["thermal", "积温与无霜期"]]
   };
   var TYPE_SHORT = { drought: "干旱", heat: "高温", flood: "渍涝", freeze: "冻害" };
   var LEVEL_NAME = { 3: "严重", 2: "预警", 1: "关注" };
   var LEVEL_CLS = { 3: "bad", 2: "warn", 1: "mid", 0: "gray" };
   var PH_XUN = ["上旬", "中旬", "下旬"];
+  // 物候与灾情影响评估仅采用主要农作物和大宗经济作物。
+  var MAJOR_PH = {
+    "冬小麦": 1, "春小麦": 1, "玉米": 1, "春玉米": 1, "夏玉米": 1, "秋玉米": 1, "大豆": 1, "春大豆": 1, "夏大豆": 1,
+    "油菜": 1, "中稻和一季晚稻": 1, "中稻": 1, "水稻": 1, "早稻": 1, "晚稻": 1, "双季晚稻": 1,
+    "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
+  };
   var STAGE_SENS = {
     freeze: {
       high: ["播种期", "出苗期", "三叶期", "苗期", "幼苗期", "分蘖期", "返青期", "起身期", "拔节期", "孕穗期", "抽穗期", "开花期", "扬花期", "灌浆期", "乳熟期", "现蕾期", "蕾薹期", "抽薹期", "移栽期", "插秧期", "缓苗期", "发根缓苗期", "还苗期", "抽雄期", "抽丝期", "结荚期", "鼓粒期", "花铃期", "坐果期", "结果期", "果实膨大期", "开花下针期", "萌芽期", "春茶期"],
@@ -291,6 +297,7 @@
     var stages = (ph.meta && ph.meta.stages) || [];
     var activeSet = {}, highSet = {};
     Object.keys(rec.c).forEach(function (name) {
+      if (!MAJOR_PH[name]) return;
       var v = rec.c[name] && rec.c[name].v;
       if (!v || slotIdx >= v.length) return;
       var sid = v[slotIdx];
@@ -407,6 +414,15 @@
     });
     var oldTop = dv.querySelector(".nq-dm-top");
     if (oldTop) oldTop.remove();
+    var mainTabs = $("nqDisasterTabsMain");
+    if (!mainTabs) {
+      mainTabs = document.createElement("div");
+      mainTabs.id = "nqDisasterTabsMain";
+      mainTabs.className = "nq-growth-tabs nq-disaster-tabs-main";
+      dv.insertBefore(mainTabs, dv.firstChild);
+    }
+    mainTabs.innerHTML = subTabsHtml("disaster");
+    bindTopSubTabs("nqDisasterTabsMain", "disaster");
   }
   function renderSubnav() {
     var inner = $("nqSubnavInner");
@@ -464,7 +480,6 @@
     switchSub("agromet", S.sub.agromet || "soil");
   }
   function switchSub(top, key, skipRender) {
-    if (top === "disaster") key = "overview";
     if (top === "agromet" && key === "winter") key = "soil";
     S.sub[top] = key;
     disposeGrowthChart();
@@ -472,6 +487,7 @@
     var main = document.querySelector("main.dashboard");
     var dv = $("disasterView");
     var gs = $("nqGrowthSubView");
+    var ds = $("nqDisasterSubView");
     var av = $("nqAgrometView");
     hideCustomSections();
     if (top === "growth") {
@@ -486,8 +502,13 @@
       }
     } else if (top === "disaster") {
       if (main) main.style.display = "none";
-      if (dv) dv.hidden = false;
-      ensureDisasterOverviewTabs();
+      if (key === "overview") {
+        if (ds) ds.hidden = true;
+        if (dv) { dv.hidden = false; ensureDisasterOverviewTabs(); }
+      } else {
+        if (dv) dv.hidden = true;
+        if (ds) { ds.hidden = false; if (!skipRender) renderDisasterSub(key, ds); }
+      }
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 40);
     } else if (top === "agromet") {
       if (main) main.style.display = "none";
@@ -999,6 +1020,7 @@
       if (!rec || !rec.c) return;
       var prov = String(code).slice(0, 2);
       Object.keys(rec.c).forEach(function (crop) {
+        if (!MAJOR_PH[crop]) return;
         var obj = rec.c[crop], v = obj && obj.v;
         if (!v || slot >= v.length) return;
         var sid = v[slot];

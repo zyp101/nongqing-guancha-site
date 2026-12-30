@@ -861,7 +861,7 @@
     });
 
     if (wxBox) wxBox.innerHTML = wxStripHtml(cur, thisMonth, lyMonth);
-    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级代表点（几何中心附近）按省面积加权平均。";
+    $("countryWxNote").textContent = "全国气象为 " + (nat.count || "—") + " 个省级代表点（行政区几何中心附近的单个 Open-Meteo 点）按省界球面面积加权估算，不是全省格点实况；省 / 市 / 县为对应行政区单个代表点，未做面积加权。";
 
     var d3 = (nat.this && nat.this.daily3m && nat.last && nat.last.daily3m &&
       nat.this.daily3m.length && nat.last.daily3m.length)

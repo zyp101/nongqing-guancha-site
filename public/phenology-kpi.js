@@ -319,6 +319,13 @@
     FAMILY_MEMBERS[fam].forEach(function (alias) { CROP_FAMILY[alias] = fam; });
   });
   var MAIN_FAMILIES = { "冬小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1, "中稻和一季晚稻": 1, "春小麦": 1, "双季晚稻": 1, "甘蔗": 1, "棉花": 1 };
+  // 仅展示主要农作物和大宗经济作物；其余作物仍保留在数据中，但不在物候面板展示。
+  var MAJOR_FAMILIES = {
+    "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
+    "中稻和一季晚稻": 1, "早稻": 1, "晚稻": 1, "双季晚稻": 1,
+    "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
+  };
+  function isMajorFamily(fam) { return !!MAJOR_FAMILIES[fam]; }
   function familyOf(crop) { crop = String(crop || ""); return CROP_FAMILY[crop] || crop; }
   function familyAliases(crop) {
     var fam = familyOf(crop);
@@ -813,18 +820,21 @@
 
   function localCropNames(view) {
     if (!state.local || !view) return null;
+    function keepMajor(list) {
+      return (list || []).filter(function (c) { return isMajorFamily(familyOf(c)); });
+    }
     if (view.level === "province") {
       var pv = state.local.data.province && state.local.data.province[view.prov];
-      return pv && pv.c ? topCropKeys(pv.c, 0) : null;
+      return pv && pv.c ? keepMajor(topCropKeys(pv.c, 0)) : null;
     }
     if (view.level === "city") {
       var cityCounts = cityCropCounts(view.gb);
-      return Object.keys(cityCounts).length ? topCropKeys(cityCounts, 0) : null;
+      return Object.keys(cityCounts).length ? keepMajor(topCropKeys(cityCounts, 0)) : null;
     }
     if (view.level === "county") {
       var rec = state.local.county[localCode(view.gb)];
       if (!rec || !rec.c) return null;
-      var keys = Object.keys(rec.c);
+      var keys = keepMajor(Object.keys(rec.c));
       keys.sort(function (a, b) {
         var A = rec.c[a], B = rec.c[b];
         return (B.a || 0) - (A.a || 0) || (B.n || 0) - (A.n || 0) || a.localeCompare(b, "zh");
@@ -907,7 +917,7 @@
     if (!state.local) return null;
     var cacheKey = dateLabel(NOW) + "|" + state.local.sig;
     if (state.countryCacheKey === cacheKey && state.countryCache) return state.countryCache.slice();
-    var crops = Object.keys(state.local.cropProvinces).sort(function (a, b) {
+    var crops = Object.keys(state.local.cropProvinces).filter(function (c) { return isMajorFamily(familyOf(c)); }).sort(function (a, b) {
       return Object.keys(state.local.cropProvinces[b]).length - Object.keys(state.local.cropProvinces[a]).length ||
         a.localeCompare(b, "zh");
     });
@@ -954,7 +964,7 @@
     Object.keys(PROV_NAMES).forEach(function (p) {
       var lat = PROV_CENTER[p] == null ? 35 : PROV_CENTER[p];
       cropList(p).forEach(function (crop) {
-        if (crop === "花卉") return;
+        if (crop === "花卉" || !isMajorFamily(familyOf(crop))) return;
         var st = stageOf(crop, lat, NOW);
         if (!st.stage || st.stage === "—") return;
         if (!stats[crop]) stats[crop] = { total: 0, stages: {} };
@@ -983,7 +993,7 @@
   function calendarChips(view) {
     var seen = {}, arr = [];
     cropList(view.prov).forEach(function (crop) {
-      if (seen[crop]) return;
+      if (!isMajorFamily(familyOf(crop)) || seen[crop]) return;
       seen[crop] = 1;
       var st = stageOf(crop, view.lat, NOW);
       arr.push({ crop: crop, stage: st.stage, progress: st.progress, active: st.active, scopeOnly: !st.active });
@@ -1021,6 +1031,7 @@
     (chips || []).forEach(function (c) {
       if (!c || !c.crop) return;
       var fam = familyOf(c.crop);
+      if (!isMajorFamily(fam)) return;
       if (!groups[fam]) { groups[fam] = { family: fam, members: [], aliases: [] }; order.push(groups[fam]); }
       groups[fam].members.push(c);
       if (groups[fam].aliases.indexOf(c.crop) < 0) groups[fam].aliases.push(c.crop);
@@ -1089,13 +1100,29 @@
       } else if (!m && !used[fam]) {
         var ref = stageOf(name, view && view.lat != null ? view.lat : 35, NOW);
         used[fam] = true;
-        if (growing) {
+        // 本县无该作物实测物候时，优先用同省有记录县的当前旬众数作为“省级参考”，
+        // 仍无同省记录才回退到参考农事历；两者都在界面明确标注“非本县实测”。
+        var provCode = view && view.prov ? String(view.prov) : "";
+        var provAgg = provCode && state.local ? localAggregateFor("156" + provCode + "0000", "province", name, NOW) : null;
+        if (provAgg && provAgg.present) {
           out.push({
-            crop: name, stage: "暂无物候记录", active: false, present: false, missing: true,
-            leftActive: true, leftOrder: idx, family: fam, aliases: [],
-            referenceStage: ref.stage || "—", referenceActive: !!ref.active,
-            local: true, scopeOnly: false, count: 0, match: 0, total: 0, share: 0, confidence: ""
+            crop: name, stage: provAgg.stage, active: !!provAgg.active, present: true, missing: false,
+            inferred: true, provinceRef: true, leftActive: true, leftOrder: idx, family: fam, aliases: [],
+            local: true, scopeOnly: !provAgg.active, count: provAgg.count || 0, match: provAgg.match || 0,
+            total: provAgg.total || 0, share: provAgg.share || 0, confidence: "低"
           });
+        } else {
+          var refActive = !!ref.active && ref.stage && ref.stage !== "—";
+          if (growing) {
+            out.push({
+              crop: name, stage: refActive ? ref.stage : "非生长期", active: refActive, present: false,
+              missing: false, referenceOnly: true, inferred: true,
+              leftActive: true, leftOrder: idx, family: fam, aliases: [],
+              referenceStage: ref.stage || "—", referenceActive: refActive,
+              local: false, scopeOnly: !refActive, progress: ref.progress || 0,
+              count: 0, match: 0, total: 0, share: 0, confidence: ""
+            });
+          }
         }
       }
     });
@@ -1298,7 +1325,7 @@
     var chips = visible;
     var sig = state.stageMode + "|" + (state.expanded ? 1 : 0) + "|" + state.view.level + "|" + chips.map(function (c) {
       return keyOf(c) + ":" + (c.count || 0) + ":" + (c.match || 0) + ":" + (c.progress || 0) + ":" + (c.active ? 1 : 0) + ":" + (c.scopeOnly ? 1 : 0) +
-        ":" + (c.leftActive ? 1 : 0) + ":" + (c.missing ? 1 : 0) + ":" + (c.aliases ? c.aliases.join(",") : "") +
+        ":" + (c.leftActive ? 1 : 0) + ":" + (c.missing ? 1 : 0) + ":" + (c.inferred ? 1 : 0) + ":" + (c.provinceRef ? 1 : 0) + ":" + (c.referenceOnly ? 1 : 0) + ":" + (c.aliases ? c.aliases.join(",") : "") +
         ":" + Math.round((c.share || 0) * 1000) + ":" + (c.confidence || "") + ":" + (c.minorStage || "") + ":" + (c.minorCount || 0) +
         ":" + (c.referenceStage || "");
     }).join("~");
@@ -1322,11 +1349,17 @@
     box.innerHTML = chips.map(function (c) {
       var key = keyOf(c);
       var sel = !c.missing && state.selected.has(key);
+      var refOnly = !!c.referenceOnly;
+      var provRef = !!c.provinceRef;
       var shownStage = c.missing ? "暂无物候记录" : (c.scopeOnly ? "非生长期" : prettyStage(c.stage));
       var conf = c.confidence || "";
       var strictLateRice = !!(c.missing && c.crop === "双季晚稻");
       var meta;
-      if (c.missing) {
+      if (refOnly) {
+        meta = c.crop === "双季晚稻" ? "参考农事历（不套用晚稻实测）" : "参考农事历（非本地实测）";
+      } else if (provRef) {
+        meta = "省级参考 · 同省 " + (c.count || 0) + " 县";
+      } else if (c.missing) {
         var refTxt = (c.referenceStage && c.referenceStage !== "—") ? ("参考农事历：" + prettyStage(c.referenceStage)) : "物候源暂未收录";
         meta = strictLateRice ? ("物候源未单列双季晚稻（不套用晚稻） · " + refTxt) : refTxt;
       } else if (c.local) {
@@ -1347,11 +1380,17 @@
       var minorText = c.minorStage ? ("；少数：" + prettyStage(c.minorStage) + " " + c.minorCount + " 个区域") : "";
       var aliasText = c.aliases && c.aliases.length > 1 ? ("；物候源别名：" + c.aliases.join("/")) : (c.sourceCrop && c.sourceCrop !== c.crop ? ("；物候源作物：" + c.sourceCrop) : "");
       var title;
-      if (c.missing) {
+      if (refOnly) {
+        title = c.crop + " · 参考农事历（非本地物候实测）：" + (prettyStage(c.stage) || "—") +
+          "；本县及同省均无该作物县级物候记录，左侧当前有长势记录，仅作季节背景参考" + aliasText;
+      } else if (provRef) {
+        title = c.crop + " · 省级参考（同省 " + (c.count || 0) + " 个县有该作物物候记录，按当前旬众数推算；非本县实测）：" + (prettyStage(c.stage) || "—") +
+          "；左侧当前有长势记录" + aliasText + shareText;
+      } else if (c.missing) {
         title = strictLateRice
           ? (c.crop + " · 物候源未单独收录“双季晚稻”，按严格口径不套用“晚稻”；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText)
           : (c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText);
-      } else if (c.leftActive && !c.active && state.stageMode === "growing") {
+      } else if (c.leftActive && !c.active && state.stageMode === "growing" && !c.inferred) {
         title = c.crop + " · 非生长期（物候源）" + aliasText +
           "；左侧当前有长势记录，物候与长势不一致，请复核" + shareText + minorText;
       } else {
@@ -1365,7 +1404,8 @@
         (c.scopeOnly && !c.missing ? " pk-scope" : "") +
         (!c.active && !c.local && !c.missing ? " pk-idle" : "") +
         (c.missing ? " pk-missing" : "") +
-        (c.leftActive && !c.active && !c.missing && state.stageMode === "growing" ? " pk-conflict" : "");
+        (c.inferred ? " pk-ref" : "") +
+        (c.leftActive && !c.active && !c.missing && !c.inferred && state.stageMode === "growing" ? " pk-conflict" : "");
       return '<button type="button" class="' + cls +
         '" data-key="' + esc(key) + '"' + (c.missing ? ' data-noclick="1" aria-disabled="true"' : "") +
         ' aria-pressed="' + (sel ? "true" : "false") +

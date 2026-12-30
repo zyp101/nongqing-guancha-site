@@ -680,3 +680,26 @@ body.nq-method-open { overflow: hidden; }
 .nq-method-contact { padding: 22px 22px 24px; text-align: center; font-size: 14px; }
 .nq-method-contact strong { display: block; font-size: 20px; color: #1f7a4d; margin-bottom: 8px; letter-spacing: 1px; }
 .nq-method-contact p { margin: 0; color: #5b6c61; font-size: 12.5px; }
+
+/* 数据健康弹层 */
+.nq-health-open { position: relative; }
+.nq-health-open.nq-has-stale::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #d92d20; box-shadow: 0 0 0 2px #fff; }
+.nq-health-dialog { width: min(760px, 94vw); }
+.nq-health-body { font-size: 12.5px; }
+.nq-health-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.nq-health-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: #eef6f1; color: #1f5d40; font-size: 11.5px; font-weight: 600; }
+.nq-health-pill.warn { background: #fff2e0; color: #a54e00; }
+.nq-health-pill.bad { background: #fdeceb; color: #a51d16; }
+.nq-health-table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; }
+.nq-health-table th, .nq-health-table td { padding: 7px 8px; border-bottom: 1px solid #edf2ee; text-align: left; vertical-align: top; }
+.nq-health-table th { color: #65766b; font-size: 11.5px; font-weight: 600; background: #f7faf7; }
+.nq-health-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.nq-health-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e6f4eb; color: #1f6b45; }
+.nq-health-badge.stale { background: #fdeceb; color: #a51d16; }
+.nq-health-badge.hard { background: #7a1b14; color: #fff; }
+.nq-health-note { margin: 6px 0; color: #6e7d73; font-size: 11.5px; line-height: 1.65; }
+.nq-health-loading, .nq-health-error { padding: 18px 0; color: #6e7d73; text-align: center; }
+.nq-health-error { color: #a51d16; }
+@media (max-width: 720px) {
+  .nq-health-table th:nth-child(4), .nq-health-table td:nth-child(4) { display: none; }
+}
