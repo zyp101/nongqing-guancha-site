@@ -3,7 +3,7 @@
    所有地图只把它作为低对比度底图/纹理层，不参与业务分级与数值计算。 */
 (function () {
   if (window.NQDem) return;
-  var SRC = "geo/china_dem_hillshade.webp?v=ac6d883c469ad459";
+  var SRC = "geo/china_dem_hillshade.webp?v=b797d07c4b198e11";
   var BBOX = [73, 15, 135.5, 54]; // lon_min, lat_min, lon_max, lat_max
   var img = null;
   var loading = null;
