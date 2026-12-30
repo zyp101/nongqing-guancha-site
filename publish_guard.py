@@ -390,7 +390,7 @@ def site_snapshot(base: str) -> dict:
         "conflict_markers": conflict_markers,
         "pixel": {
             "period": pixel.get("period"),
-            "generated_at": pixel.get("generated_at"),
+            "generated_at": pixel.get("crop_pixel_generated_at") or pixel.get("generated_at"),
             "source_provider": pixel.get("source_provider"),
         },
         "disaster": {
@@ -466,8 +466,9 @@ def self_warnings(site: dict) -> list[str]:
         out.append(f"health.disaster.imerg_cutoff={hd.get('imerg_cutoff')!r} != alerts.imerg_cutoff={d.get('imerg_cutoff')!r}")
     hp = hdoc.get("pixel_growth") or {}
     p = site.get("pixel") or {}
-    if _norm(hp.get("generated_at")) != _norm(p.get("generated_at")):
-        out.append(f"health.pixel_growth.generated_at={hp.get('generated_at')!r} != pixel.generated_at={p.get('generated_at')!r}")
+    p_as_of = p.get("crop_pixel_generated_at") or p.get("generated_at")
+    if _norm(hp.get("generated_at")) != _norm(p_as_of):
+        out.append(f"health.pixel_growth.generated_at={hp.get('generated_at')!r} != pixel.generated_at={p_as_of!r}")
     hc = hdoc.get("climate") or {}
     c = site.get("climate") or {}
     if _norm(hc.get("generated_at")) != _norm(c.get("generated_at")):
