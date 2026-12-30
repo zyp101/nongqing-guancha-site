@@ -1,14 +1,14 @@
 {
-  "artifact_sha256": "ac6d883c469ad4592ce30dd50e2d9a180315712e041b16402c8ac90fcdc6513a",
+  "artifact_sha256": "b797d07c4b198e11bc75033e1adfbaf93a59bc60442deff52fe660d48d5dbf60",
   "data_as_of": {
     "agromet": "2026-12-30T10:29:54+08:00",
     "climate": "2026-12-30T10:25:13+08:00",
     "disaster": "2026-12-30T10:46:21+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
-    "pixel_growth": "2026-12-24T08:06:58+00:00"
+    "pixel_growth": "2026-12-28T09:24:49+00:00"
   },
-  "file_count": 6927,
+  "file_count": 6926,
   "schema": 1,
-  "snapshot_id": "ac6d883c469ad459",
-  "total_bytes": 254344862
+  "snapshot_id": "b797d07c4b198e11",
+  "total_bytes": 254298709
 }
