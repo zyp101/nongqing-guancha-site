@@ -2063,7 +2063,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=b41ff22792d1647e", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=1f7e479844ce94b9", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2109,6 +2109,15 @@
           }
         }, { root: null, rootMargin: "0px", threshold: 0.01 });
         state.panelObs.observe(state.panel);
+        // 兜底：部分内置浏览器/后台标签页的 IntersectionObserver 回调可能不触发，
+        // 1.5 秒后仍未开始加载县级农事历则直接加载，避免永久停在参考农事历兜底卡片。
+        setTimeout(function () {
+          if (state.local || state.localPromise) return;
+          try {
+            if (state.panelObs) { state.panelObs.disconnect(); state.panelObs = null; }
+          } catch (e) {}
+          go();
+        }, 1500);
         return;
       } catch (e) { state.panelObs = null; }
     }
@@ -2155,7 +2164,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "b41ff22792d1647e",
+    version: "1f7e479844ce94b9",
     local: function () { return state.local; }
   };
 })();
