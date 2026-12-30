@@ -773,6 +773,19 @@ def _probe_subscription() -> dict:
     return res
 
 
+def _water_as_of(wa: dict) -> str:
+    """水域数据以观测窗口末日（window_end / period 末日）为数据日期，不用本次重算生成时间掩盖源数据滞后。"""
+    we = str((wa or {}).get("window_end") or "").strip()[:10]
+    if we:
+        return we
+    period = str((wa or {}).get("period") or "").replace("至", "~")
+    for token in reversed(period.split("~")):
+        token = token.strip()[:10]
+        if len(token) == 10 and token[4:5] == "-" and token[7:8] == "-":
+            return token
+    return _date_only((wa or {}).get("generated_at"))
+
+
 def _climate_source(raw: str) -> str:
     """统一气候指标口径说明；历史快照 source 若仍写“省会代表点”则纠正为真实算法。"""
     s = str(raw or "").strip()
@@ -810,7 +823,7 @@ def write_health(public_dir: str) -> dict:
         "pixel_growth": _date_only(pg.get("crop_pixel_generated_at") or pg.get("generated_at")),
         "ndvi_curve": _date_only(ndvi.get("generated_at")),
         "soil_moisture": _date_only(sm.get("generated_at")),
-        "water_area": _date_only(wa.get("generated_at")),
+        "water_area": _water_as_of(wa),
     }
     ref_date = max([d for d in dates.values() if d] or [""])
     fresh_spec = {
@@ -836,6 +849,7 @@ def write_health(public_dir: str) -> dict:
             "agromet": agm.get("generated_at") or "",
             "pixel_growth": pg.get("crop_pixel_generated_at") or pg.get("generated_at") or "",
             "ndvi_curve": ndvi.get("generated_at") or "",
+            "water_area": _water_as_of(wa),
         },
         "pixel_growth": {
             **pick(pg, (

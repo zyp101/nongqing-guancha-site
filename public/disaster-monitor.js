@@ -1888,10 +1888,14 @@
     }
     var gen = d.generated_at || "";
     var genMs = gen ? new Date(gen).getTime() : NaN;
-    var ageDays = isNaN(genMs) ? null : Math.max(0, Math.floor((Date.now() - genMs) / 86400000));
-    var stale = ageDays != null && ageDays > 7;
     var genTxt = !isNaN(genMs) ? new Date(genMs).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : (gen || "—");
-    var warn = stale ? '<p class="dm-note" style="color:#a51d16;"><b>历史参考：</b>该数据生成于 ' + esc(genTxt) + "（距今 " + ageDays + " 天），已超过 7 天常规时效，仅作历史参考，不代表当日实况。</p>" : "";
+    // 数据时效按观测窗口末日判断；本次重算时间不能掩盖 MODIS 源数据滞后。
+    var obs = d.window_end || "";
+    if (!obs && d.period) { var parts = String(d.period).split(/[~至]/); obs = String(parts[parts.length - 1] || "").trim(); }
+    var obsMs = obs ? new Date(obs + "T23:59:59+08:00").getTime() : NaN;
+    var ageDays = isNaN(obsMs) ? null : Math.max(0, Math.floor((Date.now() - obsMs) / 86400000));
+    var stale = ageDays != null && ageDays > 7;
+    var warn = stale ? '<p class="dm-note" style="color:#a51d16;"><b>历史参考：</b>观测窗口截至 ' + esc(obs) + "（距今 " + ageDays + " 天），已超过 7 天常规时效；系统会每日自动尝试刷新，当前仅作历史参考，不代表当日实况。</p>" : "";
     var gb = currentCountyGb(rec);
     var a = null, scopeText = "";
     if (gb) {
@@ -1919,7 +1923,7 @@
         "<tr><td>其中预警级 a2（WI ≥ 0.20）</td><td>" + areaFmt(a2) + " km²</td></tr>" +
         "<tr><td>其中严重级 a3（WI ≥ 0.40）</td><td>" + areaFmt(a3) + " km²</td></tr>" +
       "</table>" +
-      '<p class="dm-note">' + esc(scopeText) + " · 统计时段 " + esc(d.period || "—") + " · 数据生成 " + esc(genTxt) + " · 三级累计口径（a1 ≥ a2 ≥ a3）。</p>" +
+      '<p class="dm-note">' + esc(scopeText) + " · 统计时段 " + esc(d.period || "—") + " · 观测截至 " + esc(obs || "—") + " · 数据生成 " + esc(genTxt) + " · 三级累计口径（a1 ≥ a2 ≥ a3）。</p>" +
       '<p class="dm-note">口径：耕地内剔除 JRC 永久水体后的疑似水体/积水面积，不等同全口径地表水域面积或国标洪涝成灾面积；250 m MODIS 对细小坑塘/窄沟渠会漏计。</p>';
   }
 
