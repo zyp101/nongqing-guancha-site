@@ -1070,6 +1070,7 @@
     var out = [];
     var used = {};
     var growing = state.stageMode === "growing";
+    var dormantHidden = [];
     left.forEach(function (name, idx) {
       var fam = familyOf(name);
       var m = byFamily[fam];
@@ -1079,7 +1080,12 @@
         m.leftCrop = name;
         m.crop = name;
         used[fam] = true;
-        if (growing) out.push(m);
+        if (growing) {
+          if (m.active) out.push(m);
+          else dormantHidden.push(name);
+        } else if (!m.active) {
+          out.push(m);
+        }
       } else if (!m && !used[fam]) {
         var ref = stageOf(name, view && view.lat != null ? view.lat : 35, NOW);
         used[fam] = true;
@@ -1111,6 +1117,7 @@
         (b.total || 0) - (a.total || 0) ||
         String(a.crop).localeCompare(String(b.crop), "zh");
     });
+    out.dormantHidden = dormantHidden;
     return out;
   }
 
@@ -1326,7 +1333,7 @@
         var matched = (c.match || c.count || 0);
         var total = c.total || matched;
         var unit = state.view.level === "country" ? "省" : (state.view.level === "province" ? "市" : "县");
-        if (c.leftActive && !c.active && state.stageMode === "growing") meta = "长势在田 · 物候非生长期";
+        if (c.leftActive && !c.active && state.stageMode === "growing") meta = "左侧长势有记录 · 物候非生长期";
         else {
           if (state.view.level === "county") meta = "本县";
           else meta = matched + (total > matched ? "/" + total : "") + unit;
@@ -1342,11 +1349,11 @@
       var title;
       if (c.missing) {
         title = strictLateRice
-          ? (c.crop + " · 物候源未单独收录“双季晚稻”，按严格口径不套用“晚稻”；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText)
-          : (c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录（在田）；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText);
+          ? (c.crop + " · 物候源未单独收录“双季晚稻”，按严格口径不套用“晚稻”；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText)
+          : (c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText);
       } else if (c.leftActive && !c.active && state.stageMode === "growing") {
         title = c.crop + " · 非生长期（物候源）" + aliasText +
-          "；左侧当前有长势记录（在田），物候与长势不一致，请复核" + shareText + minorText;
+          "；左侧当前有长势记录，物候与长势不一致，请复核" + shareText + minorText;
       } else {
         title = c.crop + " · " + shownStage +
           (c.local ? "（县级农事历，共 " + (c.total || 0) + " 个区域有该作物）" : "") + aliasText +
@@ -1430,6 +1437,12 @@
       var conflict = state.local && state.local.data && state.local.data.conflicts;
       foot.innerHTML = '点击卡片筛选地图 · 再次点击取消' +
         (conflict ? ' · 内部冲突 ' + conflict.internal_cell_count + " 项" : "");
+      var dormantHidden = (state.allChips && state.allChips.dormantHidden) || [];
+      if (state.stageMode === "growing" && dormantHidden.length) {
+        foot.innerHTML += ' · 另有 ' + dormantHidden.length + ' 种当前为非生长期（' +
+          dormantHidden.slice(0, 4).map(function (n) { return esc(n); }).join('、') +
+          (dormantHidden.length > 4 ? ' 等' : '') + '），切换“非生长期”查看';
+      }
       foot.title = conflict ? "物候样本内部冲突单元格：" + conflict.internal_cell_count + " 个；详见物候数据冲突清单.csv" : "";
       return;
     }
