@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "3cffa74a0d1b7628";
+  var PIXEL_VER = "4de6fee4f514f7b4";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
