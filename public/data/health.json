@@ -19,15 +19,14 @@
       "month": "2026-12"
     },
     "period_day": 30,
-    "source": "Open-Meteo（forecast + ERA5；temperature_2m_mean）· 省/市/县为行政区几何中心附近代表点，非面积加权；全国层为 34 个省级代表点值按省界球面面积加权估算，非全省格点实况"
+    "source": "Open-Meteo（forecast + ERA5）· 全国层按 34 省面积加权（省界球面面积）；省级为省会代表点，非面积加权"
   },
   "data_as_of": {
     "agromet": "2026-12-30T10:29:54+08:00",
     "climate": "2026-12-30T10:25:13+08:00",
     "disaster": "2026-12-30T10:46:21+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
-    "pixel_growth": "2026-12-28T09:24:49+00:00",
-    "water_area": "2026-12-01"
+    "pixel_growth": "2026-12-24T08:06:58+00:00"
   },
   "disaster": {
     "built_at": "2026-12-30T10:46:31+08:00",
@@ -46,11 +45,6 @@
       "generated_at": "2026-12-30T10:46:21+08:00",
       "source": "ECMWF ERA5-Land 逐日聚合（volumetric_soil_water_layer_1，0–7 cm 表层土壤湿度，0.1° 格点）",
       "window": "近 5 天均值，对比前 10 年同日历窗口均值与标准差"
-    },
-    "water_area": {
-      "generated_at": "2026-12-30T21:30:39+08:00",
-      "period": "2026-11-24 ~ 2026-12-01",
-      "source": "MODIS MOD09GQ 逐日地表反射率（250 m，QC_250m 晴空/无云影 QA）+ JRC 永久水体剔除 + ESA WorldCover 2021 耕地"
     }
   },
   "freshness": {
@@ -59,7 +53,6 @@
         "age_days": 0,
         "as_of": "2026-12-30",
         "hard_max_age_days": 5,
-        "hard_stale": false,
         "max_age_days": 2,
         "stale": false
       },
@@ -67,7 +60,6 @@
         "age_days": 0,
         "as_of": "2026-12-30",
         "hard_max_age_days": 5,
-        "hard_stale": false,
         "max_age_days": 2,
         "stale": false
       },
@@ -75,7 +67,6 @@
         "age_days": 0,
         "as_of": "2026-12-30",
         "hard_max_age_days": 5,
-        "hard_stale": false,
         "max_age_days": 2,
         "stale": false
       },
@@ -83,15 +74,13 @@
         "age_days": 2,
         "as_of": "2026-12-28",
         "hard_max_age_days": 60,
-        "hard_stale": false,
         "max_age_days": 30,
         "stale": false
       },
       "pixel_growth": {
-        "age_days": 2,
-        "as_of": "2026-12-28",
+        "age_days": 6,
+        "as_of": "2026-12-24",
         "hard_max_age_days": 25,
-        "hard_stale": false,
         "max_age_days": 15,
         "stale": false
       },
@@ -99,17 +88,8 @@
         "age_days": 0,
         "as_of": "2026-12-30",
         "hard_max_age_days": 5,
-        "hard_stale": false,
         "max_age_days": 3,
         "stale": false
-      },
-      "water_area": {
-        "age_days": 29,
-        "as_of": "2026-12-01",
-        "hard_max_age_days": 20,
-        "hard_stale": true,
-        "max_age_days": 7,
-        "stale": true
       }
     },
     "reference_date": "2026-12-30"
@@ -135,9 +115,8 @@
     "source": "MODIS MOD13Q1 16 天合成（Terra，250 m；Planetary Computer COG 2 km 概览网格面积加权统计）"
   },
   "pixel_growth": {
-    "crop_pixel_generated_at": "2026-12-28T09:24:49+00:00",
     "data_source": "Microsoft Planetary Computer · Sentinel-2 L2A (B08/B04, SCL 4/5/7)；云雪缺口用同窗口 HLS L30/S30 晴空像元补测；MODIS 250 m 补测仅实验选项，默认关闭",
-    "generated_at": "2026-12-28T09:24:49+00:00",
+    "generated_at": "2026-12-24T08:06:58+00:00",
     "period": "2026-12-2",
     "period_label": "2026年12月中旬",
     "strict_window": true

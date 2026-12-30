@@ -7,9 +7,9 @@
 
   var LABELS = {
     agromet: "农业气象", climate: "农业气候", disaster: "灾害监测", soil_moisture: "土壤墒情",
-    water_area: "耕地疑似水体（渍涝风险）", pixel_growth: "分作物像元长势", ndvi_curve: "NDVI 历年同期"
+    pixel_growth: "分作物像元长势", ndvi_curve: "NDVI 历年同期"
   };
-  var ORDER = ["climate", "agromet", "disaster", "soil_moisture", "pixel_growth", "water_area", "ndvi_curve"];
+  var ORDER = ["climate", "agromet", "disaster", "soil_moisture", "pixel_growth", "ndvi_curve"];
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {

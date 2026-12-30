@@ -327,5 +327,3 @@
 .nq-trend-method-body{padding:0 12px 10px;font-size:11px;color:#5f6f65;line-height:1.65}
 .nq-trend-method-body p{margin:4px 0}
 
-/* 灾害监测二级导航（总览 / 核查优先序 / 灾损与恢复 / 淹没分析） */
-#disasterView .nq-disaster-tabs-main{flex:0 0 auto;margin:0 0 8px;padding:0;gap:6px}
