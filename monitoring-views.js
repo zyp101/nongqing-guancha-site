@@ -20,7 +20,7 @@
   };
   var SUBS = {
     growth: [["overview", "长势总览"], ["phenology", "物候进度"], ["seedling", "苗情分级"], ["trend", "长期趋势"]],
-    disaster: [["overview", "灾害总览"], ["priority", "核查优先序"], ["damage", "灾损与恢复"], ["water", "淹没分析"]],
+    disaster: [["overview", "灾害总览"]],
     agromet: [["soil", "墒情与灌溉"], ["thermal", "积温与无霜期"]]
   };
   var TYPE_SHORT = { drought: "干旱", heat: "高温", flood: "渍涝", freeze: "冻害" };
@@ -30,7 +30,7 @@
   // 物候与灾情影响评估仅采用主要农作物和大宗经济作物。
   var MAJOR_PH = {
     "冬小麦": 1, "春小麦": 1, "玉米": 1, "春玉米": 1, "夏玉米": 1, "秋玉米": 1, "大豆": 1, "春大豆": 1, "夏大豆": 1,
-    "油菜": 1, "中稻和一季晚稻": 1, "中稻": 1, "水稻": 1, "早稻": 1, "晚稻": 1, "双季晚稻": 1,
+    "油菜": 1, "中稻和一季晚稻": 1, "中稻": 1, "水稻": 1, "早稻": 1, "双季晚稻": 1,
     "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
   };
   var STAGE_SENS = {
@@ -297,6 +297,10 @@
     var stages = (ph.meta && ph.meta.stages) || [];
     var activeSet = {}, highSet = {};
     Object.keys(rec.c).forEach(function (name) {
+      if (name === "晚稻") {
+        if (rec.c["双季晚稻"]) return; // 同县已有双季晚稻记录时，晚稻不重复计数
+        name = "双季晚稻";
+      }
       if (!MAJOR_PH[name]) return;
       var v = rec.c[name] && rec.c[name].v;
       if (!v || slotIdx >= v.length) return;
@@ -414,15 +418,9 @@
     });
     var oldTop = dv.querySelector(".nq-dm-top");
     if (oldTop) oldTop.remove();
-    var mainTabs = $("nqDisasterTabsMain");
-    if (!mainTabs) {
-      mainTabs = document.createElement("div");
-      mainTabs.id = "nqDisasterTabsMain";
-      mainTabs.className = "nq-growth-tabs nq-disaster-tabs-main";
-      dv.insertBefore(mainTabs, dv.firstChild);
-    }
-    mainTabs.innerHTML = subTabsHtml("disaster");
-    bindTopSubTabs("nqDisasterTabsMain", "disaster");
+    // 灾害监测只保留总览内容：不再渲染“灾害总览 / 核查优先序 / 灾损与恢复 / 淹没分析”二级页签行
+    var oldTabs = $("nqDisasterTabsMain");
+    if (oldTabs) oldTabs.remove();
   }
   function renderSubnav() {
     var inner = $("nqSubnavInner");
@@ -481,6 +479,7 @@
   }
   function switchSub(top, key, skipRender) {
     if (top === "agromet" && key === "winter") key = "soil";
+    if (top === "disaster") key = "overview";
     S.sub[top] = key;
     disposeGrowthChart();
     renderSubnav();
@@ -502,13 +501,8 @@
       }
     } else if (top === "disaster") {
       if (main) main.style.display = "none";
-      if (key === "overview") {
-        if (ds) ds.hidden = true;
-        if (dv) { dv.hidden = false; ensureDisasterOverviewTabs(); }
-      } else {
-        if (dv) dv.hidden = true;
-        if (ds) { ds.hidden = false; if (!skipRender) renderDisasterSub(key, ds); }
-      }
+      if (ds) ds.hidden = true;
+      if (dv) { dv.hidden = false; ensureDisasterOverviewTabs(); }
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 40);
     } else if (top === "agromet") {
       if (main) main.style.display = "none";
@@ -1020,6 +1014,10 @@
       if (!rec || !rec.c) return;
       var prov = String(code).slice(0, 2);
       Object.keys(rec.c).forEach(function (crop) {
+        if (crop === "晚稻") {
+          if (rec.c["双季晚稻"]) return; // 同县已有双季晚稻记录时，晚稻不重复计数
+          crop = "双季晚稻";
+        }
         if (!MAJOR_PH[crop]) return;
         var obj = rec.c[crop], v = obj && obj.v;
         if (!v || slot >= v.length) return;
@@ -2992,8 +2990,6 @@
     S.phenoIndex = null;
     if (S.top === "growth" && S.sub.growth !== "overview") {
       var el = $("nqGrowthSubView"); if (el && !el.hidden) renderGrowthSub(S.sub.growth, el);
-    } else if (S.top === "disaster" && S.sub.disaster !== "overview") {
-      var el2 = $("nqDisasterSubView"); if (el2 && !el2.hidden) renderDisasterSub(S.sub.disaster, el2);
     } else if (S.top === "agromet") {
       var el3 = $("nqAgrometView"); if (el3 && !el3.hidden) renderAgrometSub(S.sub.agromet, el3);
     }

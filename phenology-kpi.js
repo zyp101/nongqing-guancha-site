@@ -292,7 +292,7 @@
   CAL["木薯"] = CAL["甘薯"];
 
   // 作物别名家族：用于统一右侧物候源与左侧长势作物名称。
-  // 注意：“双季晚稻”只对应“双季晚稻”，不与“晚稻”合并。
+  // 注意：“晚稻”归并到“双季晚稻”，统一按“双季晚稻”展示。
   var FAMILY_MEMBERS = {
     "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
     "春小麦": ["春小麦"],
@@ -301,8 +301,7 @@
     "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
     "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
     "早稻": ["早稻"],
-    "晚稻": ["晚稻"],
-    "双季晚稻": ["双季晚稻"],
+    "双季晚稻": ["双季晚稻", "晚稻"],
     "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
     "甘薯": ["甘薯", "红薯", "山芋", "夏红薯", "春红薯", "冬红薯", "夏山芋", "夏甘薯", "秋甘薯", "薯类", "其他薯类"],
     "花生": ["花生", "春花生", "夏花生", "秋花生", "花生夏花生"],
@@ -322,7 +321,7 @@
   // 仅展示主要农作物和大宗经济作物；其余作物仍保留在数据中，但不在物候面板展示。
   var MAJOR_FAMILIES = {
     "冬小麦": 1, "春小麦": 1, "玉米": 1, "大豆": 1, "油菜": 1,
-    "中稻和一季晚稻": 1, "早稻": 1, "晚稻": 1, "双季晚稻": 1,
+    "中稻和一季晚稻": 1, "早稻": 1, "双季晚稻": 1,
     "马铃薯": 1, "甘薯": 1, "花生": 1, "棉花": 1, "甘蔗": 1
   };
   function isMajorFamily(fam) { return !!MAJOR_FAMILIES[fam]; }
@@ -649,8 +648,9 @@
       if (!idx.byCity[city]) idx.byCity[city] = [];
       idx.byProv[p].push(code);
       idx.byCity[city].push(code);
-      for (var crop in (rec.c || {})) {
-        if (!Object.prototype.hasOwnProperty.call(rec.c, crop)) continue;
+      for (var rawCrop in (rec.c || {})) {
+        if (!Object.prototype.hasOwnProperty.call(rec.c, rawCrop)) continue;
+        var crop = familyOf(rawCrop); // “晚稻”等别名归并到对应作物家族（双季晚稻）
         if (!idx.cityCrops[city]) idx.cityCrops[city] = {};
         idx.cityCrops[city][crop] = (idx.cityCrops[city][crop] || 0) + 1;
         if (!idx.cropProvinces[crop]) idx.cropProvinces[crop] = {};
@@ -992,8 +992,9 @@
 
   function calendarChips(view) {
     var seen = {}, arr = [];
-    cropList(view.prov).forEach(function (crop) {
-      if (!isMajorFamily(familyOf(crop)) || seen[crop]) return;
+    cropList(view.prov).forEach(function (rawCrop) {
+      var crop = familyOf(rawCrop);
+      if (!isMajorFamily(crop) || seen[crop]) return;
       seen[crop] = 1;
       var st = stageOf(crop, view.lat, NOW);
       arr.push({ crop: crop, stage: st.stage, progress: st.progress, active: st.active, scopeOnly: !st.active });
@@ -1353,15 +1354,14 @@
       var provRef = !!c.provinceRef;
       var shownStage = c.missing ? "暂无物候记录" : (c.scopeOnly ? "非生长期" : prettyStage(c.stage));
       var conf = c.confidence || "";
-      var strictLateRice = !!(c.missing && c.crop === "双季晚稻");
       var meta;
       if (refOnly) {
-        meta = c.crop === "双季晚稻" ? "参考农事历（不套用晚稻实测）" : "参考农事历（非本地实测）";
+        meta = "参考农事历（非本地实测）";
       } else if (provRef) {
         meta = "省级参考 · 同省 " + (c.count || 0) + " 县";
       } else if (c.missing) {
         var refTxt = (c.referenceStage && c.referenceStage !== "—") ? ("参考农事历：" + prettyStage(c.referenceStage)) : "物候源暂未收录";
-        meta = strictLateRice ? ("物候源未单列双季晚稻（不套用晚稻） · " + refTxt) : refTxt;
+        meta = refTxt;
       } else if (c.local) {
         var matched = (c.match || c.count || 0);
         var total = c.total || matched;
@@ -1387,9 +1387,7 @@
         title = c.crop + " · 省级参考（同省 " + (c.count || 0) + " 个县有该作物物候记录，按当前旬众数推算；非本县实测）：" + (prettyStage(c.stage) || "—") +
           "；左侧当前有长势记录" + aliasText + shareText;
       } else if (c.missing) {
-        title = strictLateRice
-          ? (c.crop + " · 物候源未单独收录“双季晚稻”，按严格口径不套用“晚稻”；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText)
-          : (c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText);
+        title = c.crop + " · 暂无物候记录（物候源暂未收录）；左侧当前有长势记录；参考农事历（非本地物候实测）：" + (prettyStage(c.referenceStage) || "—") + aliasText;
       } else if (c.leftActive && !c.active && state.stageMode === "growing" && !c.inferred) {
         title = c.crop + " · 非生长期（物候源）" + aliasText +
           "；左侧当前有长势记录，物候与长势不一致，请复核" + shareText + minorText;
@@ -2103,7 +2101,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=b797d07c4b198e11", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=cb5b33015420aaab", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2204,7 +2202,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "b797d07c4b198e11",
+    version: "cb5b33015420aaab",
     local: function () { return state.local; }
   };
 })();
