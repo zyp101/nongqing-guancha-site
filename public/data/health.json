@@ -111,9 +111,9 @@
     "coverage": {
       "crop_mask_counties": 2747,
       "ndvi_county_crops": 10570,
-      "ndvi_county_files": 2742,
-      "ndvi_mask_coverage": 0.9982,
-      "ndvi_missing_mask_counties": 5
+      "ndvi_county_files": 2747,
+      "ndvi_mask_coverage": 1.0,
+      "ndvi_missing_mask_counties": 0
     },
     "cur_year": 2026,
     "generated_at": "2026-12-28T22:39:36+08:00",
