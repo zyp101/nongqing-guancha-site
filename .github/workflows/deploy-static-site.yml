@@ -82,4 +82,4 @@ jobs:
         run: python3 publish_guard.py check-health --timeout 300 --interval 10
 
       - name: 双入口一致性检查（GitHub Pages 与帽子云）
-        run: python3 publish_guard.py check-mirrors --timeout 600 --interval 20
+        run: python3 publish_guard.py check-mirrors --public-dir public --timeout 600 --interval 20

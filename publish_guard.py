@@ -1109,8 +1109,16 @@ def _mirror_state(base: str) -> dict:
 
 
 def check_mirrors(args: argparse.Namespace) -> int:
-    """比对 GitHub Pages 与帽子云双入口的 snapshot_id、内容哈希与关键数据文件是否一致。"""
+    """比对 GitHub Pages 与帽子云双入口的 snapshot_id、内容哈希与关键数据文件是否一致。
+    传入 --public-dir 或 --expected-snapshot 时，先等待 GitHub Pages 真正上线到本次快照，
+    再与帽子云比对，避免发布刚完成时两个入口同时还是旧快照的假通过。"""
     gh_url, mz_url = args.pages_url, args.maozi_url
+    expected = getattr(args, "expected_snapshot", "") or ""
+    if not expected and getattr(args, "public_dir", ""):
+        try:
+            expected = (json.load(open(os.path.join(args.public_dir, "data", "snapshot.json"), encoding="utf-8")) or {}).get("snapshot_id") or ""
+        except Exception:
+            expected = ""
     deadline = time.time() + max(0, args.timeout)
     last = None
     while True:
@@ -1121,6 +1129,10 @@ def check_mirrors(args: argparse.Namespace) -> int:
             for e in st["errors"]:
                 diffs.append(f"{side} 读取失败 {e}")
         gs, ms = gh.get("snapshot") or {}, mz.get("snapshot") or {}
+        if expected and gs.get("snapshot_id") != expected:
+            diffs.append(f"GitHub Pages 尚未更新到目标快照 {expected}（当前 {gs.get('snapshot_id')!r}）")
+        if expected and ms.get("snapshot_id") != expected:
+            diffs.append(f"帽子云尚未更新到目标快照 {expected}（当前 {ms.get('snapshot_id')!r}）")
         for k in ("snapshot_id", "artifact_sha256", "file_count", "total_bytes"):
             if gs.get(k) != ms.get(k):
                 diffs.append(f"snapshot.{k} 不一致：GH={gs.get(k)!r} / 帽子云={ms.get(k)!r}")
@@ -1193,6 +1205,8 @@ def main() -> int:
     p8.add_argument("--maozi-url", default=DEFAULT_MAOZI_URL)
     p8.add_argument("--timeout", type=int, default=0)
     p8.add_argument("--interval", type=int, default=20)
+    p8.add_argument("--public-dir", default="")
+    p8.add_argument("--expected-snapshot", default="")
     p8.set_defaults(func=check_mirrors)
 
 
