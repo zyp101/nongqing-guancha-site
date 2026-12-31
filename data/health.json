@@ -24,25 +24,25 @@
   "data_as_of": {
     "agromet": "2026-12-31T10:44:58+08:00",
     "climate": "2026-12-31T10:38:08+08:00",
-    "disaster": "2026-12-30T10:46:21+08:00",
+    "disaster": "2026-12-31T10:46:42+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
     "pixel_growth": "2026-12-28T09:24:49+00:00"
   },
   "disaster": {
-    "built_at": "2026-12-30T10:46:31+08:00",
+    "built_at": "2026-12-31T10:46:49+08:00",
     "data_timing": {
-      "built_at": "2026-12-30T10:46:31+08:00",
-      "era5_land_cutoff": "2026-12-29",
+      "built_at": "2026-12-31T10:46:49+08:00",
+      "era5_land_cutoff": "2026-12-30",
       "imerg_cutoff": "",
       "quick_response_note": "快速响应采用县域代表点采样：每县取县域内 0.1° 格点中心均值作为代表点，县域内均一填格展示（不代表县内空间差异）；当前降水通道为 Open-Meteo 日降水回退，未使用 GPM IMERG；遥感像元层（MODIS）存在云/重访滞后，仅作滞后展示参考。"
     },
-    "era_cutoff": "2026-12-29",
-    "generated_at": "2026-12-30T10:46:21+08:00",
-    "provider": "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域代表点采样（县域内均一填格，24h/72h 当前降水为 Open-Meteo 日降水回退，未使用 GPM IMERG）",
+    "era_cutoff": "2026-12-30",
+    "generated_at": "2026-12-31T10:46:42+08:00",
+    "provider": "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样 + Open-Meteo 24h/72h 回退",
     "provider_class": "github_openmeteo_fallback",
     "soil_moisture": {
-      "cutoff": "2026-12-29",
-      "generated_at": "2026-12-30T10:46:21+08:00",
+      "cutoff": "2026-12-30",
+      "generated_at": "2026-12-31T10:46:42+08:00",
       "source": "Open-Meteo ERA5-Land 县域代表点采样（每县取县域内 0.1° 格点中心均值，非全格点面积加权）",
       "window": "近 5 天均值，对比前 10 年同日历窗口均值与标准差"
     }
@@ -66,8 +66,8 @@
         "stale": false
       },
       "disaster": {
-        "age_days": 1,
-        "as_of": "2026-12-30",
+        "age_days": 0,
+        "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 2,
@@ -90,8 +90,8 @@
         "stale": false
       },
       "soil_moisture": {
-        "age_days": 1,
-        "as_of": "2026-12-30",
+        "age_days": 0,
+        "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 3,
