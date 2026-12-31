@@ -191,6 +191,7 @@ details summary{outline:none}
 <section class="card" id="source"><h2>一、数据来源与通用口径</h2>
 <h3>数据来源</h3>
 <ul>
+<li><b>口径速览：</b>长势：Sentinel-2 L2A 分作物像元 P；气象：Open-Meteo；灾害：Open-Meteo ERA5-Land 县域代表点（县域内均一填格；24h/72h 为日降水回退）；农业气象：Open-Meteo ERA5 / ERA5-Land。</li>
 <li><b>长势监测：</b>Sentinel-2 L2A（Microsoft Planetary Computer 主用、AWS Earth Search 自动兜底）、同窗口 HLS L30/S30 补测；250 m 分作物稳定种植区先验（冬小麦 CN_Wheat10、水稻 NESDC、棉花 XJ_COTTON10、甘蔗多源一致性、其他作物 CCOM 等）；行政区界与地形底图来自公开地理数据。</li>
 <li><b>灾害监测：</b>现行每日主通道为 GitHub Actions 轻量通道：Open-Meteo ERA5-Land 县域代表点采样（每县取县域内 0.1° 格点中心均值），24h/72h 当前降水为 Open-Meteo 日降水回退；<b>当前平台未使用 GPM IMERG，也未使用 JRC 永久水体或水域面积监测</b>。MODIS 250 m 仅作“灾害位置”遥感像元代理展示。</li>
 <li><b>农业气象与土壤墒情：</b>Open-Meteo（forecast + ERA5 / ERA5-Land），省级农业气象为省会/首府代表点；土壤墒情为 ERA5-Land 0–7 cm 表层土壤湿度县域代表点。</li>

@@ -150,17 +150,6 @@
     return p || "县域代表点采样 + 土壤墒情";
   }
 
-  function disasterBadgeText() {
-    return "灾害：" + disasterProviderShort(state.data) + " · 县域代表点";
-  }
-
-  function updateBadge(mode) {
-    var badge = document.querySelector(".src-badge");
-    if (!badge) return;
-    if (!state.badgeOld) state.badgeOld = badge.textContent;
-    badge.textContent = mode === "disaster" ? disasterBadgeText() : state.badgeOld;
-  }
-
   function switchMode(mode) {
     var main = document.querySelector("main.dashboard");
     var sec = document.getElementById("disasterView");
@@ -172,7 +161,6 @@
         b.classList.toggle("on", b.getAttribute("data-mode") === mode);
       });
     }
-    updateBadge(mode);
     if (mode === "disaster") {
       main.style.display = "none";
       sec.hidden = false;
@@ -195,7 +183,6 @@
         state.data = d;
         state.historyPeriod = "";
         if (!(d.types && d.types[state.type])) state.type = "drought";
-        if (state.mode === "disaster") updateBadge("disaster");
         state.loadErr = "";
         return fetch("data/disaster/history.json?v=" + nqVer(), { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : null; })

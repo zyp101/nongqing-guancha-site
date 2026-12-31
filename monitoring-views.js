@@ -52,7 +52,6 @@
   var S = {
     top: "growth",
     sub: { growth: "overview", disaster: "overview", agromet: "soil" },
-    origBadge: "",
     phenoProv: "",
     phenoCrop: "",
     phenoIndex: null,
@@ -412,11 +411,6 @@
     disposeGrowthChart();
     hideCustomSections();
     var av = $("nqAgrometView"); if (av) av.hidden = false;
-    var badge = document.querySelector(".src-badge");
-    if (badge) {
-      if (!S.origBadge) S.origBadge = badge.textContent;
-      badge.textContent = "农业气象：Open-Meteo ERA5";
-    }
     renderSubnav();
     switchSub("agromet", S.sub.agromet || "soil");
   }
@@ -466,10 +460,6 @@
         ev.stopImmediatePropagation();
         activateAgromet();
         return;
-      }
-      if (S.top === "agromet" && S.origBadge) {
-        var badge = document.querySelector(".src-badge");
-        if (badge) badge.textContent = S.origBadge;
       }
       setTimeout(function () { onModuleClick(mode); }, 0);
     }, true);
