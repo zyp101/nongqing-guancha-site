@@ -4,7 +4,7 @@ name: 每日轻量刷新·灾害监测（Open-Meteo 回退通道）
 #   - 计算阶段独立运行；失败时保留旧快照，由 CNB 13:00 守卫按需补采；
 #   - 提交阶段使用仓库级共享 concurrency 组 public-main-commit，避免与气候/长势写入冲突；
 #   - 灾害刷新单步超时 75 分钟，失败/超时保留旧 alerts 与旧格点；
-#   - IMERG 不可用时 imerg_cutoff 必须为空并如实标注，flood cutoff 回退 era_cutoff。
+#   - 四类灾种 cutoff 必须非空（flood 缺失时回退 era_cutoff）；旧 IMERG/县级格点文件字段不再写入。
 
 on:
   # 定时由 CloudBase 定时触发器（或 CNB 备用调度）通过 workflow_dispatch 触发，避免 GitHub schedule 排队漂移
@@ -46,7 +46,7 @@ jobs:
           python-version: "3.11"
 
       - name: 安装轻量依赖
-        run: pip install --quiet numpy rasterio shapely pyproj requests
+        run: pip install --quiet numpy rasterio shapely pyproj requests pillow
 
       - name: 刷新灾害轻量数据（单次采集，失败保留旧快照）
         id: source
@@ -73,6 +73,7 @@ jobs:
           rm -rf disaster_grid
           cp -r src/disaster_grid ./disaster_grid
           python -u src/build_disaster.py
+          python -u src/post_disaster.py
           echo "source=github-openmeteo" >> "$GITHUB_OUTPUT"
 
       - name: 校验灾害数据完整性
@@ -105,10 +106,9 @@ jobs:
           if gen_date != today:
               raise SystemExit(f"灾害数据不是今天：{gen_date} vs {today}（刷新失败时不得提交旧数据）")
           cls = str(doc.get("provider_class") or "")
-          imerg = doc.get("imerg_cutoff")
-          if "openmeteo" in cls.lower() and imerg and not doc.get("peer_fallback"):
-              raise SystemExit(f"Open-Meteo 回退通道不应写 imerg_cutoff={imerg}")
-          print(f"灾害数据校验通过：generated_at={gen} provider_class={cls} imerg_cutoff={imerg} counties={total_counties} source={doc.get('fallback_from') or 'github'}")
+          if "imerg_cutoff" in doc or "county_grid_files" in doc:
+              raise SystemExit("alerts.json 仍含旧字段 imerg_cutoff/county_grid_files")
+          print(f"灾害数据校验通过：generated_at={gen} provider_class={cls} counties={total_counties} source={doc.get('fallback_from') or 'github'}")
           PY
 
       - name: 归档县级旬度历史与像元层清单
@@ -176,13 +176,13 @@ jobs:
 
       - name: 更新统一快照版本并校验
         run: |
-          python src/bump_versions.py
+          python3 publish_guard.py bump --public-dir public
           python3 publish_guard.py check-versions --public-dir public
 
       - name: 提交并推送公开仓 main
         id: commit
         run: |
-          bash .github/scripts/commit_public_main.sh "chore(disaster): 每日刷新灾害监测轻量数据" src/bump_versions.py public
+          bash .github/scripts/commit_public_main.sh "chore(disaster): 每日刷新灾害监测轻量数据" - public
 
       # 注意：GITHUB_TOKEN 推送 main 不会触发其他工作流的 push 事件，必须显式触发统一部署。
       - name: 触发统一部署（gh-pages）
