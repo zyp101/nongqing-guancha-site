@@ -278,9 +278,9 @@
     var kpis = "<div class='px-kpis'>" +
       "<div class='px-kpi'><span>有效像元</span><b>" + fmtInt(total) + "</b></div>" +
       "<div class='px-kpi'><span>监测覆盖面积（估算，万亩）</span><b>" + fmtArea(areaTotal) + "</b></div>" +
-      "<div class='px-kpi'><span>均值 P / 等级</span><b class='" + gradeCls(grade) + "'>" + (mean ? fmtDiff(mean.value) : (off ? "非生长期" : "—")) +
+      "<div class='px-kpi' title='全国层为有效省级单元等权平均；省/市/县为剔除小样本县后的有效县级单元等权平均'><span>均值 P / 等级" + (ctx.level === "country" ? "（省级等权）" : "") + "</span><b class='" + gradeCls(grade) + "'>" + (mean ? fmtDiff(mean.value) : (off ? "非生长期" : "—")) +
         (grade ? " · " + esc(grade) : "") + "</b></div>" +
-      "<div class='px-kpi'><span>好·持平·差（像元占比）</span><b>" +
+      "<div class='px-kpi' title='按有值县全部有效像元汇总，包含小样本县像元；长势均值与排行剔除小样本县'><span>好·持平·差（像元占比）</span><b>" +
         (total ? fmtPct(goodPx / total) + "·" + fmtPct(flatPx / total) + "·" + fmtPct(badPx / total) : "—") + "</b></div>" +
       "</div>";
 

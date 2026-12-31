@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "source_commit": "7fdf6abd7c8d5c2033866a6e66104c2ca82d12a7",
+  "source_commit": "a56f49f35d4cb49d6236fd0f0bf63bf432a1a65d",
   "publisher": "github-manual-static",
-  "published_at": "2026-12-31T04:17:10+00:00",
-  "content_sha256": "d4f0c1536f9eafa0a49646ad2cb077224f8a7ced5563c169500aeddc0cb70f69",
+  "published_at": "2026-12-31T05:50:14+00:00",
+  "content_sha256": "07ccd995d5c5afdc3e01d23a62cd22d0929842b0df1a21e1f253df5661c9dc15",
   "file_count": 6930
 }

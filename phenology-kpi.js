@@ -655,7 +655,9 @@
       anyCity: {},
       byProv: {},
       byCity: {},
-      sig: (data.meta && (data.meta.generated_at || "")) + "|" + ((data.meta && data.meta.county_count) || 0)
+      sig: (data.meta && (data.meta.generated_at || "")) + "|" + (data.meta && (data.meta.cleaned_at || "")) + "|" +
+      (data.meta && data.meta.double_late_rice_supplement && (data.meta.double_late_rice_supplement.date || "")) + "|" +
+      ((data.meta && data.meta.county_count) || 0)
     };
     for (var code in idx.county) {
       if (!Object.prototype.hasOwnProperty.call(idx.county, code)) continue;
@@ -932,6 +934,30 @@
     "22": 0.8, "21": 0.6, "12": 0.5, "11": 0.4, "33": 0.4, "43": 0.4, "36": 0.3,
     "53": 0.3, "52": 0.2, "54": 0.2, "64": 0.2, "71": 0.1 };
 
+  function localActiveSummary(crop) {
+    var res = { count: 0, stages: {}, stage: "" };
+    if (!state.local || !state.local.county) return res;
+    var aliases = familyAliases(crop);
+    var county = state.local.county || {};
+    Object.keys(county).forEach(function (code) {
+      var rec = county[code];
+      if (!rec || !rec.c) return;
+      for (var ai = 0; ai < aliases.length; ai++) {
+        var alias = aliases[ai];
+        if (!Object.prototype.hasOwnProperty.call(rec.c, alias)) continue;
+        var cand = localStageAt(rec, alias, NOW, latOf("156" + code));
+        if (cand && cand.present && cand.active) {
+          res.stages[cand.stage] = (res.stages[cand.stage] || 0) + 1;
+          res.count++;
+          break;
+        }
+      }
+    });
+    var ranked = rankStages(res.stages, res.count);
+    if (ranked[0]) res.stage = ranked[0].stage;
+    return res;
+  }
+
   function localCountryChips() {
     if (!state.local) return null;
     var cacheKey = dateLabel(NOW) + "|" + state.local.sig;
@@ -956,8 +982,10 @@
       if (!total) return;
       var ranked = rankStages(stages, weightTotal);
       var best = ranked[0];
+      var activeSummary = localActiveSummary(crop);
       arr.push({
         crop: crop, stage: best.stage || "非生长期", active: isActiveStage(best.stage),
+        localActiveStage: activeSummary.stage || "", localActiveCount: activeSummary.count || 0,
         count: total, match: rawStages[best.stage] || 0, total: total, local: true,
         share: best.share, confidence: confidenceOf(best.share, 0),
         minorStage: ranked[1] ? ranked[1].stage : "",
@@ -1113,7 +1141,27 @@
         used[fam] = true;
         if (growing) {
           if (m.active) out.push(m);
-          else dormantHidden.push(name);
+          else if (m.localActiveCount > 0 && m.localActiveStage) {
+            // 全国多数区域已非生长期，但仍有部分县处于生长期（如低纬晚稻/大豆成熟期）：
+            // 保留卡片并标注“局地”，避免左侧有长势、右侧无物候的错觉。
+            var lm = {};
+            for (var lk in m) lm[lk] = m[lk];
+            lm.stage = m.localActiveStage;
+            lm.active = true;
+            lm.scopeOnly = false;
+            lm.localActive = true;
+            lm.localActiveCount = m.localActiveCount;
+            lm.localActiveBaseStage = m.stage || "非生长期";
+            lm.count = m.localActiveCount;
+            lm.match = m.localActiveCount;
+            lm.total = m.localActiveCount;
+            lm.share = 1;
+            lm.confidence = "";
+            lm.minorStage = "";
+            lm.minorCount = 0;
+            lm.minorShare = 0;
+            out.push(lm);
+          } else dormantHidden.push(name);
         } else if (!m.active) {
           out.push(m);
         }
@@ -1347,7 +1395,7 @@
       return keyOf(c) + ":" + (c.count || 0) + ":" + (c.match || 0) + ":" + (c.progress || 0) + ":" + (c.active ? 1 : 0) + ":" + (c.scopeOnly ? 1 : 0) +
         ":" + (c.leftActive ? 1 : 0) + ":" + (c.missing ? 1 : 0) + ":" + (c.inferred ? 1 : 0) + ":" + (c.provinceRef ? 1 : 0) + ":" + (c.referenceOnly ? 1 : 0) + ":" + (c.aliases ? c.aliases.join(",") : "") +
         ":" + Math.round((c.share || 0) * 1000) + ":" + (c.confidence || "") + ":" + (c.minorStage || "") + ":" + (c.minorCount || 0) +
-        ":" + (c.referenceStage || "");
+        ":" + (c.referenceStage || "") + ":" + (c.localActive ? 1 : 0) + ":" + (c.localActiveCount || 0);
     }).join("~");
     if (sig === state.chipsSig && box.children.length) {
       // 数据没变时只同步选中态，不重建整组按钮，避免点击后焦点和布局抖动。
@@ -1376,6 +1424,8 @@
       var meta;
       if (refOnly) {
         meta = "参考农事历（非本地实测）";
+      } else if (c.localActive) {
+        meta = "局地 " + (c.localActiveCount || 0) + " 县 · 仍有生长期物候";
       } else if (provRef) {
         meta = "省级参考 · 同省 " + (c.count || 0) + " 县";
       } else if (c.missing) {
@@ -1402,6 +1452,9 @@
       if (refOnly) {
         title = c.crop + " · 参考农事历（非本地物候实测）：" + (prettyStage(c.stage) || "—") +
           "；本县及同省均无该作物县级物候记录，左侧当前有长势记录，仅作季节背景参考" + aliasText;
+      } else if (c.localActive) {
+        title = c.crop + " · 局地仍有生长期物候：" + (prettyStage(c.stage) || "—") +
+          "（" + (c.localActiveCount || 0) + " 个县有生长期物候记录；全国多数区域当前为" + (c.localActiveBaseStage || "非生长期") + "）" + aliasText;
       } else if (provRef) {
         title = c.crop + " · 省级参考（同省 " + (c.count || 0) + " 个县有该作物物候记录，按当前旬众数推算；非本县实测）：" + (prettyStage(c.stage) || "—") +
           "；左侧当前有长势记录" + aliasText + shareText;
@@ -2120,7 +2173,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=ad4a45a59f100a85", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=8d14f79cfc6d3177", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2218,10 +2271,12 @@
   window.NQPhenology = {
     refresh: refresh,
     stageOf: stageOf,
+    isLateStage: isLateStage,
+    isActiveStage: isActiveStage,
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "ad4a45a59f100a85",
+    version: "8d14f79cfc6d3177",
     local: function () { return state.local; }
   };
 })();

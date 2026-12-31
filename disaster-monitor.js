@@ -1782,7 +1782,7 @@
           "<tr><td>距平（当前 − 10 年均值）</td><td>" + (diff >= 0 ? "+" : "") + fmt(diff, 3) + " m³/m³</td></tr>" +
           "<tr><td>土壤湿度 z 分数（zSM）</td><td>" + zText + "（" + judge + "）</td></tr>" +
         "</table>" +
-        '<p class="dm-note">县域代表点采样（县域内 0.1° 格点中心均值，非全格点面积加权）；zSM 对 10 年样本标准差设 0.04 m³/m³ 下限；截尾 ±4 仅用于展示，不改变干旱告警阈值判定；数据截至 ' + esc(d.cutoff || "—") + "。</p>";
+        '<p class="dm-note">县域代表点采样（县域内 0.1° 格点中心均值，非全格点面积加权）；zSM 对 10 年样本标准差设 0.04 m³/m³ 下限、截尾 ±4 后保留两位小数，展示值与等级判定使用同一数值；数据截至 ' + esc(d.cutoff || "—") + "。</p>";
     }
     var sum = 0, sumM = 0, sumZ = 0, n = 0, dry1 = 0, dry2 = 0;
     Object.keys(cmap).forEach(function (g) {
@@ -1802,7 +1802,7 @@
         "<tr><td>区域平均 zSM</td><td>" + (avgZ >= 0 ? "+" : "") + fmt(avgZ, 2) + "</td></tr>" +
         "<tr><td>偏干县（zSM ≤ -1 / ≤ -2）</td><td>" + dry1 + " 个（" + pct(n ? dry1 / n : 0) + "） / " + dry2 + " 个</td></tr>" +
       "</table>" +
-      '<p class="dm-note">当前范围 ' + n + " 个有资料县算术平均（不代表面积加权）· 县域代表点采样 · zSM 标准差下限 0.04、展示截尾 ±4（截尾不改变告警阈值判断）· 数据截至 " + esc(d.cutoff || "—") + "。</p>";
+      '<p class="dm-note">当前范围 ' + n + " 个有资料县算术平均（不代表面积加权）· 县域代表点采样 · zSM 标准差下限 0.04、截尾 ±4 后保留两位小数（展示与等级判定同口径）· 数据截至 " + esc(d.cutoff || "—") + "。</p>";
   }
 
   function gridSection(gb) {

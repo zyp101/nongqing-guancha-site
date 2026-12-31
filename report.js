@@ -530,7 +530,7 @@
     }
     var wetDays = null;
     if (thisDaily && thisDaily.length) {
-      wetDays = thisDaily.filter(function (x) { return x && x.p != null && +x.p > 0; }).length;
+      wetDays = thisDaily.filter(function (x) { return x && x.p != null && +x.p >= 0.1; }).length;
     }
     if (wetDays != null) {
       s += "本月降水日数 " + wetDays + " 天（日降水量≥0.1 mm），关注降水对农田墒情的影响。";

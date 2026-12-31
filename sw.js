@@ -1,14 +1,14 @@
 /* 站点 Service Worker：抵消平台 CDN 的 Cache-Control: no-store，缓存应用外壳、
    行政边界与带版本参数的数据文件。
    策略：
-   - 导航：网络优先，失败回退首页
+   - 导航：首页网络优先、失败回退 index.html；后台等其他页面按自身 URL 网络优先/回退，互不覆盖缓存
    - data/version.json：网络优先，保证能发现新构建
    - /data/：网络优先（URL 带 ?v=build 版本化，离线回退缓存；避免旧数据长期滞留）
    - /geo/：缓存优先（边界很少变化）
    - JS/CSS/字体：stale-while-revalidate；data.js 与物候期资源网络优先，保证版本立即生效
    只处理同源 GET；跨域请求（如浏览器直连 Open-Meteo）不拦截。
    修改外壳资源后请递增 CACHE_VERSION，旧缓存会在 activate 时清理。 */
-const CACHE_VERSION = "vad4a45a59f100a85";
+const CACHE_VERSION = "v8d14f79cfc6d3177";
 const SHELL = `nq-shell-${CACHE_VERSION}`;
 // 边界与数据缓存不随外壳版本清理：否则每次发版都会重新下载整省边界，搜索会长期很慢。
 const GEO = "nq-geo-stable";
@@ -167,7 +167,12 @@ self.addEventListener("fetch", (event) => {
   const path = url.pathname;
 
   if (req.mode === "navigate") {
-    event.respondWith(networkFirst(req, SHELL, abs("./index.html")));
+    // 仅首页把响应写入/回退到 index.html 缓存键；后台等其他页面按自身 URL 缓存，
+    // 避免访问后台后污染首页缓存（离线打开首页误显示后台登录页）。
+    const homePath = new URL("./", self.location.href).pathname;
+    const indexPath = new URL("./index.html", self.location.href).pathname;
+    const isHome = path === homePath || path === indexPath;
+    event.respondWith(isHome ? networkFirst(req, SHELL, abs("./index.html")) : networkFirst(req, SHELL));
     return;
   }
   if (/\/data\/version\.json$/.test(path)) {
@@ -179,7 +184,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   // 物候期/分作物入口与样式脚本网络优先：避免旧 SW 缓存继续返回旧版本 JS。
-  if (/\/(?:data\.js|phenology-kpi\.(?:js|css)|crop-growth\.(?:js|css))$/.test(path)) {
+  if (/\/(?:data\.js|phenology-kpi\.(?:js|css))$/.test(path)) {
     event.respondWith(networkFirst(req, SHELL, req));
     return;
   }

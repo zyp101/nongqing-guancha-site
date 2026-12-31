@@ -5,7 +5,7 @@
          + pixel_growth/admin/<省>.json（市级、县级统计）
    统计口径：P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期 NDVI 最大值 − 1；
              县 = 县界内有值像元 P 算术平均（像元均值）；
-             市 / 省 = 下辖有值县级单元算术平均，不按像元数或面积加权。
+             市 / 省 = 剔除小样本县后下辖有效县级单元等权平均；全国 = 有效省级单元等权平均（每省先取县级单元等权均值）；均不按像元数或面积加权。
    等级：三级分级，P > +0.1 好、P < -0.1 差、其余持平；好/差仅表示长势相对变化，不直接等同增产/减产。
    层级关联依据 gb 行政区代码：gb = "156" + 6 位行政区划代码
    点击区域：下钻并在右侧联动该区域的分作物长势与气象分析（派发 regionselect / cropchange 事件） */
@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "ad4a45a59f100a85";
+  var PIXEL_VER = "8d14f79cfc6d3177";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -1499,7 +1499,7 @@ function renderLegend(data) {
       curCropName = names[curCrop] || CROP_NAMES[curCrop] || curCrop;
       if (changed) rebuildRecords();
       sel.disabled = false;
-      sel.title = "仅显示当前地图区域本旬处于生长期的作物";
+      sel.title = "显示当前地图区域本旬有长势值的作物（含局地仍处生长期）";
       sel.innerHTML = active.map(function (k) {
         var nm = names[k] || CROP_NAMES[k] || k;
         if (isSmallSample(cropRegionRecord(k, region))) nm += "（样本不足）";
@@ -1662,11 +1662,15 @@ function renderLegend(data) {
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
           var extra = d.level === "county"
             ? "（县界内有值像元 " + d.valid_px + " 个）"
-            : "（下辖 " + d.n_valid + " 个大样本有值县级单元算术平均" +
-              (d.n_small_sample ? "；样本不足 " + d.n_small_sample + " 个已从统计中剔除" : "") + "）";
+            : (d.level === "country"
+              ? "（有效省级单元 " + d.n_valid + " 个等权平均；每省先取剔除小样本县后的县级单元等权均值）"
+              : "（下辖 " + d.n_valid + " 个有效县级单元等权平均" +
+                (d.n_small_sample ? "；样本不足 " + d.n_small_sample + " 个已从统计中剔除" : "") + "）");
           var caliber = d.level === "county"
             ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
-            : "下辖大样本有值县级单元算术平均，不按像元数/面积加权；有效像元<30或先验像元<30的小样本县不参与统计";
+            : (d.level === "country"
+              ? "全国 = 有效省级单元等权平均（每省先取剔除小样本县后的县级单元等权均值），不按像元数/面积加权；有效像元<30或先验像元<30的小样本县不参与省级均值"
+              : "市/省 = 剔除小样本县后下辖有效县级单元等权平均，不按像元数/面积加权；有效像元<30或先验像元<30的小样本县不参与统计");
           var smallTip = isSmallSample(d)
             ? "<br/><span style='color:#fbbf24'>样本不足（不参与统计与排行，仅供参考）：有效像元 " + (d.valid_px != null ? d.valid_px : "—") +
               " / 同期像元 " + (d.prior_px != null ? d.prior_px : "—") + "（低于 " + SMALL_SAMPLE_MIN_PX + "）</span>"
