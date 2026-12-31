@@ -756,6 +756,122 @@ def _ndvi_coverage(public_dir: str) -> dict:
     }
 
 
+PHENOLOGY_FAMILY_ALIASES = {
+    "冬小麦": ["冬小麦", "小麦", "旱茬冬小麦", "稻茬冬小麦"],
+    "春小麦": ["春小麦"],
+    "玉米": ["玉米", "春玉米", "夏玉米", "秋玉米", "冬玉米", "鲜食玉米", "青贮玉米", "复播青贮玉米", "青玉米", "甜玉米", "半夏玉米", "秋冬玉米"],
+    "大豆": ["大豆", "春大豆", "夏大豆", "秋大豆", "秋收大豆", "夏豆"],
+    "油菜": ["油菜", "冬油菜", "春油菜", "直播油菜籽", "冬油菜籽", "移栽油菜籽"],
+    "中稻和一季晚稻": ["中稻和一季晚稻", "中稻", "水稻", "粳稻", "旱稻"],
+    "早稻": ["早稻"],
+    "双季晚稻": ["双季晚稻", "晚稻"],
+    "马铃薯": ["马铃薯", "土豆", "春马铃薯", "夏马铃薯", "秋马铃薯", "冬马铃薯", "冬种马铃薯", "春种马铃薯", "冬播马铃薯"],
+    "甘蔗": ["甘蔗", "果蔗", "黑皮果蔗", "糖料"],
+    "棉花": ["棉花"],
+}
+PHENOLOGY_SOURCE_DEF = ("以现行县级长势数据中有值（value≠null）的‘县-作物’组合为分母："
+                        "①本县实测：本县物候表中该作物家族任一别名有非零物候序列；"
+                        "②省级参考：本县无记录，但同省省级物候表中存在该作物家族任一别名；"
+                        "③参考农事历：本县与同省均无记录，前端按内置参考农事历与纬度估算。")
+
+
+def _phenology_coverage(public_dir: str) -> dict:
+    """统计物候来源覆盖率：本县实测 / 省级参考 / 参考农事历（按县级长势有值县-作物组合计）。"""
+    import glob as _glob
+    data_dir = os.path.join(public_dir, "data")
+    try:
+        phen = json.load(open(os.path.join(data_dir, "phenology-county.json"), encoding="utf-8"))
+    except Exception:
+        phen = {}
+    county_ph = phen.get("county") if isinstance(phen, dict) else {}
+    prov_ph = phen.get("province") if isinstance(phen, dict) else {}
+    county_ph = county_ph if isinstance(county_ph, dict) else {}
+    prov_ph = prov_ph if isinstance(prov_ph, dict) else {}
+    try:
+        idx = json.load(open(os.path.join(data_dir, "pixel-growth", "admin_index.json"), encoding="utf-8"))
+        crops = idx.get("crops") if isinstance(idx, dict) else {}
+    except Exception:
+        crops = {}
+    crops = crops if isinstance(crops, dict) else {}
+    admin_docs = []
+    for fp in sorted(_glob.glob(os.path.join(data_dir, "pixel-growth", "admin", "*.json"))):
+        try:
+            doc = json.load(open(fp, encoding="utf-8"))
+            if isinstance(doc, dict):
+                admin_docs.append(doc)
+        except Exception:
+            continue
+
+    def has_local(rec, aliases):
+        c = (rec or {}).get("c") if isinstance(rec, dict) else None
+        if not isinstance(c, dict):
+            return False
+        for a in aliases:
+            x = c.get(a)
+            if isinstance(x, dict):
+                v = x.get("v") or []
+                if any(isinstance(q, (int, float)) and q > 0 for q in v):
+                    return True
+        return False
+
+    def has_prov(rec, aliases):
+        c = (rec or {}).get("c") if isinstance(rec, dict) else None
+        if not isinstance(c, dict):
+            return False
+        for a in aliases:
+            x = c.get(a)
+            if isinstance(x, (int, float)) and x > 0:
+                return True
+        return False
+
+    by_crop = {}
+    total = local_n = prov_n = cal_n = 0
+    for ck, meta in crops.items():
+        cn = (meta or {}).get("name") or ck
+        aliases = PHENOLOGY_FAMILY_ALIASES.get(cn, [cn])
+        seen = {}
+        for doc in admin_docs:
+            c = (doc.get("crops") or {}).get(ck) if isinstance(doc.get("crops"), dict) else None
+            if not isinstance(c, dict):
+                continue
+            for gb, rec in (c.get("counties") or {}).items():
+                if isinstance(rec, dict) and rec.get("value") is not None:
+                    seen[str(gb)] = rec
+        st = [0, 0, 0]
+        for gb, rec in seen.items():
+            code = gb[-6:]
+            if has_local(county_ph.get(code), aliases):
+                st[0] += 1
+            elif has_prov(prov_ph.get(str(rec.get("prov") or code[:2])), aliases):
+                st[1] += 1
+            else:
+                st[2] += 1
+        n = sum(st)
+        if n:
+            by_crop[ck] = {
+                "name": cn, "total": n,
+                "local": st[0], "province_reference": st[1], "reference_calendar": st[2],
+                "local_ratio": round(st[0] / n, 4),
+                "province_reference_ratio": round(st[1] / n, 4),
+                "reference_calendar_ratio": round(st[2] / n, 4),
+            }
+        total += n
+        local_n += st[0]
+        prov_n += st[1]
+        cal_n += st[2]
+    return {
+        "total_county_crops": total,
+        "local": local_n,
+        "province_reference": prov_n,
+        "reference_calendar": cal_n,
+        "local_ratio": round(local_n / total, 4) if total else None,
+        "province_reference_ratio": round(prov_n / total, 4) if total else None,
+        "reference_calendar_ratio": round(cal_n / total, 4) if total else None,
+        "by_crop": by_crop,
+        "definition": PHENOLOGY_SOURCE_DEF,
+    }
+
+
 def _probe_subscription() -> dict:
     url = os.environ.get("NQ_HEALTH_API", HEALTH_API_DEFAULT).strip() or HEALTH_API_DEFAULT
     res = {"ok": False, "store": "", "active_subscribers": None, "endpoint": "/api/health?probe=1"}
@@ -825,6 +941,7 @@ def write_health(public_dir: str) -> dict:
         "items": {k: _freshness_item(dates[k], *fresh_spec[k], ref_date) for k in fresh_spec},
     }
     coverage = _ndvi_coverage(public_dir)
+    phen_cov = _phenology_coverage(public_dir)
     subscription = _probe_subscription()
     health = {
         "schema": 2,
@@ -864,6 +981,7 @@ def write_health(public_dir: str) -> dict:
             "source": _climate_source(climate.get("source")),
             "period_day": (climate.get("period") or {}).get("day") if isinstance(climate.get("period"), dict) else None,
         },
+        "phenology_sources": phen_cov,
         "freshness": freshness,
         "subscription": subscription,
     }
@@ -955,6 +1073,74 @@ def cmd_bump(args: argparse.Namespace) -> int:
     return 0
 
 
+DEFAULT_MAOZI_URL = "https://nongqing-guancha.maozi.run/"
+MIRROR_CHECK_FILES = (
+    "data/snapshot.json",
+    "data/version.json",
+    "data/health.json",
+    "data/disaster/alerts.json",
+    "data/disaster/soil_moisture.json",
+    "data/pixel-growth/admin_index.json",
+    "data/phenology-county.json",
+)
+
+
+def _fetch_bytes(url: str, timeout: int = 25) -> bytes:
+    sep = "&" if "?" in url else "?"
+    req = urllib.request.Request(url + sep + "_mirror_ts=" + str(int(time.time())),
+                                 headers={"Cache-Control": "no-cache", "Pragma": "no-cache",
+                                          "User-Agent": "nq-mirror-check/1"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _mirror_state(base: str) -> dict:
+    base = base.rstrip("/") + "/"
+    out = {"base": base, "files": {}, "snapshot": {}, "errors": []}
+    for rel in MIRROR_CHECK_FILES:
+        try:
+            body = _fetch_bytes(base + rel)
+            out["files"][rel] = hashlib.sha256(body).hexdigest()
+            if rel == "data/snapshot.json":
+                out["snapshot"] = json.loads(body.decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            out["errors"].append(f"{rel}: {str(exc)[:80]}")
+    return out
+
+
+def check_mirrors(args: argparse.Namespace) -> int:
+    """比对 GitHub Pages 与帽子云双入口的 snapshot_id、内容哈希与关键数据文件是否一致。"""
+    gh_url, mz_url = args.pages_url, args.maozi_url
+    deadline = time.time() + max(0, args.timeout)
+    last = None
+    while True:
+        gh = _mirror_state(gh_url)
+        mz = _mirror_state(mz_url)
+        diffs = []
+        for side, st in (("GitHub Pages", gh), ("帽子云", mz)):
+            for e in st["errors"]:
+                diffs.append(f"{side} 读取失败 {e}")
+        gs, ms = gh.get("snapshot") or {}, mz.get("snapshot") or {}
+        for k in ("snapshot_id", "artifact_sha256", "file_count", "total_bytes"):
+            if gs.get(k) != ms.get(k):
+                diffs.append(f"snapshot.{k} 不一致：GH={gs.get(k)!r} / 帽子云={ms.get(k)!r}")
+        for rel in MIRROR_CHECK_FILES:
+            a, b = gh["files"].get(rel), mz["files"].get(rel)
+            if a and b and a != b:
+                diffs.append(f"{rel} 哈希不一致：GH={a[:12]} / 帽子云={b[:12]}")
+        if not diffs:
+            log(f"双入口一致：snapshot_id={gs.get('snapshot_id')} 文件={len(gh['files'])} 个（GitHub Pages = 帽子云）")
+            return 0
+        last = diffs
+        if time.time() >= deadline:
+            break
+        time.sleep(max(1, args.interval))
+    log("双入口不一致：")
+    for d in last or []:
+        log("  - " + d)
+    return 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1002,6 +1188,13 @@ def main() -> int:
     p7 = sub.add_parser("bump")
     p7.add_argument("--public-dir", default="public")
     p7.set_defaults(func=cmd_bump)
+    p8 = sub.add_parser("check-mirrors")
+    p8.add_argument("--pages-url", default=DEFAULT_PAGES_URL)
+    p8.add_argument("--maozi-url", default=DEFAULT_MAOZI_URL)
+    p8.add_argument("--timeout", type=int, default=0)
+    p8.add_argument("--interval", type=int, default=20)
+    p8.set_defaults(func=check_mirrors)
+
 
     args = ap.parse_args()
     try:

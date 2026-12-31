@@ -136,7 +136,7 @@
   var PIXEL_LABELS = ["P < -0.1（差）", "-0.1 ≤ P ≤ 0.1（持平）", "P > 0.1（好）"];
   var PIXEL_COLORS = ["#c0392b", "#f5c518", "#2f8a4c"];
   var PIXEL_ENC_MIN = -1.0, PIXEL_ENC_MAX = 1.0;
-  var PIXEL_VER = "740163bad4905bba";
+  var PIXEL_VER = "62e3f94b6bc29f8d";
   var CROP_ORDER = [
     ["winter_wheat", "冬小麦"], ["spring_wheat", "春小麦"],
     ["middle_rice", "中稻和一季晚稻"], ["late_rice", "双季晚稻"],
@@ -456,6 +456,7 @@
   function emptyKind(d) {
     if (!d) return "none";
     if (d.reason === "off_season") return "off";
+    if (d.reason === "small_sample_only") return "small";
     if (d.reason === "no_valid_s2_pixel" || d.no_data || (d.prior_px != null && d.prior_px > 0)) return "s2";
     return "none";
   }
@@ -472,10 +473,13 @@
       bar.innerHTML = '<div class="stat-kpi"><span>长势监测</span><b>当前地图区域本旬暂无处于生长期的作物</b></div>';
       return;
     }
-    var valid = 0, missing = 0, noS2 = 0, offSeason = 0;
+    var valid = 0, missing = 0, noS2 = 0, offSeason = 0, smallSample = 0;
     data.forEach(function (d) {
       if (d.value != null && d.grade) {
-        valid++;
+        if (isSmallSample(d)) smallSample++;
+        else valid++;
+      } else if (d.reason === "small_sample_only") {
+        smallSample++;
       } else {
         missing++;
         var ek = emptyKind(d);
@@ -486,7 +490,7 @@
     var noDist = Math.max(0, missing - offSeason - noS2);
     var best = null, worst = null;
     data.forEach(function (d) {
-      if (d.value == null || isNaN(d.value)) return;
+      if (d.value == null || isNaN(d.value) || isSmallSample(d)) return;
       if (!best || d.value > best.value) best = d;
       if (!worst || d.value < worst.value) worst = d;
     });
@@ -495,8 +499,8 @@
 
     bar.innerHTML =
       '<div class="stat-kpi"><span>行政区</span><b>' + data.length + "</b></div>" +
-      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 非生长期 / 无有效S2/HLS / 无分布</span><b>' + valid +
-        " / " + offSeason + " / " + noS2 + " / " + noDist + "</b></div>" +
+      '<div class="stat-kpi"><span>' + escapeHtml(curCropName) + '有效 / 样本不足 / 非生长期 / 无有效S2/HLS / 无分布</span><b>' + valid +
+        " / " + smallSample + " / " + offSeason + " / " + noS2 + " / " + noDist + "</b></div>" +
       '<button type="button" class="stat-kpi rank-kpi" data-rank-toggle aria-expanded="' +
         (expanded ? "true" : "false") + '">' +
         "<span>异常与排行 ▾</span>" +
@@ -542,10 +546,14 @@ function renderLegend(data) {
       return;
     }
     var counts = { "好": 0, "持平": 0, "差": 0 };
-    var valid = 0, missing = 0, noS2 = 0, offSeason = 0;
+    var valid = 0, missing = 0, noS2 = 0, offSeason = 0, smallSample = 0;
     data.forEach(function (d) {
-      if (d.value != null && d.grade) { valid++; counts[d.grade]++; }
-      else {
+      if (d.value != null && d.grade) {
+        if (isSmallSample(d)) smallSample++;
+        else { valid++; counts[d.grade]++; }
+      } else if (d.reason === "small_sample_only") {
+        smallSample++;
+      } else {
         missing++;
         var ek = emptyKind(d);
         if (ek === "off") offSeason++;
@@ -553,10 +561,11 @@ function renderLegend(data) {
       }
     });
     var noDist = Math.max(0, missing - offSeason - noS2);
-    var total = data.length || 1;
+    var total = valid || 1;
+    var unitNote = state.level === "country" ? "有效省级单元" : (state.level === "province" ? "有效市级单元" : (state.level === "city" ? "有效县级单元" : "有效单元"));
     var html = "";
     html += '<div class="lg-title"><span>长势指数 P 同比 · ' + escapeHtml(curCropName) +
-      '</span><span>有效 ' + valid + " · 非生长期 " + offSeason + " · 无有效S2/HLS像元 " + noS2 + " · 无分布 " + noDist + "</span></div>";
+      '</span><span>有效 ' + valid + " · 样本不足 " + smallSample + " · 非生长期 " + offSeason + " · 无有效S2/HLS像元 " + noS2 + " · 无分布 " + noDist + "</span></div>";
     html += '<div class="lg-stack">';
     PIXEL_COLORS.forEach(function (col, i) {
       html += '<span style="width:' + (100 / PIXEL_COLORS.length).toFixed(2) + "%;background:" + col +
@@ -566,14 +575,15 @@ function renderLegend(data) {
     html += '<div class="lg-scale"><span>P &lt; -0.1</span><span>-0.1 ~ 0.1</span><span>P &gt; +0.1</span></div>';
     html += '<div class="lg-rows">' +
       '<span><i style="background:' + GRADE_BY_KEY["好"].color + '"></i>好 ' + counts["好"] +
-        (valid ? " · " + Math.round(counts["好"] / total * 100) + "%" : "") + "</span>" +
+        (valid ? " · " + Math.round(counts["好"] / total * 100) + "%" : " · —") + "</span>" +
       '<span><i style="background:' + GRADE_BY_KEY["持平"].color + '"></i>持平 ' + counts["持平"] +
-        (valid ? " · " + Math.round(counts["持平"] / total * 100) + "%" : "") + "</span>" +
+        (valid ? " · " + Math.round(counts["持平"] / total * 100) + "%" : " · —") + "</span>" +
       '<span><i style="background:' + GRADE_BY_KEY["差"].color + '"></i>差 ' + counts["差"] +
-        (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : "") + "</span>" +
+        (valid ? " · " + Math.round(counts["差"] / total * 100) + "%" : " · —") + "</span>" +
+      '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>样本不足（不参与统计） ' + smallSample + "</span>" +
       '<span><i style="background:rgba(148,163,184,.55);border:1px solid #94a3b8"></i>无有效S2/HLS像元 ' + noS2 + "</span>" +
       "</div>";
-    html += '<div class="lg-note">P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
+    html += '<div class="lg-note">P = 所选严格时段（上/中/下旬，不外扩）NDVI 最大值 / 上年同期 − 1；250 m 像元 · 稳定种植区先验 · 逐县均值±2σ 缩尾（保留像元，可改变边界附近分级） · 三级：好/持平/差（仅反映长势，不直接等同增产/减产） · 好/持平/差百分比为占' + unitNote + '（不含样本不足单元） · 有效像元&lt;30 或先验像元&lt;30 为样本不足（保留展示，不参与统计与排行） · 仅作物生长周期内阶段统计（含越冬期）· 灰色=无有效S2/HLS像元（云/雪遮挡或缺景）· 透明=非生长期/无分布</div>';
     box.innerHTML = html;
     box.style.display = "";
     var below = document.getElementById("mapLegendBelow");
@@ -581,10 +591,10 @@ function renderLegend(data) {
   }
 
   function rankLists(data) {
-    var withVal = data.filter(function (d) { return d.value != null && !isNaN(d.value); });
+    var withVal = data.filter(function (d) { return d.value != null && !isNaN(d.value) && !isSmallSample(d); });
     var improve = withVal.slice().sort(function (a, b) { return b.value - a.value; }).slice(0, 5);
     var worsen = withVal.slice().sort(function (a, b) { return a.value - b.value; }).slice(0, 5);
-    var missAll = data.filter(function (d) { return d.value == null; });
+    var missAll = data.filter(function (d) { return d.value == null || isSmallSample(d); });
     return {
       improve: improve,
       worsen: worsen,
@@ -626,6 +636,8 @@ function renderLegend(data) {
       if (rankTab === "improve" || rankTab === "worsen") {
         cls = d.value >= 0 ? "up" : "down";
         val = fmtDiff(d.value);
+      } else if (isSmallSample(d) || d.reason === "small_sample_only") {
+        val = "样本不足（不参与统计）";
       } else {
         var ek = emptyKind(d);
         val = ek === "off" ? "非生长期" : (ek === "s2" ? "无有效S2/HLS像元（云/雪遮挡或缺景）" : "无该作物分布");
@@ -1455,7 +1467,10 @@ function renderLegend(data) {
 
   var SMALL_SAMPLE_MIN_PX = 30;
   function isSmallSample(rec) {
-    if (!rec || rec.value == null) return false;
+    if (!rec) return false;
+    if (rec.reason === "small_sample_only") return true;
+    if (rec.value == null) return false;
+    if (rec.small_sample != null) return !!rec.small_sample;
     return (rec.valid_px != null && rec.valid_px < SMALL_SAMPLE_MIN_PX) ||
       (rec.prior_px != null && rec.prior_px < SMALL_SAMPLE_MIN_PX);
   }
@@ -1635,9 +1650,11 @@ function renderLegend(data) {
             var ek = emptyKind(d);
             var noDataMsg = ek === "off"
               ? "所选旬该作物处于非生长期，不进行长势同比计算"
-              : (ek === "s2"
-                ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云/雪遮挡或缺景），不参与长势统计"
-                : "无该作物稳定种植分布");
+              : (ek === "small"
+                ? "下辖县均为小样本（有效像元或先验像元低于 " + SMALL_SAMPLE_MIN_PX + "），保留参考展示，不参与统计与排行"
+                : (ek === "s2"
+                  ? "有稳定种植区先验，但本旬无有效 Sentinel-2 像元（云/雪遮挡或缺景），不参与长势统计"
+                  : "无该作物稳定种植分布"));
             return "<b>" + p.name + "</b>" + (d.level ? "（" + regionLevelName(d.level) + "）" : "") +
               "<br/>作物：" + escapeHtml(curCropName) + "<br/>" + noDataMsg +
               '<br/><span style="opacity:.75">' + adminCodeLine(d.gb, d.level) + "</span>";
@@ -1645,12 +1662,13 @@ function renderLegend(data) {
           var g = gradeOf(d) || { key: "—", color: "#7c8b81" };
           var extra = d.level === "county"
             ? "（县界内有值像元 " + d.valid_px + " 个）"
-            : "（下辖 " + d.n_valid + " 个有值县级单元，算术平均）";
+            : "（下辖 " + d.n_valid + " 个大样本有值县级单元算术平均" +
+              (d.n_small_sample ? "；样本不足 " + d.n_small_sample + " 个已从统计中剔除" : "") + "）";
           var caliber = d.level === "county"
             ? "县界内稳定种植区像元 P 算术平均（逐县均值±2σ 缩尾，保留像元；好/差仅表示长势相对变化，不直接等同增产/减产）"
-            : "下辖有值县级单元算术平均，不按像元数/面积加权";
+            : "下辖大样本有值县级单元算术平均，不按像元数/面积加权；有效像元<30或先验像元<30的小样本县不参与统计";
           var smallTip = isSmallSample(d)
-            ? "<br/><span style='color:#fbbf24'>样本不足（仅供参考）：有效像元 " + (d.valid_px != null ? d.valid_px : "—") +
+            ? "<br/><span style='color:#fbbf24'>样本不足（不参与统计与排行，仅供参考）：有效像元 " + (d.valid_px != null ? d.valid_px : "—") +
               " / 同期像元 " + (d.prior_px != null ? d.prior_px : "—") + "（低于 " + SMALL_SAMPLE_MIN_PX + "）</span>"
             : "";
           return "<b>" + p.name + "</b>（" + regionLevelName(d.level) + "）" +
@@ -2336,7 +2354,7 @@ function renderLegend(data) {
     PERIOD_PENDING = null;
     setBackfillButton(false);
   }
-  function requestBackfill(key) {
+  function notifyPeriodUnavailable(key) {
     var label = periodLabel(key) || key;
     setBackfillButton(false);
     stopPeriodPollAndReset();
@@ -2368,7 +2386,7 @@ function renderLegend(data) {
     var known = (PERIOD_MANIFEST && key === PERIOD_MANIFEST.latest) || !!(entry && entry.base);
     // 只有“清单中没有该期缓存”才进入回算确认；已有缓存直接加载，不弹窗
     if (!known) {
-      requestBackfill(key);
+      notifyPeriodUnavailable(key);
       setPeriodControls(CURRENT_PERIOD || latestPeriodKey());
       return;
     }

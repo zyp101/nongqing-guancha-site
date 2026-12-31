@@ -531,7 +531,7 @@ def merge_pixel_history(
         valid_periods = ordered_valid[-keep:]
     latest = max(valid_periods, key=period_sort_key) if valid_periods else None
     if changed:
-        for k in ("schema", "latest_base", "history_base", "worker_endpoint", "crops", "latest_fallback", "history_fallback_base", "raw_base"):
+        for k in ("schema", "latest_base", "history_base", "crops", "latest_fallback", "history_fallback_base", "raw_base"):
             if k not in dst_manifest and k in src_manifest:
                 dst_manifest[k] = src_manifest[k]
         dst_manifest["periods"] = dst_periods
