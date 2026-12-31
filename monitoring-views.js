@@ -1292,7 +1292,14 @@
       if (drill.prov && !provSet[drill.prov]) { S.seedDrill = initDrill(); drill = S.seedDrill; }
 
       var rows = all.filter(function (c) { return drillMatch(c, drill); });
-      var valid = rows.filter(function (c) { return !c.no_data && c.value != null; });
+      function isSmallSampleCounty(c) {
+        if (!c || c.value == null || c.no_data) return false;
+        if (c.small_sample != null) return !!c.small_sample;
+        return (c.valid_px != null && Number(c.valid_px) < 30) ||
+          (c.prior_px != null && Number(c.prior_px) < 30);
+      }
+      var valid = rows.filter(function (c) { return !c.no_data && c.value != null && !isSmallSampleCounty(c); });
+      var small = rows.filter(function (c) { return isSmallSampleCounty(c); });
       var nodata = rows.filter(function (c) { return c.no_data || c.value == null; });
       var bad = valid.filter(function (c) { return c.cls === 0; });
       var flat = valid.filter(function (c) { return c.cls === 1; });
@@ -1303,8 +1310,9 @@
       if (grade === "bad") tableSrc = bad;
       else if (grade === "flat") tableSrc = flat;
       else if (grade === "good") tableSrc = good;
+      else if (grade === "small") tableSrc = small;
       else if (grade === "nodata") tableSrc = nodata;
-      else tableSrc = valid.concat(nodata);
+      else tableSrc = valid.concat(small, nodata);
       tableSrc.sort(function (a, b) {
         if (a.value == null && b.value == null) return String(a.name).localeCompare(String(b.name), "zh-CN");
         if (a.value == null) return 1;
@@ -1312,23 +1320,26 @@
         return a.value - b.value;
       });
       var tableRows = tableSrc.slice(0, 200).map(function (c) {
-        var val = c.value == null ? "无有效像元" : signed(c.value, 3);
-        var g = c.grade || (c.no_data ? "无数据" : "—");
-        var cls = c.cls === 2 ? "ok" : c.cls === 0 ? "bad" : c.cls === 1 ? "mid" : "gray";
-        var note = c.no_data ? (c.reason === "no_valid_s2_pixel" ? "严格时段内无有效 S2/HLS 晴空像元" : "无有效观测") : "";
+        var isSmall = isSmallSampleCounty(c);
+        var val = c.value == null ? "无有效像元" : (signed(c.value, 3) + (isSmall ? "（参考）" : ""));
+        var g = isSmall ? "样本不足（参考）" : (c.grade || (c.no_data ? "无数据" : "—"));
+        var cls = isSmall ? "gray" : (c.cls === 2 ? "ok" : c.cls === 0 ? "bad" : c.cls === 1 ? "mid" : "gray");
+        var note = isSmall ? "有效像元或先验像元 < 30，不参与统计与排行" :
+          (c.no_data ? (c.reason === "no_valid_s2_pixel" ? "严格时段内无有效 S2/HLS 晴空像元" : "无有效观测") : "");
         return [esc(PROV_NAME[c.prov] || c.prov), esc(c.name), '<span class="num">' + val + "</span>", badge(g, cls), c.valid_px != null ? String(c.valid_px) : "—", fmt(c.area_wanmu, 2), esc(note)];
       });
 
       function aggSeed(arr) {
-        var a = { valid: 0, good: 0, flat: 0, bad: 0, nodata: 0, weakArea: 0, total: arr.length };
+        var a = { valid: 0, good: 0, flat: 0, bad: 0, small: 0, nodata: 0, weakArea: 0, total: arr.length };
         arr.forEach(function (c) {
+          if (isSmallSampleCounty(c)) { a.small++; return; }
           if (c.no_data || c.value == null) { a.nodata++; return; }
           a.valid++;
           if (c.cls === 0 || c.value < -0.1) { a.bad++; a.weakArea += Number(c.area_wanmu || 0); }
           else if (c.cls === 2) a.good++;
           else a.flat++;
         });
-        a.dom = "nodata";
+        a.dom = a.valid ? "nodata" : (a.small ? "small" : "nodata");
         if (a.valid) {
           var arr2 = [["good", a.good], ["flat", a.flat], ["bad", a.bad]].sort(function (u, v) { return v[1] - u[1]; });
           a.dom = arr2[0][0];
@@ -1336,10 +1347,11 @@
         return a;
       }
 
-      var gradeLabel = { good: "好（P>0.1）", flat: "持平", bad: "差 / 弱苗（P<−0.1）", nodata: "无有效像元" };
-      var gradeColor = { good: "#2f8a4c", flat: "#e6b84a", bad: "#c0392b", nodata: "#cbd5d0" };
+      var gradeLabel = { good: "好（P>0.1）", flat: "持平", bad: "差 / 弱苗（P<−0.1）", small: "样本不足（不参与统计）", nodata: "无有效像元" };
+      var gradeColor = { good: "#2f8a4c", flat: "#e6b84a", bad: "#c0392b", small: "#b8c2cc", nodata: "#cbd5d0" };
       var provinceBad = {};
       all.forEach(function (c) {
+        if (isSmallSampleCounty(c)) return;
         if (c.cls === 0 && c.value != null && !c.no_data) provinceBad[c.prov] = (provinceBad[c.prov] || 0) + 1;
       });
       var provBars = Object.keys(provinceBad).map(function (p) {
@@ -1357,7 +1369,7 @@
       var provOptions = '<option value="">全国</option>' + provList.map(function (p) {
         return '<option value="' + p + '"' + (drill.level !== "country" && p === drill.prov ? " selected" : "") + ">" + esc(PROV_NAME[p] || p) + "</option>";
       }).join("");
-      var gradeBtns = [["all", "全部"], ["bad", "差 / 弱苗"], ["flat", "持平"], ["good", "好"], ["nodata", "无有效像元"]].map(function (g) {
+      var gradeBtns = [["all", "全部"], ["bad", "差 / 弱苗"], ["flat", "持平"], ["good", "好"], ["small", "样本不足"], ["nodata", "无有效像元"]].map(function (g) {
         return '<button type="button" data-grade="' + g[0] + '" class="' + (grade === g[0] ? "on" : "") + '">' + g[1] + "</button>";
       }).join("");
 
@@ -1366,6 +1378,7 @@
         '<span class="nq-g-leg"><i style="background:#2f8a4c"></i>好（P&gt;0.1）</span>' +
         '<span class="nq-g-leg"><i style="background:#e6b84a"></i>持平</span>' +
         '<span class="nq-g-leg"><i style="background:#c0392b"></i>差 / 弱苗（P&lt;−0.1）</span>' +
+        '<span class="nq-g-leg"><i style="background:#b8c2cc"></i>样本不足（不参与统计）</span>' +
         '<span class="nq-g-leg"><i style="background:#cbd5d0"></i>无有效像元</span>' +
         '<span class="nq-g-leg"><i class="none"></i>无该作物记录</span>';
 
@@ -1376,7 +1389,7 @@
       var rightSub = esc(crop.name) + " · " + periodTxt + (windowTxt ? " · " + windowTxt : "");
       var rightMeta = '<span class="nq-g-pill">' + (drill.level === "country" ? "全国范围" : drill.level === "province" ? "省级范围" : drill.level === "city" ? "市级范围" : "县级明细") + "</span>";
       var topWeakProv = provBars.slice(0, 2).map(function (x) { return x.label + "（" + x.value + "）"; }).join("、");
-      var sdInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop.name) + "有效县 " + valid.length + " 个，差/弱苗 " + bad.length + " 个（占 " + (valid.length ? pct(bad.length / valid.length) : "—") + "），弱苗监测面积 " + fmt(sumArea(bad), 1) + " 万亩" +
+      var sdInsight = '<div class="nq-insight">' + esc(scopeTxt) + " " + esc(crop.name) + "有效县 " + valid.length + " 个（已剔除样本不足县 " + small.length + " 个），差/弱苗 " + bad.length + " 个（占 " + (valid.length ? pct(bad.length / valid.length) : "—") + "），弱苗监测面积 " + fmt(sumArea(bad), 1) + " 万亩" +
         (drill.level === "country" && topWeakProv ? "；弱苗县最多的省份：" + esc(topWeakProv) : "") + "。</div>";
 
       var rightBody = sdInsight +
@@ -1385,6 +1398,7 @@
             { label: "好（P>0.1）", value: good.length, color: "#2b8a5c" },
             { label: "持平", value: flat.length, color: "#8da99a" },
             { label: "差 / 弱苗（P<−0.1）", value: bad.length, color: "#c44a3a" },
+            { label: "样本不足（不参与统计）", value: small.length, color: "#b8c2cc" },
             { label: "无有效像元", value: nodata.length, color: "#cbd5d0" }
           ]) + "</div>" +
         '<div class="nq-card"><div class="nq-card-head"><h3>' + barTitle + "</h3><span>" + esc(crop.name) + " · " + esc(scopeTxt) + "</span></div>" +
@@ -1396,10 +1410,11 @@
 
       var seedSummary =
         '<div class="stat-bar">' +
-          '<div class="stat-kpi"><span>有效县数</span><b class="good">' + valid.length + '</b><span>有 S2/HLS 有效像元</span></div>' +
-          '<div class="stat-kpi"><span>差 / 弱苗县</span><b class="bad">' + bad.length + '</b><span>占比 ' + (valid.length ? pct(bad.length / valid.length) : "—") + "</span></div>" +
+          '<div class="stat-kpi"><span>有效县数</span><b class="good">' + valid.length + '</b><span>大样本有效县（已剔除小样本 ' + small.length + ' 县）</span></div>' +
+          '<div class="stat-kpi"><span>差 / 弱苗县</span><b class="bad">' + bad.length + '</b><span>占比 ' + (valid.length ? pct(bad.length / valid.length) : "—") + "（仅大样本有效县）</span></div>" +
           '<div class="stat-kpi"><span>弱苗监测面积</span><b class="warn">' + fmt(sumArea(bad), 1) + '</b><span>万亩 · 监测覆盖估算</span></div>' +
           '<div class="stat-kpi"><span>好 / 持平县</span><b>' + good.length + " / " + flat.length + '</b><span>P&gt;0.1 / −0.1~0.1</span></div>' +
+          '<div class="stat-kpi"><span>样本不足县</span><b class="gray">' + small.length + '</b><span>有效/先验像元 &lt; 30 · 仅展示</span></div>' +
           '<div class="stat-kpi"><span>无有效像元县</span><b class="gray">' + nodata.length + '</b><span>云雪或缺景</span></div>' +
         "</div>";
       el.innerHTML = growthSplitHtml({
@@ -1435,19 +1450,21 @@
             var a = aggSeed(groups[key]);
             var nm = nameByCode[key] || (isCountry ? (PROV_NAME[key] || key) : key);
             var weakTxt = a.valid ? (a.bad + " / " + a.valid + " 县（" + (a.bad / a.valid * 100).toFixed(0) + "%）") : "—";
+            var extraTxt = a.small ? "；样本不足（不参与统计）：" + a.small + " 县" : "";
             dataMap[key] = {
               value: a.valid, color: gradeColor[a.dom],
-              tip: "<b>" + esc(nm) + "</b><br/>主导苗情：" + gradeLabel[a.dom] + "<br/>有效县：" + a.valid + "，差 / 弱苗：" + weakTxt + "<br/>弱苗监测面积：" + fmt(a.weakArea, 1) + " 万亩<br/>" + (isCountry ? "点击下钻该省市级地图" : "点击下钻该市县级地图")
+              tip: "<b>" + esc(nm) + "</b><br/>主导苗情：" + gradeLabel[a.dom] + "<br/>有效县：" + a.valid + "，差 / 弱苗：" + weakTxt + extraTxt + "<br/>弱苗监测面积：" + fmt(a.weakArea, 1) + " 万亩<br/>" + (isCountry ? "点击下钻该省市级地图" : "点击下钻该市县级地图")
             };
           });
         } else {
           rows.forEach(function (c) {
             var a = aggSeed([c]);
+            var isSmall = isSmallSampleCounty(c);
             var nm = nameByCode[c.code] || c.name;
-            var valTxt = c.value == null ? "无有效像元" : signed(c.value, 3);
+            var valTxt = c.value == null ? "无有效像元" : (signed(c.value, 3) + (isSmall ? "（参考）" : ""));
             dataMap[c.code] = {
-              value: c.value == null ? 0 : 1, color: c.value == null ? gradeColor.nodata : gradeColor[a.dom],
-              tip: "<b>" + esc((PROV_NAME[c.prov] || c.prov) + " · " + nm) + "</b><br/>苗情等级：" + esc(c.grade || gradeLabel[a.dom]) + "<br/>长势 P：" + valTxt + "<br/>有效像元：" + (c.valid_px != null ? c.valid_px : "—") + " · 监测面积：" + fmt(c.area_wanmu, 2) + " 万亩<br/>点击查看该县明细"
+              value: c.value == null ? 0 : 1, color: isSmall ? gradeColor.small : (c.value == null ? gradeColor.nodata : gradeColor[a.dom]),
+              tip: "<b>" + esc((PROV_NAME[c.prov] || c.prov) + " · " + nm) + "</b><br/>苗情等级：" + (isSmall ? "样本不足（不参与统计，仅供参考）" : esc(c.grade || gradeLabel[a.dom])) + "<br/>长势 P：" + valTxt + "<br/>有效像元：" + (c.valid_px != null ? c.valid_px : "—") + " · 监测面积：" + fmt(c.area_wanmu, 2) + " 万亩<br/>点击查看该县明细"
             };
           });
         }
@@ -1885,11 +1902,11 @@
         return '<option value="' + p + '"' + (p === prov ? " selected" : "") + ">" + esc(PROV_NAME[p] || p) + "</option>";
       }).join("");
       el.innerHTML = '<div class="nq-inner">' +
-        pageHead("墒情与灌溉辅助", "基于 ECMWF ERA5-Land 0–7 cm 表层土壤湿度近 5 天均值，对比前 10 年同期计算 zSM；<b>再分析产品，不是田间实测墒情</b>；灌溉建议仅按土壤湿度距平给出提示，需结合降水与田间持水量判断。") +
+        pageHead("墒情与灌溉辅助", "基于 Open-Meteo ERA5-Land 0–7 cm 表层土壤湿度近 5 天均值（<b>县域代表点采样</b>：每县取县域内 0.1° 格点中心均值，非全格点面积加权），对比前 10 年同期计算 zSM；<b>再分析产品，不是田间实测墒情</b>；灌溉建议仅按土壤湿度距平给出提示，需结合降水与田间持水量判断。") +
         '<div class="nq-toolbar"><label class="nq-field">省份 <select id="nqSoilProv">' + provOptions + "</select></label>" +
           '<span class="nq-toolbar-note">数据截至：' + esc(soil.cutoff || "—") + " · 近5天均值 · " + esc(soil.window || "") + "</span></div>" +
         '<div class="nq-kpis">' +
-          kpi("覆盖县数", rows.length, "0.1° 格点聚合到县", "cool") +
+          kpi("覆盖县数", rows.length, "县域代表点采样", "cool") +
           kpi("缺墒县（z≤−1.5）", dry.length, "建议灌溉/造墒", "bad") +
           kpi("偏干县（−1.5<z≤−0.5）", low.length, "关注墒情", "warn") +
           kpi("过湿县（z≥1.5）", wet.length, "注意排渍", "cool") +
@@ -1897,7 +1914,7 @@
         "</div>" +
         '<div class="nq-grid">' +
           '<div class="nq-card"><div class="nq-card-head"><h3>分省平均 zSM（偏干 TOP 12）</h3><span>越靠左越偏干</span></div>' + bars(provBars, { digits: 2, cls: "bad" }) +
-            '<p class="nq-note">zSM =（近5天土壤湿度 − 前10年同期均值）/ 前10年同期标准差；负值表示较常年偏干。</p></div>' +
+            '<p class="nq-note">zSM =（近5天土壤湿度 − 前10年同期均值）/ max(前10年同期标准差, 0.04 m³/m³)，并截尾至 ±4；负值表示较常年偏干。</p></div>' +
           '<div class="nq-card"><div class="nq-card-head"><h3>墒情分级与灌溉提示</h3><span>ERA5-Land 0–7 cm</span></div>' +
             table([{ label: "分级" }, { label: "zSM" }, { label: "灌溉/排渍提示" }], [
               [badge("缺墒", "bad"), "z ≤ −1.5", "建议灌溉 / 造墒"],
@@ -2095,7 +2112,7 @@
         });
       }
       var summary = '<div class="stat-bar">' +
-        statKpi("覆盖县数", rows.length, drill.level === "country" ? "0.1° 格点聚合到县" : drillScopeTitle(drill), "cool") +
+        statKpi("覆盖县数", rows.length, drill.level === "country" ? "县域代表点采样" : drillScopeTitle(drill), "cool") +
         statKpi("缺墒县", dry.length, "z ≤ −1.5 · 建议造墒", "bad") +
         statKpi("偏干县", low.length, "−1.5 < z ≤ −0.5", "warn") +
         statKpi("过湿县", wet.length, "z ≥ 1.5 · 注意排渍", "cool") +

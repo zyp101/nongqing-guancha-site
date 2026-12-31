@@ -259,25 +259,29 @@
       return d;
     }
     if (!rec || rec.value == null) {
+      var onlySmall = !!(rec && rec.reason === "small_sample_only");
       box.appendChild(kpi("作物", GROWTH_CROP_NAME));
-      box.appendChild(kpi("长势等级", "无该作物分布", "none"));
-      box.appendChild(kpi("均值 P", "—"));
+      box.appendChild(kpi("长势等级", onlySmall ? "样本不足（不参与统计）" : "无该作物分布", "none"));
+      box.appendChild(kpi("均值 P", "—", "", onlySmall ? "下辖县均为小样本（有效像元或先验像元 < 30），不参与市/省/全国统计" : ""));
       box.appendChild(kpi("有效像元", "0"));
-      box.appendChild(kpi("县级单元", "0"));
+      box.appendChild(kpi("县级单元", onlySmall ? ("0 / " + (rec.n_counties != null ? rec.n_counties : "—") + "（样本不足 " + (rec.n_small_sample != null ? rec.n_small_sample : "—") + "）") : "0"));
       return;
     }
     var gradeCls = rec.grade === "好" ? "good" : (rec.grade === "差" ? "bad" : "mid");
-    var smallSample = (rec.valid_px != null && rec.valid_px < 30) || (rec.prior_px != null && rec.prior_px < 30);
-    var gradeText = smallSample ? "样本不足（仅供参考）" : (rec.grade || "—");
+    var smallSample = rec.small_sample != null ? !!rec.small_sample :
+      ((rec.valid_px != null && rec.valid_px < 30) || (rec.prior_px != null && rec.prior_px < 30));
+    var gradeText = smallSample ? "样本不足（不参与统计，仅供参考）" : (rec.grade || "—");
     var gradeTitle = smallSample
-      ? "有效像元 " + (rec.valid_px != null ? rec.valid_px : "—") + " / 同期像元 " + (rec.prior_px != null ? rec.prior_px : "—") + " 少于 30，长势等级仅供参考"
+      ? "有效像元 " + (rec.valid_px != null ? rec.valid_px : "—") + " / 同期像元 " + (rec.prior_px != null ? rec.prior_px : "—") + " 少于 30，不参与统计与排行，仅供参考"
       : "";
     box.appendChild(kpi("作物", GROWTH_CROP_NAME));
     box.appendChild(kpi("长势等级", gradeText, gradeCls, gradeTitle));
     box.appendChild(kpi("均值 P", fmtDiff(rec.value), rec.value >= 0 ? "good" : "bad"));
-    box.appendChild(kpi("有效像元", rec.valid_px != null ? String(rec.valid_px) : "—", "", smallSample ? "有效像元少于 30，样本不足" : ""));
+    box.appendChild(kpi("有效像元", rec.valid_px != null ? String(rec.valid_px) : "—", "", smallSample ? "有效像元/先验像元少于 30，样本不足" : ""));
     box.appendChild(kpi("县级单元", rec.level === "county" ? "1" :
-      ((rec.n_valid != null ? rec.n_valid : "—") + " / " + (rec.n_counties != null ? rec.n_counties : "—"))));
+      ((rec.n_valid != null ? rec.n_valid : "—") + " / " + (rec.n_counties != null ? rec.n_counties : "—") +
+        (rec.n_small_sample ? "（小样本 " + rec.n_small_sample + "）" : "")),
+      "", "分子为大样本有效县级单元（已剔除样本不足县）"));
   }
 
   function loadRegion(gb) {
@@ -831,12 +835,12 @@
       if (r.n_valid != null) countyUnits += r.n_valid;
     });
     var mean = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
-    var meanTip = "每省先取县级算术平均，再按省等权平均；详见“口径与方法说明”";
+    var meanTip = "每省先剔除样本不足县（有效像元<30或先验像元<30），再取大样本有值县级单元算术平均；全国为省级单元等权平均；详见“口径与方法说明”";
     box.innerHTML =
       '<div class="cm-item"><span>作物</span><b>' + GROWTH_CROP_NAME + "</b></div>" +
       '<div class="cm-item"><span title="' + meanTip + '">省级均值 P（' + vals.length + ' 省）</span><b title="' + meanTip + '">' + (mean == null ? "—" : fmtDiff(mean)) + "</b></div>" +
       '<div class="cm-item"><span title="' + meanTip + '">省级等级</span><b>' + good + "·" + flat + "·" + bad + "</b></div>" +
-      '<div class="cm-item"><span>省级单元 / 县级单元</span><b>' + observed + " / " + total + " 省 · " + countyUnits + " 县</b></div>";
+      '<div class="cm-item"><span>省级单元 / 县级单元</span><b>' + observed + " / " + total + " 省 · " + countyUnits + " 县（仅大样本有效单元）</b></div>";
   }
 
   function renderCountryWeather(nat, mao) {

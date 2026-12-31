@@ -129,19 +129,23 @@
   function emptyMessage(ctx) {
     if (isOffSeason(ctx)) return "该作物处于非生长期";
     var rec = ctx && ctx.record;
+    if (rec && rec.reason === "small_sample_only") return "下辖县均为小样本（有效像元或先验像元少于 30，不参与统计与排行）";
     if (rec && (rec.reason === "no_valid_s2_pixel" || rec.no_data || rec.prior_px > 0)) {
       return "当前区域无有效 S2/HLS 像元（云/雪遮挡或缺景）";
     }
     if (ctx && ctx.level === "country") {
       var provs = countryProvRecords(ctx);
       var keys = Object.keys(provs);
-      var hasOff = false, hasS2 = false, hasPrior = false;
+      var hasOff = false, hasS2 = false, hasPrior = false, hasSmallOnly = false, nonSmall = 0;
       keys.forEach(function (gb) {
         var p = provs[gb] || {};
         if (p.reason === "off_season") hasOff = true;
+        else if (p.reason === "small_sample_only") { hasSmallOnly = true; }
         else if (p.reason === "no_valid_s2_pixel" || p.no_data || p.prior_px > 0) hasS2 = true;
         if (p.prior_px > 0 || p.n_counties > 0) hasPrior = true;
+        if (p.reason !== "small_sample_only") nonSmall++;
       });
+      if (hasSmallOnly && !nonSmall) return "当前区域仅有小样本县（有效像元或先验像元少于 30，不参与统计与排行）";
       if (hasOff && hasS2) return "部分地区处于非生长期，其余无有效 S2/HLS 像元";
       if (hasS2 && (hasPrior || keys.length)) return "当前区域无有效 S2/HLS 像元（云/雪遮挡或缺景）";
     }
@@ -201,11 +205,13 @@
         ? ((d.n_valid == null ? "—" : d.n_valid) + " / " + (d.n_counties == null ? "—" : d.n_counties))
         : "—";
       return "<tr><td>" + esc(d.name || d.gb || "—") + "</td>" +
-        "<td>" + (grade ? "<span class='px-badge " + gradeCls(grade) + "'>" + esc(grade) + "</span>"
+        "<td>" + (grade ? "<span class='px-badge " + gradeCls(grade) + "'>" + esc(grade) + "</span>" +
+          (d.small_sample ? "<span class='px-badge none'>样本不足（不参与统计）</span>" : "")
+          : (d.reason === "small_sample_only" ? "<span class='px-badge none'>样本不足（不参与统计）</span>"
           : (d.reason === "off_season" ? "<span class='px-badge none'>非生长期</span>"
           : (d.no_data || d.reason === "no_valid_s2_pixel" || (d.prior_px != null && d.prior_px > 0)
             ? "<span class='px-badge none'>无有效S2/HLS像元</span>"
-            : "<span class='px-badge none'>无分布</span>"))) + "</td>" +
+            : "<span class='px-badge none'>无分布</span>")))) + "</td>" +
         "<td>" + (has ? fmtDiff(d.value) : "—") + "</td>" +
         "<td>" + (has ? fmtInt(d.valid_px || 0) : "0") + "</td>" +
         "<td>" + unit + "</td></tr>";

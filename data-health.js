@@ -87,6 +87,25 @@
     if (cov) {
       html += '<p class="nq-health-note"><b>长势/NDVI 覆盖：</b>作物掩膜县 ' + esc(cov.crop_mask_counties != null ? cov.crop_mask_counties : "—") + " 个，NDVI 县作物文件 " + esc(cov.ndvi_county_files != null ? cov.ndvi_county_files : "—") + " 个，掩膜覆盖率 " + (cov.ndvi_mask_coverage != null ? esc((Number(cov.ndvi_mask_coverage) * 100).toFixed(2) + "%") : "—") + "，缺掩膜县 " + esc(cov.ndvi_missing_mask_counties != null ? cov.ndvi_missing_mask_counties : "—") + " 个。</p>";
     }
+    var ps = h && h.phenology_sources;
+    if (ps && ps.total_county_crops) {
+      function pctText(v) { return v != null ? (Number(v) * 100).toFixed(1) + "%" : "—"; }
+      html += '<div class="nq-health-subhead"><b>物候来源覆盖率</b>（按县级长势有值“县-作物”组合，共 ' + esc(ps.total_county_crops) + ' 个）</div>';
+      html += '<table class="nq-health-table"><thead><tr><th>来源</th><th class="num">县-作物组合</th><th class="num">占比</th><th>含义</th></tr></thead><tbody>';
+      html += '<tr><td><b>本县实测</b></td><td class="num">' + esc(ps.local) + '</td><td class="num">' + pctText(ps.local_ratio) + '</td><td>本县物候表有该作物物候记录</td></tr>';
+      html += '<tr><td><b>省级参考</b></td><td class="num">' + esc(ps.province_reference) + '</td><td class="num">' + pctText(ps.province_reference_ratio) + '</td><td>本县无记录，回退同省省级物候表</td></tr>';
+      html += '<tr><td><b>参考农事历</b></td><td class="num">' + esc(ps.reference_calendar) + '</td><td class="num">' + pctText(ps.reference_calendar_ratio) + '</td><td>本县与同省均无记录，按内置参考农事历与纬度估算</td></tr>';
+      html += '</tbody></table>';
+      var pc = ps.by_crop || {};
+      var pcRows = Object.keys(pc).filter(function (k) { return pc[k] && (pc[k].province_reference || pc[k].reference_calendar); }).map(function (k) {
+        var o = pc[k];
+        return "<tr><td>" + esc(o.name || k) + "</td><td class='num'>" + esc(o.total) + "</td><td class='num'>" + esc(o.local) + "（" + pctText(o.local_ratio) + "）</td><td class='num'>" + esc(o.province_reference) + "</td><td class='num'>" + esc(o.reference_calendar) + "</td></tr>";
+      }).join("");
+      if (pcRows) {
+        html += '<table class="nq-health-table"><thead><tr><th>含非本县实测的作物</th><th class="num">合计</th><th class="num">本县实测</th><th class="num">省级参考</th><th class="num">参考农事历</th></tr></thead><tbody>' + pcRows + '</tbody></table>';
+      }
+      html += '<p class="nq-health-note">' + esc(ps.definition || "本县实测 / 省级参考 / 参考农事历口径见方法说明。") + '</p>';
+    }
     html += '<p class="nq-health-note"><b>口径：</b>' + esc((h && h.climate && h.climate.source) || "Open-Meteo 代表点；全国为省级代表点按省界球面面积加权估算") + "。</p>";
     html += '<p class="nq-health-note">数据健康由统一快照生成；农业气象与农业气候为不同产品：农业气象为省会/首府代表点，农业气候省/市/县为行政区几何中心附近代表点，二者均非全省面积加权实况。</p>';
     if (body) body.innerHTML = html;
