@@ -1,5 +1,5 @@
 {
-  "artifact_sha256": "011253b39c5932f3273dfa48f0984da156f09e1bf0a2e57988e91bae8c15f54d",
+  "artifact_sha256": "8d14f79cfc6d3177bec42433fb9a21761edd7383b27c9783bfd3a06e4e81974c",
   "data_as_of": {
     "agromet": "2026-12-31T10:44:58+08:00",
     "climate": "2026-12-31T10:38:08+08:00",
@@ -18,6 +18,6 @@
     "soil_moisture": "2026-12-30"
   },
   "schema": 1,
-  "snapshot_id": "011253b39c5932f3",
-  "total_bytes": 253739113
+  "snapshot_id": "8d14f79cfc6d3177",
+  "total_bytes": 253739085
 }
