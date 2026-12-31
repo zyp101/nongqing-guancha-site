@@ -334,16 +334,6 @@ def validate_disaster_dir(
         if not os.path.isfile(os.path.join(path, rel)):
             raise GuardError(f"缺少灾害格点图：{rel}")
 
-    county_files = alerts.get("county_grid_files") or {}
-    if not isinstance(county_files, dict) or not county_files:
-        raise GuardError("alerts.county_grid_files 缺失")
-    for _k, rel in county_files.items():
-        rel = str(rel or "").replace("data/disaster/", "").lstrip("/")
-        p = _rel_under(path, rel)
-        doc = load_json(p)
-        if not isinstance(doc, (dict, list)):
-            raise GuardError(f"县级格点文件格式错误：{rel}")
-
     pixel = alerts.get("pixel")
     n_pixel = 0
     if isinstance(pixel, dict) and isinstance(pixel.get("types"), dict) and pixel["types"]:

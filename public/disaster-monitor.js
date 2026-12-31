@@ -64,8 +64,6 @@
     gridCache: {},       // typeKey -> { w, h, levels: Uint8Array(0/1/2/3/255) }
     gridLoading: {},     // typeKey -> Promise
     gridRaf: 0,
-    countyGrid: {},      // typeKey -> { gb: [tot,n1,n2,n3] }（按灾种拆分的县级格点计数，按需加载）
-    countyGridLoading: {}, // typeKey -> Promise
     soil: null,          // 干旱风险土壤墒情（按需加载）
     soilLoading: null,
     soilErr: "",
@@ -204,8 +202,6 @@
     state.gridCache = {};
     state.gridLoading = {};
     state.gridRaf = 0;
-    state.countyGrid = {};
-    state.countyGridLoading = {};
     state.soil = null;
     state.soilLoading = null;
     state.soilErr = "";
@@ -372,7 +368,6 @@
     var isHist = !!state.historyPeriod;
     var timing = state.data.data_timing || {};
     var eraCut = timing.era5_land_cutoff || state.data.era_cutoff || "";
-    var imergCut = timing.imerg_cutoff || state.data.imerg_cutoff || "";
     function lagText(cut) {
       if (!cut || !window.NQTime || !window.NQTime.ageHours) return "";
       var h = window.NQTime.ageHours(cut);
@@ -381,7 +376,7 @@
       return days > 0 ? "（较今日滞后 " + days + " 天）" : "（当日）";
     }
     var timingLine = eraCut ? "<br>ERA5-Land 截至 " + esc(eraCut) + lagText(eraCut) + " · " +
-      ("24h/72h 降水：Open-Meteo 日降水回退（未使用 IMERG）") : "";
+      "24h/72h 降水：Open-Meteo 日降水回退" : "";
     var cutEl = document.getElementById("dmCut");
     cutEl.innerHTML =
       "<b>" + (isHist ? "历史期次" : "数据截至") + "</b> " + esc(t.cutoff || state.data.era_cutoff || "—") +
@@ -432,7 +427,7 @@
       return "≥35℃ " + fmt(m.tdays, 1) + " 天 · 最高 " + fmt(m.tmax, 1) + " ℃";
     }
     if (type === "freeze") {
-      return "≤0℃ " + fmt(m.fdays, 1) + " 天 · 最低 " + fmt(m.tmin, 1) + " ℃";
+      return "≤0℃ " + fmt(m.fdays, 1) + " 天 · 最低 " + fmt(m.tmin, 1) + " ℃ · 距平 " + fmt(m.tmin_anom, 1) + " ℃";
     }
     if (type === "flood") {
       return "近72h " + fmt(m.p72, 1) + " mm · 近24h " + fmt(m.p24, 1) + " mm";
@@ -705,43 +700,6 @@
 
   // ---------- 0.1° 格点等级图叠层 ----------
   function gridMeta() { return state.data && state.data.grid; }
-  // 县级格点计数按灾种独立文件懒加载（data/disaster/county_grid/<type>.json），alerts.json 不再内嵌
-  function ensureCountyGrid(typeKey) {
-    if (!typeKey) return Promise.resolve(null);
-    if (state.countyGrid[typeKey]) return Promise.resolve(state.countyGrid[typeKey]);
-    if (state.countyGridLoading[typeKey]) return state.countyGridLoading[typeKey];
-    var files = state.data && state.data.county_grid_files;
-    var rel = files && files[typeKey];
-    if (!rel) return Promise.resolve(null);
-    var url = rel + "?v=" + encodeURIComponent(state.data.built_at || state.data.generated_at || "");
-    state.countyGridLoading[typeKey] = fetch(url)
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (j) {
-        var map = (j && j.county_grid) || j || {};
-        state.countyGrid[typeKey] = map;
-        delete state.countyGridLoading[typeKey];
-        if (state.mode === "disaster" && state.type === typeKey) {
-          try { renderDetail(); renderMarkers(); } catch (e) {}
-          if (state.level === "county") scheduleGrid();
-        }
-        return map;
-      })
-      .catch(function () { delete state.countyGridLoading[typeKey]; return null; });
-    return state.countyGridLoading[typeKey];
-  }
-  function countyGridArr(gb) {
-    var m = state.countyGrid[state.type];
-    if (m && m[gb]) return m[gb];
-    // 兜底：已加载的格点计数文件里没有时，用告警县记录自带的格点计数（无告警县需等独立文件加载）
-    var t = typeData();
-    if (t && t.counties) {
-      for (var i = 0; i < t.counties.length; i++) {
-        var c = t.counties[i];
-        if (c.gb === gb && c.g && c.g.tot) return [c.g.tot, c.g.n1, c.g.n2, c.g.n3];
-      }
-    }
-    return null;
-  }
   function pixelMeta() {
     return (state.data && state.data.pixel && state.data.pixel.types && state.data.pixel.types[state.type]) || null;
   }
@@ -881,11 +839,6 @@
     };
   }
   function pct(v) { return (Math.round((v || 0) * 1000) / 10) + "%"; }
-  function gridStatOf(gb) {
-    var arr = countyGridArr(gb);
-    if (!arr) return null;
-    return { tot: arr[0], n1: arr[1], n2: arr[2], n3: arr[3] };
-  }
   function gridText(gs) {
     if (!gs) return "";
     if (gs.scope === "county_point") return "县域代表点 · " + (gs.scope_label || "县域代表点") + "（县域内均一填格，不代表县内空间差异）";
@@ -1043,10 +996,7 @@
   function peakCellPoint(gb, lvTop) {
     var gm = gridMeta(), g = state.gridCache[state.type];
     if (!gm || !g || !gb) return null;
-    if (lvTop == null) {
-      var arr = countyGridArr(gb);
-      lvTop = arr && arr[0] > 0 ? (arr[3] > 0 ? 3 : (arr[2] > 0 ? 2 : (arr[1] > 0 ? 1 : 0))) : 0;
-    }
+    if (lvTop == null) return null;
     if (!lvTop) return null;
     // 从格点图里取该县所属的候选格点：找出等级=lvTop 且落在县界内的格点中心，取平均（灾害落区中心）
     var w = g.w, h = g.h, levels = g.levels;
@@ -1758,7 +1708,9 @@
     ],
     freeze: [
       ["fdays", "近 10 天日最低气温 ≤ 0 ℃ 天数", 1],
-      ["tmin", "近 10 天最低气温（℃）", 1]
+      ["tmin", "近 10 天最低气温（℃）", 1],
+      ["tmin_anom", "较前 10 年同期最低气温距平（℃，负值偏低）", 1],
+      ["sens", "处于越冬敏感期的作物与物候", "s"]
     ]
   };
 
@@ -1794,6 +1746,14 @@
   }
 
   // 干旱风险：土壤墒情（0–7 cm 表层，ERA5-Land 0.1°）；按需加载 soil_moisture.json
+  function freezeSection(rec) {
+    if (state.type !== "freeze" || !rec) return "";
+    var m = rec.m || {};
+    if (m.tmin_anom == null && !m.sens) return "";
+    var sign = m.tmin_anom > 0 ? "+" : "";
+    return '<p class="dm-note">冻害风险同时要求：县域内冬小麦/油菜处于越冬敏感期，且近 10 天最低气温较前 10 年同期（所在省省会/首府代表点，同 10 日窗口）偏低。当前距平 ' + sign + fmt(m.tmin_anom, 1) + " ℃；敏感期作物与物候：" + (m.sens ? esc(m.sens) : "无") + "。</p>";
+  }
+
   function soilSection(rec) {
     if (state.type !== "drought") return "";
     var d = state.soil;
@@ -1808,15 +1768,21 @@
       var a = cmap[gb];
       if (!a) return title + '<p class="dm-note">该县无 ERA5-Land 土壤墒情数据。</p>';
       var sm = +a[0], mean = +a[1], z = +a[2], diff = sm - mean;
+      var zRaw = a.length > 3 && a[3] != null && isFinite(+a[3]) ? +a[3] : null;
+      var clipped = Math.abs(z) >= 4;
       var judge = z <= -1 ? "较前 10 年同期明显偏干" : (z < -0.5 ? "较前 10 年同期偏干" : (z >= 1 ? "较前 10 年同期明显偏湿" : (z > 0.5 ? "较前 10 年同期偏湿" : "接近前 10 年同期")));
+      var zText;
+      if (!clipped) zText = (z >= 0 ? "+" : "") + fmt(z, 2);
+      else if (zRaw != null) zText = (zRaw >= 0 ? "+" : "") + fmt(zRaw, 2) + "（原始 z；展示截尾至 " + (z > 0 ? "+4" : "−4") + "）";
+      else zText = (z > 0 ? "≥ +4" : "≤ −4") + "（截尾前原始值未随本快照保存，展示截尾至 " + (z > 0 ? "+4" : "−4") + "）";
       return title +
         '<table class="dm-kv">' +
           "<tr><td>当前 0–7 cm 土壤湿度</td><td>" + fmt(sm, 3) + " m³/m³</td></tr>" +
           "<tr><td>前 10 年同期均值</td><td>" + fmt(mean, 3) + " m³/m³</td></tr>" +
           "<tr><td>距平（当前 − 10 年均值）</td><td>" + (diff >= 0 ? "+" : "") + fmt(diff, 3) + " m³/m³</td></tr>" +
-          "<tr><td>土壤湿度 z 分数（zSM）</td><td>" + (z >= 0 ? "+" : "") + fmt(z, 2) + "（" + judge + "）</td></tr>" +
+          "<tr><td>土壤湿度 z 分数（zSM）</td><td>" + zText + "（" + judge + "）</td></tr>" +
         "</table>" +
-        '<p class="dm-note">县域代表点采样（县域内 0.1° 格点中心均值，非全格点面积加权）；zSM 对 10 年样本标准差设 0.04 m³/m³ 下限并截尾至 ±4；数据截至 ' + esc(d.cutoff || "—") + "。</p>";
+        '<p class="dm-note">县域代表点采样（县域内 0.1° 格点中心均值，非全格点面积加权）；zSM 对 10 年样本标准差设 0.04 m³/m³ 下限；截尾 ±4 仅用于展示，不改变干旱告警阈值判定；数据截至 ' + esc(d.cutoff || "—") + "。</p>";
     }
     var sum = 0, sumM = 0, sumZ = 0, n = 0, dry1 = 0, dry2 = 0;
     Object.keys(cmap).forEach(function (g) {
@@ -1836,7 +1802,7 @@
         "<tr><td>区域平均 zSM</td><td>" + (avgZ >= 0 ? "+" : "") + fmt(avgZ, 2) + "</td></tr>" +
         "<tr><td>偏干县（zSM ≤ -1 / ≤ -2）</td><td>" + dry1 + " 个（" + pct(n ? dry1 / n : 0) + "） / " + dry2 + " 个</td></tr>" +
       "</table>" +
-      '<p class="dm-note">当前范围 ' + n + " 个有资料县算术平均（不代表面积加权）· 县域代表点采样 · zSM 标准差下限 0.04、截尾 ±4 · 数据截至 " + esc(d.cutoff || "—") + "。</p>";
+      '<p class="dm-note">当前范围 ' + n + " 个有资料县算术平均（不代表面积加权）· 县域代表点采样 · zSM 标准差下限 0.04、展示截尾 ±4（截尾不改变告警阈值判断）· 数据截至 " + esc(d.cutoff || "—") + "。</p>";
   }
 
   function gridSection(gb) {
@@ -2002,6 +1968,8 @@
     } else if (type === "freeze") {
       if (m.fdays != null) parts.push("近10天≤0℃ " + fmt(m.fdays, 1) + " 天");
       if (m.tmin != null) parts.push("最低气温 " + fmt(m.tmin, 1) + "℃");
+      if (m.tmin_anom != null) parts.push("较前10年同期距平 " + fmt(m.tmin_anom, 1) + "℃");
+      if (m.sens) parts.push("越冬敏感期：" + m.sens);
     }
     return parts.join("；");
   }
@@ -2095,13 +2063,15 @@
     if (rec) {
       var rows = (METRIC_ROWS[state.type] || []).map(function (r) {
         var v = rec.m ? rec.m[r[0]] : null;
-        return "<tr><td>" + esc(r[1]) + "</td><td>" + fmt(v, r[2]) + "</td></tr>";
+        var cell = r[2] === "s" ? esc(v == null || v === "" ? "—" : String(v)) : fmt(v, r[2]);
+        return "<tr><td>" + esc(r[1]) + "</td><td>" + cell + "</td></tr>";
       }).join("");
       el.innerHTML =
         '<div class="dm-dt-name">' + esc(rec.name) + ' <span class="dm-badge lv' + rec.lv + '">' + LEVEL_NAME[rec.lv] + "</span></div>" +
         '<div class="dm-dt-sub">' + esc(t.title) + (rec.scope_label ? " · " + esc(rec.scope_label) : "") + " · 县级代码 " + esc(countyCode(rec.gb)) + "</div>" +
         '<div class="dm-sec-title">县级代表点指标（县域内 0.1° 格点中心均值）</div>' +
         '<table class="dm-kv">' + rows + "</table>" +
+        freezeSection(rec) +
         soilSection(rec) +
         gridSection(rec.gb) +
         impactCountySection(rec) +
@@ -2174,7 +2144,6 @@
 
   function renderAll() {
     if (!state.data) return;
-    ensureCountyGrid(state.type);
     renderLeft();
     renderDetail();
     renderLegend();

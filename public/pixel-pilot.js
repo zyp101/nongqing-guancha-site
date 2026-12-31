@@ -168,7 +168,7 @@
   }
 
   function sourceText() {
-    return "数据来源：Sentinel-2 / HLS（250 m 分作物像元 P 同比）、Sentinel-1；完整口径见「口径与方法说明」。";
+    return "数据来源：Sentinel-2 L2A / HLS（250 m 分作物像元 P 同比）、Sentinel-1（仅缺失区 SAR 观测标记，不参与 NDVI 同比）；完整口径见「口径与方法说明」。";
   }
 
   function classesTable(counts, total, ctx, areaTotal) {

@@ -397,7 +397,6 @@ def site_snapshot(base: str) -> dict:
             "generated_at": alerts.get("generated_at") or alerts.get("built_at"),
             "provider_class": alerts.get("provider_class"),
             "era_cutoff": alerts.get("era_cutoff") or "",
-            "imerg_cutoff": alerts.get("imerg_cutoff") or None,
         },
         "climate": {
             "generated_at": climate.get("generated_at"),
@@ -462,8 +461,6 @@ def self_warnings(site: dict) -> list[str]:
         out.append(f"health.disaster.generated_at={hd.get('generated_at')!r} != alerts.generated_at={d.get('generated_at')!r}")
     if _norm(hd.get("provider_class")).lower() != _norm(d.get("provider_class")).lower():
         out.append(f"health.disaster.provider_class={hd.get('provider_class')!r} != alerts.provider_class={d.get('provider_class')!r}")
-    if _norm(hd.get("imerg_cutoff")) != _norm(d.get("imerg_cutoff")):
-        out.append(f"health.disaster.imerg_cutoff={hd.get('imerg_cutoff')!r} != alerts.imerg_cutoff={d.get('imerg_cutoff')!r}")
     hp = hdoc.get("pixel_growth") or {}
     p = site.get("pixel") or {}
     p_as_of = p.get("crop_pixel_generated_at") or p.get("generated_at")
@@ -919,15 +916,67 @@ def write_health(public_dir: str) -> dict:
     ndvi = lj("data/ndvi-curve/meta.json")
     climate = lj("data/climate/national.json")
 
+    # 新鲜度必须以“今天（北京时间）”为参考日，并以真实数据截止日作为 as_of：
+    # 若取各文件生成日期的最大值，则全平台停更时 age_days 仍会保持很小，无法发现停更。
+    def _today_cn() -> str:
+        return dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+
+    def _climate_asof() -> str:
+        per = climate.get("period") if isinstance(climate.get("period"), dict) else {}
+        mon, day = str(per.get("month") or ""), per.get("day")
+        if re.fullmatch(r"20\d{2}-\d{2}", mon) and isinstance(day, (int, float)) and 1 <= int(day) <= 31:
+            try:
+                return dt.date(int(mon[:4]), int(mon[5:7]), int(day)).isoformat()
+            except ValueError:
+                pass
+        return _date_only(climate.get("generated_at"))
+
+    def _pixel_asof() -> str:
+        wc = pg.get("window_cur")
+        if isinstance(wc, list) and len(wc) >= 2:
+            try:
+                s0 = dt.date.fromisoformat(_date_only(wc[0]))
+                e0 = dt.date.fromisoformat(_date_only(wc[1]))
+                if e0 > s0:
+                    e0 -= dt.timedelta(days=1)  # window_cur 右端为开区间，实际观测截止取前一天
+                return e0.isoformat()
+            except ValueError:
+                pass
+        win = str(pg.get("window") or "")
+        m = re.search(r"(\d{2})-(\d{2})~(\d{2})-(\d{2})", win)
+        yr = pg.get("year")
+        if m and yr:
+            try:
+                return dt.date(int(yr), int(m.group(3)), int(m.group(4))).isoformat()
+            except ValueError:
+                pass
+        return _date_only(pg.get("crop_pixel_generated_at") or pg.get("generated_at"))
+
+    def _ndvi_asof() -> str:
+        ends = []
+        for per in (ndvi.get("periods") or []):
+            if not isinstance(per, dict):
+                continue
+            d = _date_only(per.get("end"))
+            if d:
+                ends.append(d)
+        # 16 天合成期次可能跨年（如 12-19~01-03），真实数据截止不应晚于文件生成日或今天。
+        asof = max(ends) if ends else _date_only(ndvi.get("generated_at"))
+        caps = [x for x in (_date_only(ndvi.get("generated_at")), _today_cn()) if x]
+        if asof and caps:
+            asof = min([asof] + caps)
+        return asof
+
     dates = {
-        "climate": _date_only(climate.get("generated_at")),
-        "disaster": _date_only(dis.get("generated_at") or dis.get("built_at")),
-        "agromet": _date_only(agm.get("generated_at")),
-        "pixel_growth": _date_only(pg.get("crop_pixel_generated_at") or pg.get("generated_at")),
-        "ndvi_curve": _date_only(ndvi.get("generated_at")),
-        "soil_moisture": _date_only(sm.get("generated_at")),
+        "climate": _climate_asof(),
+        "disaster": _date_only(dis.get("era_cutoff") or (dis.get("data_timing") or {}).get("era5_land_cutoff")
+                               or dis.get("generated_at") or dis.get("built_at")),
+        "agromet": _date_only((agm.get("period") or {}).get("end_date") or agm.get("generated_at")),
+        "pixel_growth": _pixel_asof(),
+        "ndvi_curve": _ndvi_asof(),
+        "soil_moisture": _date_only(sm.get("cutoff") or sm.get("generated_at")),
     }
-    ref_date = max([d for d in dates.values() if d] or [""])
+    ref_date = _today_cn()
     fresh_spec = {
         "climate": (2, 5),
         "disaster": (2, 5),
@@ -951,6 +1000,7 @@ def write_health(public_dir: str) -> dict:
             "agromet": agm.get("generated_at") or "",
             "pixel_growth": pg.get("crop_pixel_generated_at") or pg.get("generated_at") or "",
             "ndvi_curve": ndvi.get("generated_at") or "",
+            "soil_moisture": sm.get("generated_at") or "",
             },
         "pixel_growth": {
             **pick(pg, (
@@ -962,7 +1012,7 @@ def write_health(public_dir: str) -> dict:
         "disaster": {
             **pick(dis, (
                 "generated_at", "built_at", "provider", "provider_class", "peer_fallback",
-                "fallback_from", "fallback_at", "era_cutoff", "imerg_cutoff", "data_timing",
+                "fallback_from", "fallback_at", "era_cutoff", "data_timing",
             )),
             "soil_moisture": pick(sm, ("generated_at", "cutoff", "source", "window")),
         },
