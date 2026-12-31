@@ -26,7 +26,8 @@
     "climate": "2026-12-31T10:38:08+08:00",
     "disaster": "2026-12-31T10:46:42+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
-    "pixel_growth": "2026-12-28T09:24:49+00:00"
+    "pixel_growth": "2026-12-28T09:24:49+00:00",
+    "soil_moisture": "2026-12-31T10:46:42+08:00"
   },
   "disaster": {
     "built_at": "2026-12-31T10:46:49+08:00",
@@ -50,8 +51,8 @@
   "freshness": {
     "items": {
       "agromet": {
-        "age_days": 0,
-        "as_of": "2026-12-31",
+        "age_days": 1,
+        "as_of": "2026-12-30",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 2,
@@ -66,8 +67,8 @@
         "stale": false
       },
       "disaster": {
-        "age_days": 0,
-        "as_of": "2026-12-31",
+        "age_days": 1,
+        "as_of": "2026-12-30",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 2,
@@ -82,16 +83,16 @@
         "stale": false
       },
       "pixel_growth": {
-        "age_days": 3,
-        "as_of": "2026-12-28",
+        "age_days": 11,
+        "as_of": "2026-12-20",
         "hard_max_age_days": 25,
         "hard_stale": false,
         "max_age_days": 15,
         "stale": false
       },
       "soil_moisture": {
-        "age_days": 0,
-        "as_of": "2026-12-31",
+        "age_days": 1,
+        "as_of": "2026-12-30",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 3,
