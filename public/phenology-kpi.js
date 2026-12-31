@@ -2173,7 +2173,7 @@
     if (window.NQData && typeof NQData.phenologyCounty === "function") {
       p = NQData.phenologyCounty();
     } else {
-      p = fetch("data/phenology-county.json?v=1d85c87359e04b44", { cache: "no-store" }).then(function (r) {
+      p = fetch("data/phenology-county.json?v=4eb1d504bde1e6b4", { cache: "no-store" }).then(function (r) {
         if (!r.ok) throw new Error("phenology HTTP " + r.status);
         return r.json();
       });
@@ -2276,7 +2276,7 @@
     countryChips: countryChips,
     crops: PROV_CROPS,
     calendar: CAL,
-    version: "1d85c87359e04b44",
+    version: "4eb1d504bde1e6b4",
     local: function () { return state.local; }
   };
 })();
