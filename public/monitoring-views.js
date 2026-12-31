@@ -926,10 +926,16 @@
     var growthByCounty = (growth && growth.byCounty) || {};
     Object.keys(growthByCounty).forEach(function (gb) { countyCodes[String(gb).replace(/^156/, "")] = 1; });
     function nonGrowStage(st) { return !st || st === "非生长期" || st === "休眠期" || st === "休闲期"; }
-    function localStageFor(rec, fam) {
+    function localStageFor(rec, fam, lat) {
       if (!rec || !rec.c) return null;
       var aliases = phenoFamilyMembers(fam);
       var chosen = null, fallback = null;
+      var api = window.NQPhenology;
+      var calOut = null;
+      if (api && typeof api.stageOf === "function") {
+        try { calOut = api.stageOf(fam, lat == null ? 35 : lat, new Date()); } catch (e) { calOut = null; }
+      }
+      var calActive = !!(calOut && calOut.active && calOut.stage && calOut.stage !== "—" && calOut.stage !== "非生长期");
       for (var ai = 0; ai < aliases.length; ai++) {
         var obj = rec.c[aliases[ai]], v = obj && obj.v;
         if (!v || !v.length) continue;
@@ -941,7 +947,13 @@
         if (!idx) continue;
         var st = stages[idx] ? String(stages[idx]) : "";
         if (!st) continue;
-        var cand = { stage: st, active: !nonGrowStage(st), x: Number(obj.x || 0) };
+        var act = !nonGrowStage(st);
+        if (act && calOut && !calActive) {
+          // 与右侧物候主面板一致：农事历已判非生长期时，只保留低纬晚熟成熟/收获例外
+          var allowLate = api && typeof api.isLateStage === "function" && api.isLateStage(st, fam, lat);
+          if (!allowLate) { st = "非生长期"; act = false; }
+        }
+        var cand = { stage: st, active: act, x: Number(obj.x || 0) };
         if (cand.active) { chosen = cand; break; }
         if (!fallback) fallback = cand;
       }
@@ -968,7 +980,10 @@
           var fam = phenoFamilyOf(raw);
           if (!phenoIsMajorFamily(fam)) return;
           if (local[fam] && local[fam].active) return;
-          var cand = localStageFor(rec, fam);
+          var cen = centroids && (centroids[code] || centroids["156" + code]);
+          var lat = cen && cen.lat != null ? Number(cen.lat) : (cen && cen.latitude != null ? Number(cen.latitude) : 35);
+          if (isNaN(lat)) lat = 35;
+          var cand = localStageFor(rec, fam, lat);
           if (cand && (!local[fam] || (cand.active && !local[fam].active))) local[fam] = cand;
         });
       }

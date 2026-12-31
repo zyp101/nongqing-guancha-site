@@ -85,7 +85,10 @@
     }
     var cov = h && h.ndvi_curve && h.ndvi_curve.coverage;
     if (cov) {
-      html += '<p class="nq-health-note"><b>长势/NDVI 覆盖：</b>作物掩膜县 ' + esc(cov.crop_mask_counties != null ? cov.crop_mask_counties : "—") + " 个，NDVI 县作物文件 " + esc(cov.ndvi_county_files != null ? cov.ndvi_county_files : "—") + " 个，掩膜覆盖率 " + (cov.ndvi_mask_coverage != null ? esc((Number(cov.ndvi_mask_coverage) * 100).toFixed(2) + "%") : "—") + "，缺掩膜县 " + esc(cov.ndvi_missing_mask_counties != null ? cov.ndvi_missing_mask_counties : "—") + " 个。</p>";
+      html += '<p class="nq-health-note"><b>长势/NDVI 覆盖：</b>作物掩膜县 ' + esc(cov.crop_mask_counties != null ? cov.crop_mask_counties : "—") + " 个，有作物数据的 NDVI 县文件 " + esc(cov.ndvi_valid_county_files != null ? cov.ndvi_valid_county_files : (cov.ndvi_county_files != null ? cov.ndvi_county_files : "—")) + " 个（空文件 " + esc(cov.ndvi_empty_counties != null ? cov.ndvi_empty_counties : "—") + " 个），" +
+  "已建掩膜县内覆盖率 " + (cov.ndvi_mask_coverage != null ? esc((Number(cov.ndvi_mask_coverage) * 100).toFixed(2) + "%") : "—") +
+  (cov.total_county_units ? "，占全部 " + esc(cov.total_county_units) + " 个县级单元 " + (cov.ndvi_national_coverage != null ? esc((Number(cov.ndvi_national_coverage) * 100).toFixed(1) + "%") : "—") : "") +
+  "；无作物掩膜县 " + esc(cov.no_mask_counties != null ? cov.no_mask_counties : "—") + " 个，掩膜县中暂无 NDVI 作物曲线 " + esc(cov.ndvi_missing_mask_counties != null ? cov.ndvi_missing_mask_counties : "—") + " 个。</p>";
     }
     var ps = h && h.phenology_sources;
     if (ps && ps.total_county_crops) {

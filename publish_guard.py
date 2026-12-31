@@ -452,6 +452,10 @@ def self_warnings(site: dict) -> list[str]:
             out.append("snapshot.data_as_of.disaster 与 health.disaster.generated_at 不一致")
         if _norm(as_of.get("climate")) != _norm((hdoc.get("climate") or {}).get("generated_at")):
             out.append("snapshot.data_as_of.climate 与 health.climate.generated_at 不一致")
+        h_as_of = hdoc.get("data_as_of") or {}
+        for k in ("agromet", "pixel_growth", "ndvi_curve", "soil_moisture"):
+            if _norm(as_of.get(k)) != _norm(h_as_of.get(k)):
+                out.append(f"snapshot.data_as_of.{k} 与 health.data_as_of.{k} 不一致")
     dep = site.get("deploy") or {}
     if dep.get("snapshot_id") and sid and _norm(dep.get("snapshot_id")) != sid:
         out.append(f"deploy.snapshot_id={dep.get('snapshot_id')!r} != snapshot_id={sid!r}")
@@ -713,16 +717,19 @@ def _freshness_item(as_of: str, warn_days: int, hard_days: int, ref_date: str) -
 def _ndvi_coverage(public_dir: str) -> dict:
     counties_dir = os.path.join(public_dir, "data", "ndvi-curve", "counties")
     ndvi_ids = set()
+    all_ids = set()
     crop_pairs = 0
     if os.path.isdir(counties_dir):
         for name in sorted(os.listdir(counties_dir)):
             if not name.endswith(".json"):
                 continue
-            ndvi_ids.add(name[:-5])
+            gid = name[:-5]
+            all_ids.add(gid)
             try:
                 doc = json.load(open(os.path.join(counties_dir, name), encoding="utf-8"))
                 crops = doc.get("crops") if isinstance(doc, dict) else None
-                if isinstance(crops, dict):
+                if isinstance(crops, dict) and len(crops) > 0:
+                    ndvi_ids.add(gid)
                     crop_pairs += sum(1 for v in crops.values() if isinstance(v, dict))
             except Exception:
                 continue
@@ -744,12 +751,32 @@ def _ndvi_coverage(public_dir: str) -> dict:
                     mask_ids.add(fn[:-4])
     missing = sorted(mask_ids - ndvi_ids)
     covered = len(mask_ids & ndvi_ids)
+    total_units = set()
+    geo_dir = os.path.join(public_dir, "geo", "county")
+    if os.path.isdir(geo_dir):
+        for fn in os.listdir(geo_dir):
+            if not fn.endswith(".geojson"):
+                continue
+            try:
+                with open(os.path.join(geo_dir, fn), encoding="utf-8") as f:
+                    gj = json.load(f)
+                for ft in (gj.get("features") or []):
+                    gb = (ft.get("properties") or {}).get("gb")
+                    if gb:
+                        total_units.add(str(gb))
+            except Exception:
+                continue
     return {
-        "ndvi_county_files": len(ndvi_ids),
+        "ndvi_county_files": len(all_ids),
+        "ndvi_valid_county_files": len(ndvi_ids),
+        "ndvi_empty_counties": len(all_ids - ndvi_ids),
         "ndvi_county_crops": crop_pairs,
         "crop_mask_counties": len(mask_ids),
+        "total_county_units": len(total_units),
+        "no_mask_counties": max(0, len(total_units) - len(mask_ids)) if total_units else None,
         "ndvi_missing_mask_counties": len(missing),
         "ndvi_mask_coverage": round(covered / len(mask_ids), 4) if mask_ids else None,
+        "ndvi_national_coverage": round(covered / len(total_units), 4) if total_units else None,
     }
 
 
@@ -953,19 +980,40 @@ def write_health(public_dir: str) -> dict:
         return _date_only(pg.get("crop_pixel_generated_at") or pg.get("generated_at"))
 
     def _ndvi_asof() -> str:
-        ends = []
-        for per in (ndvi.get("periods") or []):
-            if not isinstance(per, dict):
-                continue
-            d = _date_only(per.get("end"))
-            if d:
-                ends.append(d)
-        # 16 天合成期次可能跨年（如 12-19~01-03），真实数据截止不应晚于文件生成日或今天。
-        asof = max(ends) if ends else _date_only(ndvi.get("generated_at"))
+        # 真实观测截止日：逐县 NDVI 文件 current.end 的最大值，而不是 meta.periods 中
+        # 未来日历期次的结束日（例如 12-19~01-03 在 12-28 时尚未观测完成）。
+        best = ""
+        cdir = os.path.join(public_dir, "data", "ndvi-curve", "counties")
+        if os.path.isdir(cdir):
+            for fn in os.listdir(cdir):
+                if not fn.endswith(".json"):
+                    continue
+                try:
+                    with open(os.path.join(cdir, fn), encoding="utf-8") as f:
+                        doc = json.load(f)
+                except Exception:
+                    continue
+                crops = doc.get("crops") if isinstance(doc, dict) else None
+                if not isinstance(crops, dict):
+                    continue
+                for cv in crops.values():
+                    cur = cv.get("current") if isinstance(cv, dict) else None
+                    d = _date_only(cur.get("end")) if isinstance(cur, dict) else ""
+                    if d and d > best:
+                        best = d
+        if not best:
+            # 兼容没有逐县文件的旧快照：取按当前日期已结束的最后一个合成期
+            today = _today_cn()
+            ends = []
+            for per in (ndvi.get("periods") or []):
+                d = _date_only(per.get("end")) if isinstance(per, dict) else ""
+                if d and d <= today:
+                    ends.append(d)
+            best = max(ends) if ends else _date_only(ndvi.get("generated_at"))
         caps = [x for x in (_date_only(ndvi.get("generated_at")), _today_cn()) if x]
-        if asof and caps:
-            asof = min([asof] + caps)
-        return asof
+        if best and caps:
+            best = min([best] + caps)
+        return best
 
     dates = {
         "climate": _climate_asof(),
@@ -1002,6 +1050,7 @@ def write_health(public_dir: str) -> dict:
             "ndvi_curve": ndvi.get("generated_at") or "",
             "soil_moisture": sm.get("generated_at") or "",
             },
+        "observed_as_of": {k: dates[k] for k in ("climate", "disaster", "agromet", "pixel_growth", "ndvi_curve", "soil_moisture")},
         "pixel_growth": {
             **pick(pg, (
                 "generated_at", "crop_pixel_generated_at", "period", "period_label", "source_provider", "computed_by",
@@ -1071,7 +1120,9 @@ def bump_public(public_dir: str) -> None:
             "pixel_growth": (health.get("pixel_growth") or {}).get("generated_at") or "",
             "ndvi_curve": (health.get("ndvi_curve") or {}).get("generated_at") or "",
             "agromet": (health.get("agromet") or {}).get("generated_at") or "",
+            "soil_moisture": ((health.get("data_as_of") or {}).get("soil_moisture") or ""),
         },
+        "observed_as_of": health.get("observed_as_of") or {},
     }
     with open(os.path.join(public_dir, SNAPSHOT_FILE), "w", encoding="utf-8", newline="\n") as f:
         json.dump(snap_doc, f, ensure_ascii=False, indent=2, sort_keys=True)
