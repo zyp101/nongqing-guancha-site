@@ -24,25 +24,25 @@
   "data_as_of": {
     "agromet": "2027-01-01T10:21:03+08:00",
     "climate": "2027-01-01T10:16:13+08:00",
-    "disaster": "2026-12-31T13:44:34+08:00",
+    "disaster": "2027-01-01T10:49:49+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
     "pixel_growth": "2026-12-28T09:24:49+00:00",
-    "soil_moisture": "2026-12-31T13:44:34+08:00"
+    "soil_moisture": "2027-01-01T10:49:49+08:00"
   },
   "disaster": {
-    "built_at": "2026-12-31T13:44:58+08:00",
+    "built_at": "2027-01-01T10:50:02+08:00",
     "data_timing": {
-      "built_at": "2026-12-31T13:44:58+08:00",
-      "era5_land_cutoff": "2026-12-30",
+      "built_at": "2027-01-01T10:50:02+08:00",
+      "era5_land_cutoff": "2026-12-31",
       "quick_response_note": "快速响应采用县域代表点采样：每县取县域内 0.1° 格点中心均值作为代表点，县域内均一填格展示（不代表县内空间差异）；当前降水通道为 Open-Meteo 日降水回退；遥感像元层（MODIS）存在云/重访滞后，仅作滞后展示参考。"
     },
-    "era_cutoff": "2026-12-30",
-    "generated_at": "2026-12-31T13:44:34+08:00",
+    "era_cutoff": "2026-12-31",
+    "generated_at": "2027-01-01T10:49:49+08:00",
     "provider": "GitHub 公开 Actions 轻量通道：Open-Meteo ERA5-Land 县域点采样 + Open-Meteo 24h/72h 回退",
     "provider_class": "github_openmeteo_fallback",
     "soil_moisture": {
-      "cutoff": "2026-12-30",
-      "generated_at": "2026-12-31T13:44:34+08:00",
+      "cutoff": "2026-12-31",
+      "generated_at": "2027-01-01T10:49:49+08:00",
       "source": "Open-Meteo ERA5-Land 县域代表点采样（每县取县域内 0.1° 格点中心均值，非全格点面积加权）",
       "window": "近 5 天均值，对比前 10 年同日历窗口均值与标准差"
     }
@@ -66,8 +66,8 @@
         "stale": false
       },
       "disaster": {
-        "age_days": 2,
-        "as_of": "2026-12-30",
+        "age_days": 1,
+        "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 2,
@@ -90,8 +90,8 @@
         "stale": false
       },
       "soil_moisture": {
-        "age_days": 2,
-        "as_of": "2026-12-30",
+        "age_days": 1,
+        "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 3,
@@ -128,10 +128,10 @@
   "observed_as_of": {
     "agromet": "2026-12-31",
     "climate": "2027-01-01",
-    "disaster": "2026-12-30",
+    "disaster": "2026-12-31",
     "ndvi_curve": "2026-12-02",
     "pixel_growth": "2026-12-20",
-    "soil_moisture": "2026-12-30"
+    "soil_moisture": "2026-12-31"
   },
   "phenology_sources": {
     "by_crop": {
