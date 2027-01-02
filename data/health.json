@@ -1,6 +1,6 @@
 {
   "agromet": {
-    "generated_at": "2027-01-01T10:21:03+08:00",
+    "generated_at": "2027-01-02T19:09:52+08:00",
     "period": {
       "end_date": "2026-12-31",
       "prev_year": 2025,
@@ -12,18 +12,18 @@
   },
   "climate": {
     "count": 34,
-    "generated_at": "2027-01-01T10:16:13+08:00",
+    "generated_at": "2027-01-02T19:04:17+08:00",
     "period": {
-      "day": 1,
+      "day": 2,
       "last_year_month": "2026-01",
       "month": "2027-01"
     },
-    "period_day": 1,
+    "period_day": 2,
     "source": "Open-Meteo（forecast + ERA5；temperature_2m_mean）· 省/市/县为行政区几何中心附近代表点，非面积加权；全国层为 34 个省级代表点值按省界球面面积加权估算，非全省格点实况"
   },
   "data_as_of": {
-    "agromet": "2027-01-01T10:21:03+08:00",
-    "climate": "2027-01-01T10:16:13+08:00",
+    "agromet": "2027-01-02T19:09:52+08:00",
+    "climate": "2027-01-02T19:04:17+08:00",
     "disaster": "2027-01-01T10:49:49+08:00",
     "ndvi_curve": "2026-12-28T22:39:36+08:00",
     "pixel_growth": "2026-12-28T09:24:49+00:00",
@@ -50,7 +50,7 @@
   "freshness": {
     "items": {
       "agromet": {
-        "age_days": 1,
+        "age_days": 2,
         "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
@@ -59,14 +59,14 @@
       },
       "climate": {
         "age_days": 0,
-        "as_of": "2027-01-01",
+        "as_of": "2027-01-02",
         "hard_max_age_days": 5,
         "hard_stale": false,
         "max_age_days": 2,
         "stale": false
       },
       "disaster": {
-        "age_days": 1,
+        "age_days": 2,
         "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
@@ -74,15 +74,15 @@
         "stale": false
       },
       "ndvi_curve": {
-        "age_days": 30,
+        "age_days": 31,
         "as_of": "2026-12-02",
         "hard_max_age_days": 60,
         "hard_stale": false,
         "max_age_days": 30,
-        "stale": false
+        "stale": true
       },
       "pixel_growth": {
-        "age_days": 12,
+        "age_days": 13,
         "as_of": "2026-12-20",
         "hard_max_age_days": 25,
         "hard_stale": false,
@@ -90,7 +90,7 @@
         "stale": false
       },
       "soil_moisture": {
-        "age_days": 1,
+        "age_days": 2,
         "as_of": "2026-12-31",
         "hard_max_age_days": 5,
         "hard_stale": false,
@@ -98,7 +98,7 @@
         "stale": false
       }
     },
-    "reference_date": "2027-01-01"
+    "reference_date": "2027-01-02"
   },
   "ndvi_curve": {
     "base_years": [
@@ -127,7 +127,7 @@
   },
   "observed_as_of": {
     "agromet": "2026-12-31",
-    "climate": "2027-01-01",
+    "climate": "2027-01-02",
     "disaster": "2026-12-31",
     "ndvi_curve": "2026-12-02",
     "pixel_growth": "2026-12-20",
